@@ -188,14 +188,15 @@ platform :ios do
       itc_provider: "33YMRSYD2L",
       distribute_external: true,
       notify_external_testers: true,
-      changelog: "Our brand new iOS release is now ready to test. It includes many bug fixes and stability improvements. Happy testing! 🌳💚",
+      changelog: "QA build of the Firefox upgrade, from upgrade/firefox. Not a release.",
       groups: "Ecosia Team"
     )
 
-    tag_and_push(
-      version_number: version_number,
-      build_number: udpated_build_number
-    )
+    # Ecosia: upgrade QA builds from upgrade/testflight get no release tag.
+    # tag_and_push(
+    #   version_number: version_number,
+    #   build_number: udpated_build_number
+    # )
 
   end
 
