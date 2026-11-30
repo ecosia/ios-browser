@@ -1030,6 +1030,8 @@ class BrowserViewController: UIViewController,
         }
         navigationHandler?.showTermsOfUse(context: .appBecameActive)
         browserDidBecomeActive()
+        // Ecosia: The Reduce Transparency change notification isn't always posted
+        if isReduceTransparencyOutOfSync { onReduceTransparencyStatusDidChange() }
     }
 
     private func processAppleIntelligenceState() {
@@ -1421,6 +1423,8 @@ class BrowserViewController: UIViewController,
         } else {
             updateToolbarDisplay()
         }
+        // Ecosia: updateBlurViews returns before refreshing the status bar overlay once blur is off
+        statusBarOverlay.applyTheme(theme: currentTheme())
 
         store.dispatch(
             ToolbarAction(
