@@ -24,7 +24,9 @@ final class ImageIdentifierAssetTests: XCTestCase {
             StandardImageIdentifiers.Large.saveFile,
             // Bookmarks: the "…" button on each row and the "New folder" row in Edit Bookmark.
             StandardImageIdentifiers.Large.ellipsis,
-            StandardImageIdentifiers.Large.newFolder
+            StandardImageIdentifiers.Large.newFolder,
+            // Address bar: the translate button once the page is translated (MOB-5308).
+            ImageIdentifiers.Translations.translationActive
         ]
         for name in names {
             XCTAssertNotNil(UIImage(named: name), "no image named \(name)")
