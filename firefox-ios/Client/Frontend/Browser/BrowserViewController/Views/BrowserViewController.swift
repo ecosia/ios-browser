@@ -800,8 +800,11 @@ class BrowserViewController: UIViewController,
 
         bottomContainer.isClearBackground = showNavToolbar && enableBlur
         bottomBlurView.isHidden = (!showNavToolbar && !isBottomSearchBar && enableBlur) || isScrollAlphaZero
-        // Ecosia: The NTP wallpaper fades into the toolbar colour; the glass edge would show as a line
-        if contentContainer.hasHomepage { bottomBlurView.isHidden = true }
+        // Ecosia: The NTP wallpaper runs behind the status bar and into the toolbar; glass over it shows as a band
+        if contentContainer.hasHomepage {
+            bottomBlurView.isHidden = true
+            topBlurView.alpha = 0
+        }
         bottomContainer.isHidden = isScrollAlphaZero
 
         if !isToolbarTranslucencyRefactorEnabled {
@@ -1028,6 +1031,8 @@ class BrowserViewController: UIViewController,
         }
         navigationHandler?.showTermsOfUse(context: .appBecameActive)
         browserDidBecomeActive()
+        // Ecosia: The Reduce Transparency change notification isn't always posted
+        if isReduceTransparencyOutOfSync { onReduceTransparencyStatusDidChange() }
     }
 
     private func processAppleIntelligenceState() {
@@ -1419,6 +1424,8 @@ class BrowserViewController: UIViewController,
         } else {
             updateToolbarDisplay()
         }
+        // Ecosia: updateBlurViews returns before refreshing the status bar overlay once blur is off
+        statusBarOverlay.applyTheme(theme: currentTheme())
 
         store.dispatch(
             ToolbarAction(

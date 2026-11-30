@@ -47,26 +47,9 @@ final class StatusBarOverlayReduceTransparencyTests: XCTestCase {
     private func createSubject(shouldBlur: Bool) -> StatusBarOverlay {
         let subject = StatusBarOverlay(frame: .zero,
                                        notificationCenter: MockNotificationCenter(),
-                                       toolbarHelper: ToolbarHelperStub(isBlurring: shouldBlur))
+                                       toolbarHelper: MockToolbarHelper(isBlurring: shouldBlur))
         subject.applyTheme(theme: theme)
         trackForMemoryLeaks(subject)
         return subject
     }
-}
-
-private struct ToolbarHelperStub: ToolbarHelperInterface {
-    let isBlurring: Bool
-
-    var isToolbarRefactorEnabled: Bool { true }
-    var isToolbarTranslucencyEnabled: Bool { true }
-    var isToolbarTranslucencyRefactorEnabled: Bool { true }
-    var isSwipingTabsEnabled: Bool { false }
-    var userInterfaceIdiom: UIUserInterfaceIdiom { .phone }
-    var isReduceTransparencyEnabled: Bool { !isBlurring }
-    var glassEffectAlpha: CGFloat { isBlurring ? 0 : 1 }
-
-    func shouldShowNavigationToolbar(for traitCollection: UITraitCollection) -> Bool { true }
-    func shouldShowTopTabs(for traitCollection: UITraitCollection) -> Bool { false }
-    func shouldBlur() -> Bool { isBlurring }
-    func backgroundAlpha() -> CGFloat { isBlurring ? 0.85 : 1 }
 }
