@@ -800,10 +800,11 @@ class BrowserViewController: UIViewController,
 
         bottomContainer.isClearBackground = showNavToolbar && enableBlur
         bottomBlurView.isHidden = (!showNavToolbar && !isBottomSearchBar && enableBlur) || isScrollAlphaZero
-        // Ecosia: The NTP wallpaper fades into the toolbar colour; the glass edge would show as a line
-        if contentContainer.hasHomepage { bottomBlurView.isHidden = true }
-        // Ecosia: The NTP wallpaper runs behind the status bar; glass there shows as a band
-        if contentContainer.hasHomepage { topBlurView.alpha = 0 }
+        // Ecosia: The NTP wallpaper runs behind the status bar and into the toolbar; glass over it shows as a band
+        if contentContainer.hasHomepage {
+            bottomBlurView.isHidden = true
+            topBlurView.alpha = 0
+        }
         bottomContainer.isHidden = isScrollAlphaZero
 
         if !isToolbarTranslucencyRefactorEnabled {
