@@ -54,6 +54,50 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
         XCTAssertEqual(subject.topBlurView.alpha, 1)
     }
 
+    func testUpdateBlurViews_leavingHomepageForWebpage_restoresGlass() {
+        let subject = createSubject()
+        subject.contentContainer.add(content: ContentStub(contentType: .homepage))
+        subject.updateBlurViews()
+
+        subject.contentContainer.add(content: ContentStub(contentType: .webview))
+        subject.updateBlurViews()
+
+        XCTAssertEqual(subject.topBlurView.alpha, 1)
+        XCTAssertFalse(subject.bottomBlurView.isHidden)
+    }
+
+    func testUpdateBlurViews_onHomepageWithReduceTransparency_hidesGlassOverWallpaper() {
+        toolbarHelper.isBlurring = false
+        let subject = createSubject()
+        subject.contentContainer.add(content: ContentStub(contentType: .homepage))
+
+        subject.updateBlurViews()
+
+        XCTAssertEqual(subject.topBlurView.alpha, 0)
+        XCTAssertTrue(subject.bottomBlurView.isHidden)
+    }
+
+    // MARK: - App activation
+
+    func testAppDidBecomeActive_afterMissedSettingChange_dispatchesCurrentTranslucency() {
+        let mockStore = setUpStore(isTranslucent: true)
+        let subject = createSubject()
+        toolbarHelper.isBlurring = false
+
+        subject.appDidBecomeActiveNotification()
+
+        XCTAssertEqual(translucencyChanges(in: mockStore), [false])
+    }
+
+    func testAppDidBecomeActive_withToolbarMatchingSetting_dispatchesNoTranslucencyChange() {
+        let mockStore = setUpStore(isTranslucent: true)
+        let subject = createSubject()
+
+        subject.appDidBecomeActiveNotification()
+
+        XCTAssertEqual(translucencyChanges(in: mockStore), [])
+    }
+
     // MARK: - Reduce Transparency sync
 
     func testIsReduceTransparencyOutOfSync_whenToolbarMatchesSetting_isFalse() {
@@ -89,8 +133,16 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
         return subject
     }
 
+    private func translucencyChanges(in mockStore: MockStoreForMiddleware<AppState>) -> [Bool?] {
+        mockStore.dispatchedActions
+            .compactMap { $0 as? ToolbarAction }
+            .filter { $0.actionType as? ToolbarActionType == .translucencyDidChange }
+            .map(\.isTranslucent)
+    }
+
     /// Pass nil to leave the toolbar state out, as before the toolbars load.
-    private func setUpStore(isTranslucent: Bool?) {
+    @discardableResult
+    private func setUpStore(isTranslucent: Bool?) -> MockStoreForMiddleware<AppState> {
         let windowUUID = tabManager.windowUUID
         var screens: [AppScreenState] = [
             .browserViewController(BrowserViewControllerState(windowUUID: windowUUID))
@@ -100,8 +152,9 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
             toolbarState.isTranslucent = isTranslucent
             screens.append(.toolbar(toolbarState))
         }
-        let state = AppState(activeScreens: ActiveScreensState(screens: screens))
-        StoreTestUtilityHelper.setupStore(with: MockStoreForMiddleware(state: state))
+        let mockStore = MockStoreForMiddleware(state: AppState(activeScreens: ActiveScreensState(screens: screens)))
+        StoreTestUtilityHelper.setupStore(with: mockStore)
+        return mockStore
     }
 }
 
