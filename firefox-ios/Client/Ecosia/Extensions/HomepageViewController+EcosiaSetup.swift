@@ -468,6 +468,14 @@ extension HomepageViewController: UIGestureRecognizerDelegate {
 // Ecosia: Keeps the omnibox glued just above the keyboard while editing.
 extension HomepageViewController: KeyboardHelperDelegate {
     private static let restingBottomOffset: CGFloat = .ecosia.space._m
+
+    /// The NTP wallpaper gradient (MOB-5310) ends at the omnibox's resting bottom edge, measured from the
+    /// safe area's bottom, and starts at the top of the top sites row above it. The row's bottom inset is
+    /// the gap to the omnibox, so the two heights add up.
+    static var ntpGradientFadeEndOffset: CGFloat { -restingBottomOffset }
+    static var ntpGradientFadeHeight: CGFloat {
+        HomepageSectionLayoutProvider.ecosiaTopSitesSectionHeight + NTPSearchBarView.minHeight
+    }
     private static let focusedBottomOffset: CGFloat = .ecosia.space._s
 
     public func keyboardHelper(

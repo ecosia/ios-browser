@@ -5,42 +5,69 @@
 import UIKit
 import Common
 
-/// Fades the bottom of the NTP wallpaper into the toolbar colour behind the search bar.
+/// Fades the bottom of the NTP wallpaper into the toolbar colour behind the top sites and the omnibox.
+///
+/// As in Figma (MOB-5310): the fade runs from the top of the top sites row to the omnibox's bottom edge,
+/// stays clear down to 31% and reaches the toolbar colour at 100%. Below the omnibox it is solid, so
+/// the toolbar area matches the toolbar and the fade never reaches past the omnibox.
 final class NTPWallpaperGradientView: UIView, ThemeApplicable {
 
     struct UX {
-        static let heightRatio: CGFloat = 0.3
-        // Fully opaque from here down, i.e. behind the bottom toolbar.
-        static let opaqueLocation: NSNumber = 0.65
+        /// Figma's first stop: fully clear down to here.
+        static let clearLocation: NSNumber = 0.31
+        static let opaqueLocation: NSNumber = 1
     }
 
-    override class var layerClass: AnyClass { CAGradientLayer.self }
-
-    private var gradientLayer: CAGradientLayer? { layer as? CAGradientLayer }
+    private let fadeView = FadeView()
+    private let solidView = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        gradientLayer?.locations = [0, UX.opaqueLocation]
-        gradientLayer?.startPoint = CGPoint(x: 0.5, y: 0)
-        gradientLayer?.endPoint = CGPoint(x: 0.5, y: 1)
+        fadeView.gradientLayer?.locations = [UX.clearLocation, UX.opaqueLocation]
+        fadeView.gradientLayer?.startPoint = CGPoint(x: 0.5, y: 0)
+        fadeView.gradientLayer?.endPoint = CGPoint(x: 0.5, y: 1)
+        addSubview(fadeView)
+        addSubview(solidView)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func pin(toBottomOf container: UIView) {
-        translatesAutoresizingMaskIntoConstraints = false
+    /// Fills `container` from `fadeHeight` above `fadeEnd` down to the container's bottom.
+    /// - Parameters:
+    ///   - fadeEnd: where the fade reaches the toolbar colour, the omnibox's resting bottom edge.
+    ///   - fadeEndOffset: added to `fadeEnd` (negative moves it up).
+    ///   - fadeHeight: the top sites row and the omnibox, from the row's top to the omnibox's bottom.
+    func pin(to container: UIView, fadeEnd: NSLayoutYAxisAnchor, fadeEndOffset: CGFloat, fadeHeight: CGFloat) {
+        [self, fadeView, solidView].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         NSLayoutConstraint.activate([
             leadingAnchor.constraint(equalTo: container.leadingAnchor),
             trailingAnchor.constraint(equalTo: container.trailingAnchor),
             bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            heightAnchor.constraint(equalTo: container.heightAnchor, multiplier: UX.heightRatio)
+
+            fadeView.topAnchor.constraint(equalTo: topAnchor),
+            fadeView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            fadeView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            fadeView.bottomAnchor.constraint(equalTo: fadeEnd, constant: fadeEndOffset),
+            fadeView.heightAnchor.constraint(equalToConstant: fadeHeight),
+
+            solidView.topAnchor.constraint(equalTo: fadeView.bottomAnchor),
+            solidView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            solidView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            solidView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
     }
 
     func applyTheme(theme: Theme) {
         // Same colour as the bottom toolbar so the wallpaper blends into it.
         let color = theme.colors.layerSurfaceLow
-        gradientLayer?.colors = [color.withAlphaComponent(0).cgColor, color.cgColor]
+        fadeView.gradientLayer?.colors = [color.withAlphaComponent(0).cgColor, color.cgColor]
+        solidView.backgroundColor = color
     }
+}
+
+private final class FadeView: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+
+    var gradientLayer: CAGradientLayer? { layer as? CAGradientLayer }
 }

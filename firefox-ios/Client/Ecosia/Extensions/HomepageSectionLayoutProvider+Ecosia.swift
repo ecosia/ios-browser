@@ -82,9 +82,7 @@ extension HomepageSectionLayoutProvider {
            above it — this gives the impact cell more room than reserving
            cushions on both sides.
          */
-        let topSitesSectionHeight = TopSiteCell.UX.imageBackgroundSize.height
-            + Self.ecosiaTopSitesTopInset
-            + Self.ecosiaTopSitesBottomInset
+        let topSitesSectionHeight = Self.ecosiaTopSitesSectionHeight
         let headerSectionHeight: CGFloat = 64
         let omniboxFootprint: CGFloat = NTPSearchBarView.minHeight + .ecosia.space._1l
         let fillHeight = environment.container.contentSize.height
@@ -196,6 +194,11 @@ extension HomepageSectionLayoutProvider {
         // The omnibox is inset from the view edges, not the safe area
         section.contentInsetsReference = .none
         return section
+    }
+
+    /// The top sites row with its insets. The NTP wallpaper gradient starts at its top (MOB-5310).
+    static var ecosiaTopSitesSectionHeight: CGFloat {
+        TopSiteCell.UX.imageBackgroundSize.height + ecosiaTopSitesTopInset + ecosiaTopSitesBottomInset
     }
 
     private static let ecosiaTopSitesTopInset: CGFloat = .ecosia.space._m

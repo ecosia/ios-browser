@@ -471,7 +471,10 @@ final class HomepageViewController: UIViewController,
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         wallpaperView.addSubview(collectionView)
         wallpaperView.insertSubview(wallpaperGradientView, belowSubview: collectionView)
-        wallpaperGradientView.pin(toBottomOf: wallpaperView)
+        wallpaperGradientView.pin(to: wallpaperView,
+                                  fadeEnd: view.safeAreaLayoutGuide.bottomAnchor,
+                                  fadeEndOffset: Self.ntpGradientFadeEndOffset,
+                                  fadeHeight: Self.ntpGradientFadeHeight)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
