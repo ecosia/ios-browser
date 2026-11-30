@@ -1,0 +1,119 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+@testable import Client
+
+import Common
+import XCTest
+
+@MainActor
+final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
+    // swiftlint:disable implicitly_unwrapped_optional
+    private var profile: MockProfile!
+    private var tabManager: MockTabManager!
+    private var toolbarHelper: MockToolbarHelper!
+    // swiftlint:enable implicitly_unwrapped_optional
+
+    override func setUp() {
+        super.setUp()
+        DependencyHelperMock().bootstrapDependencies()
+        profile = MockProfile()
+        tabManager = MockTabManager()
+        toolbarHelper = MockToolbarHelper(isBlurring: true)
+    }
+
+    override func tearDown() {
+        StoreTestUtilityHelper.resetStore()
+        profile.shutdown()
+        profile = nil
+        tabManager = nil
+        toolbarHelper = nil
+        DependencyHelperMock().reset()
+        super.tearDown()
+    }
+
+    // MARK: - NTP glass
+
+    func testUpdateBlurViews_onHomepage_hidesGlassOverWallpaper() {
+        let subject = createSubject()
+        subject.contentContainer.add(content: ContentStub(contentType: .homepage))
+
+        subject.updateBlurViews()
+
+        XCTAssertEqual(subject.topBlurView.alpha, 0)
+        XCTAssertTrue(subject.bottomBlurView.isHidden)
+    }
+
+    func testUpdateBlurViews_onWebpage_keepsGlassBehindStatusBar() {
+        let subject = createSubject()
+        subject.contentContainer.add(content: ContentStub(contentType: .webview))
+
+        subject.updateBlurViews()
+
+        XCTAssertEqual(subject.topBlurView.alpha, 1)
+    }
+
+    // MARK: - Reduce Transparency sync
+
+    func testIsReduceTransparencyOutOfSync_whenToolbarMatchesSetting_isFalse() {
+        setUpStore(isTranslucent: true)
+        let subject = createSubject()
+
+        XCTAssertFalse(subject.isReduceTransparencyOutOfSync)
+    }
+
+    func testIsReduceTransparencyOutOfSync_afterSettingChanged_isTrue() {
+        setUpStore(isTranslucent: true)
+        let subject = createSubject()
+
+        toolbarHelper.isBlurring = false
+
+        XCTAssertTrue(subject.isReduceTransparencyOutOfSync)
+    }
+
+    func testIsReduceTransparencyOutOfSync_beforeToolbarsLoad_isFalse() {
+        setUpStore(isTranslucent: nil)
+        let subject = createSubject()
+
+        toolbarHelper.isBlurring = false
+
+        XCTAssertFalse(subject.isReduceTransparencyOutOfSync)
+    }
+
+    // MARK: - Helpers
+
+    private func createSubject() -> BrowserViewController {
+        let subject = BrowserViewController(profile: profile, tabManager: tabManager)
+        subject.toolbarHelper = toolbarHelper
+        return subject
+    }
+
+    /// Pass nil to leave the toolbar state out, as before the toolbars load.
+    private func setUpStore(isTranslucent: Bool?) {
+        let windowUUID = tabManager.windowUUID
+        var screens: [AppScreenState] = [
+            .browserViewController(BrowserViewControllerState(windowUUID: windowUUID))
+        ]
+        if let isTranslucent {
+            var toolbarState = ToolbarState(windowUUID: windowUUID)
+            toolbarState.isTranslucent = isTranslucent
+            screens.append(.toolbar(toolbarState))
+        }
+        let state = AppState(activeScreens: ActiveScreensState(screens: screens))
+        StoreTestUtilityHelper.setupStore(with: MockStoreForMiddleware(state: state))
+    }
+}
+
+private final class ContentStub: UIViewController, ContentContainable {
+    let contentType: ContentType
+
+    init(contentType: ContentType) {
+        self.contentType = contentType
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
