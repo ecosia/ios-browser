@@ -4,6 +4,7 @@
 
 import XCTest
 import Common
+import Ecosia
 @testable import Client
 
 @MainActor
@@ -50,5 +51,16 @@ class LibraryViewModelTests: XCTestCase {
                 XCTAssertEqual(panel.panelType.title, .LegacyAppMenu.AppMenuReadingListTitleString)
             }
         }
+    }
+
+    // Ecosia: The history segment shows the Ecosia history icon, tinted with the segmented control
+    func testSegmentedControlItems_historyUsesEcosiaIcon() throws {
+        subject = LibraryViewModel(withProfile: profile)
+
+        let historyItem = subject.segmentedControlItems[1]
+        let ecosiaHistory = try XCTUnwrap(UIImage.ecosia(named: "history"))
+
+        XCTAssertEqual(historyItem.pngData(), ecosiaHistory.pngData())
+        XCTAssertEqual(historyItem.renderingMode, .alwaysTemplate)
     }
 }

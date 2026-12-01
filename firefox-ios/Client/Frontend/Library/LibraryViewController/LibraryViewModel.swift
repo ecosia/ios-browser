@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Common
+import Ecosia
 import Foundation
 
 class LibraryViewModel {
@@ -11,11 +12,12 @@ class LibraryViewModel {
     var selectedPanel: LibraryPanelType?
 
     var segmentedControlItems: [UIImage] {
-        /* Ecosia: Use Ecosia bookmarksEmpty asset instead of Firefox bookmarkTrayFill
+        /* Ecosia: Use Ecosia bookmarksEmpty and history assets instead of Firefox bookmarkTrayFill and history
         [UIImage(named: StandardImageIdentifiers.Large.bookmarkTrayFill) ?? UIImage(),
+         UIImage(named: StandardImageIdentifiers.Large.history) ?? UIImage(),
         */
         [UIImage(named: "bookmarksEmpty") ?? UIImage(),
-         UIImage(named: StandardImageIdentifiers.Large.history) ?? UIImage(),
+         UIImage.ecosia(named: "history")?.withRenderingMode(.alwaysTemplate) ?? UIImage(),
          UIImage(named: StandardImageIdentifiers.Large.download) ?? UIImage(),
          UIImage(named: StandardImageIdentifiers.Large.readingList) ?? UIImage()]
     }

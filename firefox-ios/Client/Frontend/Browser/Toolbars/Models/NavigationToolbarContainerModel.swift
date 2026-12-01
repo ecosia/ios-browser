@@ -34,6 +34,8 @@ struct NavigationToolbarContainerModel: Equatable {
                 badgeXOffset: action.badgeXOffset,
                 badgeYOffset: action.badgeYOffset,
                 maskImageName: action.maskImageName,
+                // Ecosia: Forward the template mode so the NTP history icon keeps its own colours
+                templateModeForImage: action.templateModeForImage,
                 numberOfTabs: action.numberOfTabs,
                 isEnabled: action.isEnabled,
                 isFlippedForRTL: action.isFlippedForRTL,
