@@ -418,6 +418,7 @@ extension TopSiteCell: Blurrable {
             // Ecosia: Dark material so tiles read as dark glass like the impact cards in either theme
             rootContainer.addBlurEffect(using: .systemUltraThinMaterialDark)
             rootContainer.clipsToBounds = true
+            // Insert dark tint above the UIVisualEffectView (index 0) but below the favicon.
             let tintView = UIView()
             tintView.tag = UX.ecosiaGlassTintTag
             tintView.backgroundColor = ecosia?.buttonBgGlassStatic ?? EcosiaColor.Gray90.withAlphaComponent(0.32)
