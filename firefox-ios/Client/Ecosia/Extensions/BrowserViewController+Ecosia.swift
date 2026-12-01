@@ -417,24 +417,19 @@ extension BrowserViewController {
         return .lightContent
     }
 
-    /// The NTP without a wallpaper has a solid background, and the toolbar below it is solid too.
-    var isShowingEcosiaHomepageWithoutWallpaper: Bool {
-        guard let homepage = contentContainer.contentController as? HomepageViewController else { return false }
-        return homepage.ecosiaAdapter?.headerViewModel?.glassAppearance == .themed
-    }
-
     func updateEcosiaHomepageChrome() {
         setNeedsStatusBarAppearanceUpdate()
         updateNavigationToolbarBackground()
         updateBlurViews()
     }
 
+    // The NTP toolbar is white, as in the design, so the history button's circle shows against it.
     // The container is private to BrowserViewController, so it's found through the bottom container it sits in.
     private func updateNavigationToolbarBackground() {
         let navigationToolbar = bottomContainer.arrangedSubviews.compactMap { $0 as? NavigationToolbarContainer }.first
         guard let navigationToolbar else { return }
 
-        let hasPrimaryBackground = isShowingEcosiaHomepageWithoutWallpaper
+        let hasPrimaryBackground = contentContainer.hasHomepage
         guard navigationToolbar.hasPrimaryBackground != hasPrimaryBackground else { return }
 
         navigationToolbar.hasPrimaryBackground = hasPrimaryBackground

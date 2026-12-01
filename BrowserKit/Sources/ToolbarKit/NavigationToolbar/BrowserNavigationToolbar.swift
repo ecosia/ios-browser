@@ -36,7 +36,7 @@ public final class BrowserNavigationToolbar: UIView,
             applyTheme(theme: theme)
         }
     }
-    // Ecosia: Solid primary background instead of the surface colour, used on the NTP without a wallpaper
+    // Ecosia: Solid primary background instead of the surface colour, used on the NTP
     public var hasPrimaryBackground = false
 
     override init(frame: CGRect) {
@@ -122,7 +122,7 @@ public final class BrowserNavigationToolbar: UIView,
     // MARK: - ThemeApplicable
     public func applyTheme(theme: Theme) {
         backgroundColor = isTranslucent ? .clear : theme.colors.layerSurfaceLow
-        // Ecosia: Primary background on the NTP without a wallpaper
+        // Ecosia: Primary background on the NTP
         if hasPrimaryBackground {
             backgroundColor = theme.colors.ecosia.backgroundPrimary
         }
