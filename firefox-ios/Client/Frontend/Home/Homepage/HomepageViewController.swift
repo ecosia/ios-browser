@@ -471,6 +471,7 @@ final class HomepageViewController: UIViewController,
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         wallpaperView.addSubview(collectionView)
         wallpaperView.insertSubview(wallpaperGradientView, belowSubview: collectionView)
+        // Ecosia: Align the wallpaper gradient with the resting omnibox and top-sites layout.
         wallpaperGradientView.pin(to: wallpaperView,
                                   fadeEnd: view.safeAreaLayoutGuide.bottomAnchor,
                                   fadeEndOffset: Self.ntpGradientFadeEndOffset,
