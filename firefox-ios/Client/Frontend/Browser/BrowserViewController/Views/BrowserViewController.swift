@@ -718,7 +718,6 @@ class BrowserViewController: UIViewController,
     // MARK: - Translucency and blur helpers
 
     func updateBlurViews(scrollOffset: CGFloat? = nil) {
-        let showNavToolbar = toolbarHelper.shouldShowNavigationToolbar(for: traitCollection)
         let theme = themeManager.getCurrentTheme(for: windowUUID)
         let isToolbarCollapsed = store.state.componentState(
             ToolbarState.self,
@@ -772,9 +771,8 @@ class BrowserViewController: UIViewController,
         overKeyboardContainer.isClearBackground = !isKeyboardShowing || shouldClearBackground
         */
         overKeyboardContainer.isClearBackground = isBottomSearchBar || !isKeyboardShowing || shouldClearBackground
-
-        bottomContainer.isClearBackground = showNavToolbar
-        bottomBlurView.isHidden = (!showNavToolbar && !isBottomSearchBar) || isScrollAlphaZero
+        bottomContainer.isClearBackground = true
+        bottomBlurView.isHidden = isScrollAlphaZero
         // Ecosia: The NTP wallpaper runs behind the status bar and into the toolbar; glass over it shows as a band
         if contentContainer.hasHomepage {
             bottomBlurView.isHidden = true
