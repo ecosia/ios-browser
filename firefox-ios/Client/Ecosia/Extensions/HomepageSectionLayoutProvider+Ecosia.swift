@@ -82,9 +82,7 @@ extension HomepageSectionLayoutProvider {
            above it — this gives the impact cell more room than reserving
            cushions on both sides.
          */
-        let topSitesSectionHeight = TopSiteCell.UX.imageBackgroundSize.height
-            + Self.ecosiaTopSitesTopInset
-            + Self.ecosiaTopSitesBottomInset
+        let topSitesSectionHeight = Self.ecosiaTopSitesSectionHeight
         let headerSectionHeight: CGFloat = 64
         let omniboxFootprint: CGFloat = NTPSearchBarView.minHeight + .ecosia.space._1l
         let fillHeight = environment.container.contentSize.height
@@ -198,7 +196,12 @@ extension HomepageSectionLayoutProvider {
         return section
     }
 
-    private static let ecosiaTopSitesTopInset: CGFloat = .ecosia.space._m
+    /// The top sites row with its insets. The NTP wallpaper gradient starts at its top (MOB-5310).
+    static var ecosiaTopSitesSectionHeight: CGFloat {
+        TopSiteCell.UX.imageBackgroundSize.height + ecosiaTopSitesTopInset + ecosiaTopSitesBottomInset
+    }
+
+    static let ecosiaTopSitesTopInset: CGFloat = .ecosia.space._m
     private static let ecosiaTopSitesBottomInset: CGFloat = .ecosia.space._1l
     /// Fixed gap between tiles on wide iPad, where aligning with the omnibox would spread them too far apart
     private static let ecosiaTopSitesWideSpacing: CGFloat = .ecosia.space._m

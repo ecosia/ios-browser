@@ -471,7 +471,11 @@ final class HomepageViewController: UIViewController,
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         wallpaperView.addSubview(collectionView)
         wallpaperView.insertSubview(wallpaperGradientView, belowSubview: collectionView)
-        wallpaperGradientView.pin(toBottomOf: wallpaperView)
+        // Ecosia: Align the wallpaper gradient with the resting omnibox and top-sites layout.
+        wallpaperGradientView.pin(to: wallpaperView,
+                                  fadeEnd: view.safeAreaLayoutGuide.bottomAnchor,
+                                  fadeEndOffset: Self.ntpGradientFadeEndOffset,
+                                  fadeHeight: Self.ntpGradientFadeHeight)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -485,6 +489,11 @@ final class HomepageViewController: UIViewController,
         let collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: createLayout())
         */
         let collectionView = NTPCollectionView(frame: view.bounds, collectionViewLayout: createLayout())
+        // Ecosia: Start the wallpaper gradient at the top sites row's actual position (MOB-5310)
+        collectionView.onLayout = { [weak self] in
+            guard let self else { return }
+            wallpaperGradientView.setFadeHeight(ntpGradientFadeHeight())
+        }
 
         HomepageItem.cellTypes.forEach {
             collectionView.register($0, forCellWithReuseIdentifier: $0.cellIdentifier)

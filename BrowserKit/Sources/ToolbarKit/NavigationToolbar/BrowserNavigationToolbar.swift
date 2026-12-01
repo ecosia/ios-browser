@@ -124,7 +124,7 @@ public final class BrowserNavigationToolbar: UIView,
         backgroundColor = isTranslucent ? .clear : theme.colors.layerSurfaceLow
         // Ecosia: Primary background on the NTP
         if hasPrimaryBackground {
-            backgroundColor = theme.colors.ecosia.backgroundPrimary
+            backgroundColor = theme.colors.ntpToolbarBackground
         }
         toolbarBorderView.backgroundColor = theme.colors.borderPrimary
 
