@@ -434,8 +434,8 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
         let previousAppearance = adapter.headerViewModel?.glassAppearance
         adapter.headerViewModel?.updateGlassAppearance(hasWallpaper: wallpaperConfig.hasImage)
         if adapter.headerViewModel?.glassAppearance != previousAppearance {
-            // The browser's status bar style and toolbar background follow the header glass.
-            (parent as? BrowserViewController)?.updateEcosiaHomepageChrome()
+            // The browser's status bar style follows the header glass.
+            parent?.setNeedsStatusBarAppearanceUpdate()
         }
         let state = WallpaperState(windowUUID: windowUUID, wallpaperConfiguration: wallpaperConfig)
         return state

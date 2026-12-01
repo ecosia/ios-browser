@@ -266,8 +266,8 @@ final class NavigationBarStateTests: XCTestCase, StoreTestUtility {
         XCTAssertEqual(newState.actions[2].actionType, .newTab)
     }
 
-    // Ecosia: NTP history button uses the Ecosia icon on a circle
-    func test_navigationMiddleButtonDidChangeAction_onHomePage_historyButtonHasEcosiaIconAndCircle() {
+    // Ecosia: NTP history button uses the Ecosia icon with its circle, untinted
+    func test_navigationMiddleButtonDidChangeAction_onHomePage_historyButtonUsesUntintedEcosiaIcon() {
         let initialState = createSubject()
         let reducer = navigationBarReducer()
 
@@ -282,11 +282,11 @@ final class NavigationBarStateTests: XCTestCase, StoreTestUtility {
 
         XCTAssertEqual(newState.actions[2].actionType, .history)
         XCTAssertEqual(newState.actions[2].iconName, "nav-history")
-        XCTAssertTrue(newState.actions[2].hasCircleBackground)
+        XCTAssertFalse(newState.actions[2].templateModeForImage)
     }
 
-    // Ecosia: The circle is only for the NTP history button
-    func test_navigationMiddleButtonDidChangeAction_onWebsite_middleButtonHasNoCircle() {
+    // Ecosia: Only the NTP history icon skips tinting
+    func test_navigationMiddleButtonDidChangeAction_onWebsite_allIconsAreTinted() {
         let initialState = createSubject()
         let reducer = navigationBarReducer()
 
@@ -300,7 +300,7 @@ final class NavigationBarStateTests: XCTestCase, StoreTestUtility {
         )
         let newState = loadWebsiteAction(state: navigationMiddleButtonDidChangeState, reducer: reducer)
 
-        XCTAssertFalse(newState.actions.contains { $0.hasCircleBackground })
+        XCTAssertTrue(newState.actions.allSatisfy { $0.templateModeForImage })
     }
 
     // MARK: - Private
