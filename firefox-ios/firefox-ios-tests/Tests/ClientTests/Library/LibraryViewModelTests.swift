@@ -53,7 +53,7 @@ class LibraryViewModelTests: XCTestCase {
         }
     }
 
-    // Ecosia: The history segment shows the Ecosia history icon
+    // Ecosia: The history segment shows the Ecosia history icon, tinted with the segmented control
     func testSegmentedControlItems_historyUsesEcosiaIcon() throws {
         subject = LibraryViewModel(withProfile: profile)
 
@@ -61,5 +61,6 @@ class LibraryViewModelTests: XCTestCase {
         let ecosiaHistory = try XCTUnwrap(UIImage.ecosia(named: "history"))
 
         XCTAssertEqual(historyItem.pngData(), ecosiaHistory.pngData())
+        XCTAssertEqual(historyItem.renderingMode, .alwaysTemplate)
     }
 }

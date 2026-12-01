@@ -17,7 +17,7 @@ class LibraryViewModel {
          UIImage(named: StandardImageIdentifiers.Large.history) ?? UIImage(),
         */
         [UIImage(named: "bookmarksEmpty") ?? UIImage(),
-         UIImage.ecosia(named: "history") ?? UIImage(),
+         UIImage.ecosia(named: "history")?.withRenderingMode(.alwaysTemplate) ?? UIImage(),
          UIImage(named: StandardImageIdentifiers.Large.download) ?? UIImage(),
          UIImage(named: StandardImageIdentifiers.Large.readingList) ?? UIImage()]
     }
