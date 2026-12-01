@@ -21,8 +21,9 @@ class ToolbarButton: UIButton,
         static let badgeIconSize = CGSize(width: 20, height: 20)
         static let defaultMinimumPressDuration: TimeInterval = 0.5
         static let minimumPressDurationWithLargeContentViewer: TimeInterval = 1.5
-        // Ecosia: Diameter of the circle drawn behind the icon
+        // Ecosia: 36pt circle behind the icon, inset from the navigation toolbar's 48pt button
         static let circleBackgroundSize: CGFloat = 36
+        static let circleBackgroundInset: CGFloat = 6
     }
 
     private var foregroundColorNormal: UIColor = .clear
@@ -34,8 +35,6 @@ class ToolbarButton: UIButton,
 
     private var badgeImageView: UIImageView?
     private var maskImageView: UIImageView?
-    // Ecosia: Circle drawn behind the icon when the element asks for one
-    private var circleBackgroundView: UIView?
 
     private var longPressRecognizer: UILongPressGestureRecognizer?
     private var onLongPress: ((UIButton) -> Void)?
@@ -45,6 +44,8 @@ class ToolbarButton: UIButton,
     private var isTextButton = false
     private var hasCustomColor = false
     private var hasHighlightedColor = true
+    // Ecosia: Circle behind the icon
+    private var hasCircleBackground = false
     // Used to determine whether we want to generate a new image
     // based on change in icon name
     private var lastIconName: String?
@@ -79,7 +80,7 @@ class ToolbarButton: UIButton,
         hasCustomColor = element.hasCustomColor
         hasHighlightedColor = element.hasHighlightedColor
         // Ecosia: Circle behind the icon
-        configureCircleBackground(isVisible: element.hasCircleBackground)
+        hasCircleBackground = element.hasCircleBackground
 
         self.notificationCenter = notificationCenter
 
@@ -101,6 +102,16 @@ class ToolbarButton: UIButton,
 
         config.image = image
         config.title = element.title
+        // Ecosia: Shape the background into the circle; applyTheme gives it its colour
+        if hasCircleBackground {
+            let inset = UX.circleBackgroundInset
+            config.cornerStyle = .fixed
+            config.background.cornerRadius = UX.circleBackgroundSize / 2
+            config.background.backgroundInsets = NSDirectionalEdgeInsets(top: inset,
+                                                                         leading: inset,
+                                                                         bottom: inset,
+                                                                         trailing: inset)
+        }
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
             outgoing.font = FXFontStyles.Regular.callout.scaledFont()
@@ -285,29 +296,6 @@ class ToolbarButton: UIButton,
         return element.isFlippedForRTL ? image.imageFlippedForRightToLeftLayoutDirection() : image
     }
 
-    // Ecosia: Coloured in applyTheme, which the toolbar calls after every configure
-    private func configureCircleBackground(isVisible: Bool) {
-        guard isVisible else {
-            circleBackgroundView?.removeFromSuperview()
-            circleBackgroundView = nil
-            return
-        }
-        guard circleBackgroundView == nil else { return }
-
-        let circleView: UIView = .build { view in
-            view.isUserInteractionEnabled = false
-            view.layer.cornerRadius = UX.circleBackgroundSize / 2
-        }
-        insertSubview(circleView, at: 0)
-        NSLayoutConstraint.activate([
-            circleView.centerXAnchor.constraint(equalTo: centerXAnchor),
-            circleView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            circleView.widthAnchor.constraint(equalToConstant: UX.circleBackgroundSize),
-            circleView.heightAnchor.constraint(equalToConstant: UX.circleBackgroundSize)
-        ])
-        circleBackgroundView = circleView
-    }
-
     // MARK: - Loading Icon for Translation Button
     // TODO: FXIOS-13949 - To investigate if there's a better way to show loading spinner
     private var spinner: UIActivityIndicatorView?
@@ -386,6 +374,10 @@ class ToolbarButton: UIButton,
         foregroundColorHighlighted = hasHighlightedColor ? colors.actionPrimary : foregroundColorNormal
         foregroundColorDisabled = colors.iconDisabled
         backgroundColorNormal = .clear
+        // Ecosia: Circle behind the icon
+        if hasCircleBackground {
+            backgroundColorNormal = colors.ecosia.backgroundSecondary
+        }
 
         foregroundTitleColorNormal = colors.textAccent
         foregroundTitleColorHighlighted = colors.actionPrimaryHover
@@ -398,8 +390,6 @@ class ToolbarButton: UIButton,
          */
         badgeImageView?.tintColor = maskImageView == nil ? foregroundColorNormal : colors.actionInformation
         maskImageView?.tintColor = colors.layer1
-        // Ecosia: Circle behind the icon
-        circleBackgroundView?.backgroundColor = colors.ecosia.backgroundSecondary
         setNeedsUpdateConfiguration()
     }
 
