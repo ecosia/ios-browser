@@ -48,6 +48,9 @@ public struct ToolbarElement: Equatable {
     /// Indicates if the element has a highlighted color when tapping on it
     let hasHighlightedColor: Bool
 
+    // Ecosia: Draws a filled circle behind the icon (NTP history button)
+    let hasCircleBackground: Bool
+
     /// Title to display in the large content viewer
     let largeContentTitle: String?
 
@@ -98,6 +101,8 @@ public struct ToolbarElement: Equatable {
                 isSelected: Bool = false,
                 hasCustomColor: Bool = false,
                 hasHighlightedColor: Bool = true,
+                // Ecosia: Circle behind the icon
+                hasCircleBackground: Bool = false,
                 largeContentTitle: String? = nil,
                 contextualHintType: String? = nil,
                 a11yLabel: String,
@@ -125,6 +130,8 @@ public struct ToolbarElement: Equatable {
         self.isSelected = isSelected
         self.hasCustomColor = hasCustomColor
         self.hasHighlightedColor = hasHighlightedColor
+        // Ecosia: Circle behind the icon
+        self.hasCircleBackground = hasCircleBackground
         self.largeContentTitle = largeContentTitle
         self.contextualHintType = contextualHintType
         self.onSelected = onSelected
@@ -150,6 +157,8 @@ public struct ToolbarElement: Equatable {
         lhs.isSelected == rhs.isSelected &&
         lhs.hasCustomColor == rhs.hasCustomColor &&
         lhs.hasHighlightedColor == rhs.hasHighlightedColor &&
+        // Ecosia: Circle behind the icon
+        lhs.hasCircleBackground == rhs.hasCircleBackground &&
         lhs.largeContentTitle == rhs.largeContentTitle &&
         lhs.contextualHintType == rhs.contextualHintType &&
         lhs.hasLongPressAction == rhs.hasLongPressAction &&

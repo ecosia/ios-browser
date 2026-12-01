@@ -73,11 +73,12 @@ struct NavigationBarState: StateType, Equatable {
         a11yLabel: .Toolbars.NewTabButton,
         a11yId: AccessibilityIdentifiers.Toolbar.addNewTabButton)
 
-    // Ecosia: History button shown on NTP instead of new-tab
+    // Ecosia: History button shown on NTP instead of new-tab; nav-history lives in TabToolbar xcassets
     private static let historyAction = ToolbarActionConfiguration(
         actionType: .history,
-        iconName: StandardImageIdentifiers.Large.history,
+        iconName: "nav-history",
         isEnabled: true,
+        hasCircleBackground: true,
         a11yLabel: .TabToolbarHistoryAccessibilityLabel,
         a11yId: AccessibilityIdentifiers.Toolbar.historyButton)
 

@@ -39,6 +39,8 @@ struct NavigationToolbarContainerModel: Equatable {
                 isFlippedForRTL: action.isFlippedForRTL,
                 isSelected: action.isSelected,
                 hasCustomColor: action.hasCustomColor,
+                // Ecosia: Circle behind the icon
+                hasCircleBackground: action.hasCircleBackground,
                 largeContentTitle: action.largeContentTitle,
                 contextualHintType: action.contextualHintType,
                 a11yLabel: action.a11yLabel,
