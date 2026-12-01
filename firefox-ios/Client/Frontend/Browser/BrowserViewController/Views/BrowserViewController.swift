@@ -718,6 +718,7 @@ class BrowserViewController: UIViewController,
     // MARK: - Translucency and blur helpers
 
     func updateBlurViews(scrollOffset: CGFloat? = nil) {
+        let showNavToolbar = toolbarHelper.shouldShowNavigationToolbar(for: traitCollection)
         let theme = themeManager.getCurrentTheme(for: windowUUID)
         let isToolbarCollapsed = store.state.componentState(
             ToolbarState.self,
@@ -752,6 +753,12 @@ class BrowserViewController: UIViewController,
         if isBottomSearchBar {
             header.isClearBackground = false
 
+            /* Ecosia: Keep the same translucent background regardless of keyboard state.
+            // we disable the translucency when the keyboard is getting displayed
+            overKeyboardContainer.isClearBackground = (enableBlur && !isKeyboardShowing) || shouldClearBackground
+            */
+            overKeyboardContainer.isClearBackground = shouldClearBackground
+
             let isFxHomeTab = tabManager.selectedTab?.isFxHomeTab ?? false
             let offset = scrollOffset ?? statusBarOverlay.scrollOffset
             topBlurView.alpha = isFxHomeTab ? offset : 1
@@ -765,10 +772,15 @@ class BrowserViewController: UIViewController,
         overKeyboardContainer.isClearBackground = !isKeyboardShowing || shouldClearBackground
         */
         overKeyboardContainer.isClearBackground = isBottomSearchBar || !isKeyboardShowing || shouldClearBackground
-        bottomContainer.isClearBackground = true
-        bottomBlurView.isHidden = isScrollAlphaZero
-        // Ecosia: The NTP wallpaper fades into the toolbar colour; the glass edge would show as a line
-        if contentContainer.hasHomepage { bottomBlurView.isHidden = true }
+
+        bottomContainer.isClearBackground = showNavToolbar
+        bottomBlurView.isHidden = (!showNavToolbar && !isBottomSearchBar) || isScrollAlphaZero
+        // Ecosia: The NTP wallpaper runs behind the status bar and into the toolbar; glass over it shows as a band
+        if contentContainer.hasHomepage {
+            bottomBlurView.isHidden = true
+            topBlurView.alpha = 0
+        }
+
         bottomContainer.isHidden = isScrollAlphaZero
 
         // Below iOS 26 the bottom toolbar collapses by translating off-screen, so the blur stays.
@@ -1008,6 +1020,8 @@ class BrowserViewController: UIViewController,
 
         navigationHandler?.showTermsOfUse(context: .appBecameActive)
         browserDidBecomeActive()
+        // Ecosia: The Reduce Transparency change notification isn't always posted
+        if isReduceTransparencyOutOfSync { onReduceTransparencyStatusDidChange() }
     }
 
     private func processAppleIntelligenceState() {
@@ -1453,8 +1467,14 @@ class BrowserViewController: UIViewController,
     }
 
     private func onReduceTransparencyStatusDidChange() {
-        updateBlurViews()
-        addOrUpdateMaskViewIfNeeded()
+        if isToolbarTranslucencyRefactorEnabled {
+            updateBlurViews()
+            addOrUpdateMaskViewIfNeeded()
+        } else {
+            updateToolbarDisplay()
+        }
+        // Ecosia: updateBlurViews returns before refreshing the status bar overlay once blur is off
+        statusBarOverlay.applyTheme(theme: currentTheme())
 
         store.dispatch(ToolbarModernAction.translucencyDidChange(isTranslucent: toolbarHelper.shouldBlur()),
                        forWindowUUID: windowUUID)
