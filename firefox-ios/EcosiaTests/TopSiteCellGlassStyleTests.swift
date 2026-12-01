@@ -5,6 +5,7 @@
 import Common
 import SiteImageView
 import Storage
+import UIKit
 import XCTest
 @testable import Client
 
