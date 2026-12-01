@@ -27,6 +27,8 @@ final class NavigationToolbarContainer: UIView, ThemeApplicable, StoreSubscriber
     lazy var toolbarHelper: ToolbarHelperInterface = ToolbarHelper()
     weak var toolbarDelegate: NavigationToolbarContainerDelegate?
     private var model: NavigationToolbarContainerModel?
+    // Ecosia: Solid primary background instead of the surface colour, used on the NTP without a wallpaper
+    var hasPrimaryBackground = false
 
     private lazy var toolbar: BrowserNavigationToolbar =  .build { _ in }
     private var toolbarHeightConstraint: NSLayoutConstraint?
@@ -117,9 +119,15 @@ final class NavigationToolbarContainer: UIView, ThemeApplicable, StoreSubscriber
 
     // MARK: - ThemeApplicable
     func applyTheme(theme: Theme) {
+        // Ecosia: Primary background on the NTP without a wallpaper
+        toolbar.hasPrimaryBackground = hasPrimaryBackground
         toolbar.applyTheme(theme: theme)
         let backgroundAlpha: CGFloat = toolbarHelper.glassEffectAlpha
         backgroundColor = theme.colors.layerSurfaceLow.withAlphaComponent(backgroundAlpha)
+        // Ecosia: Primary background on the NTP without a wallpaper
+        if hasPrimaryBackground {
+            backgroundColor = theme.colors.ecosia.backgroundPrimary
+        }
     }
 }
 

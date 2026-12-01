@@ -417,9 +417,28 @@ extension BrowserViewController {
         return .lightContent
     }
 
+    /// The NTP without a wallpaper has a solid background, and the toolbar below it is solid too.
+    var isShowingEcosiaHomepageWithoutWallpaper: Bool {
+        guard let homepage = contentContainer.contentController as? HomepageViewController else { return false }
+        return homepage.ecosiaAdapter?.headerViewModel?.glassAppearance == .themed
+    }
+
     func updateEcosiaHomepageChrome() {
         setNeedsStatusBarAppearanceUpdate()
+        updateNavigationToolbarBackground()
         updateBlurViews()
+    }
+
+    // The container is private to BrowserViewController, so it's found through the bottom container it sits in.
+    private func updateNavigationToolbarBackground() {
+        let navigationToolbar = bottomContainer.arrangedSubviews.compactMap { $0 as? NavigationToolbarContainer }.first
+        guard let navigationToolbar else { return }
+
+        let hasPrimaryBackground = isShowingEcosiaHomepageWithoutWallpaper
+        guard navigationToolbar.hasPrimaryBackground != hasPrimaryBackground else { return }
+
+        navigationToolbar.hasPrimaryBackground = hasPrimaryBackground
+        navigationToolbar.applyTheme(theme: currentTheme())
     }
 
     /// True when the toolbar state still reflects the Reduce Transparency setting from before the last change.
