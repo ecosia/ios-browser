@@ -1465,12 +1465,8 @@ class BrowserViewController: UIViewController,
     }
 
     private func onReduceTransparencyStatusDidChange() {
-        if isToolbarTranslucencyRefactorEnabled {
-            updateBlurViews()
-            addOrUpdateMaskViewIfNeeded()
-        } else {
-            updateToolbarDisplay()
-        }
+        updateBlurViews()
+        addOrUpdateMaskViewIfNeeded()
         // Ecosia: updateBlurViews returns before refreshing the status bar overlay once blur is off
         statusBarOverlay.applyTheme(theme: currentTheme())
 
