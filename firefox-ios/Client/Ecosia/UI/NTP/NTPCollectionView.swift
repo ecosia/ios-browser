@@ -16,11 +16,15 @@ final class NTPCollectionView: UICollectionView {
 
     private var lastLaidOutSize: CGSize = .zero
 
+    /// Called after every layout pass, which includes every scroll and every self-sizing update.
+    var onLayout: (() -> Void)?
+
     override func layoutSubviews() {
         if bounds.size != lastLaidOutSize {
             lastLaidOutSize = bounds.size
             collectionViewLayout.invalidateLayout()
         }
         super.layoutSubviews()
+        onLayout?()
     }
 }

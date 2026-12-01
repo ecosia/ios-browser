@@ -126,7 +126,7 @@ final class NavigationToolbarContainer: UIView, ThemeApplicable, StoreSubscriber
         backgroundColor = theme.colors.layerSurfaceLow.withAlphaComponent(backgroundAlpha)
         // Ecosia: Primary background on the NTP
         if hasPrimaryBackground {
-            backgroundColor = theme.colors.ecosia.backgroundPrimary
+            backgroundColor = theme.colors.ntpToolbarBackground
         }
     }
 }

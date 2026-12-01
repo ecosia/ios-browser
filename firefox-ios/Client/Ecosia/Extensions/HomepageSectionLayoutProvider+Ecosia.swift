@@ -201,7 +201,7 @@ extension HomepageSectionLayoutProvider {
         TopSiteCell.UX.imageBackgroundSize.height + ecosiaTopSitesTopInset + ecosiaTopSitesBottomInset
     }
 
-    private static let ecosiaTopSitesTopInset: CGFloat = .ecosia.space._m
+    static let ecosiaTopSitesTopInset: CGFloat = .ecosia.space._m
     private static let ecosiaTopSitesBottomInset: CGFloat = .ecosia.space._1l
     /// Fixed gap between tiles on wide iPad, where aligning with the omnibox would spread them too far apart
     private static let ecosiaTopSitesWideSpacing: CGFloat = .ecosia.space._m

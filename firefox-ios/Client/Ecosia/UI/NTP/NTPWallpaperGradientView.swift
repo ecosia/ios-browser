@@ -20,6 +20,7 @@ final class NTPWallpaperGradientView: UIView, ThemeApplicable {
 
     private let fadeView = FadeView()
     private let solidView = UIView()
+    private var fadeHeightConstraint: NSLayoutConstraint?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -38,8 +39,11 @@ final class NTPWallpaperGradientView: UIView, ThemeApplicable {
     ///   - fadeEnd: where the fade reaches the toolbar colour, the omnibox's resting bottom edge.
     ///   - fadeEndOffset: added to `fadeEnd` (negative moves it up).
     ///   - fadeHeight: the top sites row and the omnibox, from the row's top to the omnibox's bottom.
+    ///     Updated with `setFadeHeight(_:)` once the row's actual position is known.
     func pin(to container: UIView, fadeEnd: NSLayoutYAxisAnchor, fadeEndOffset: CGFloat, fadeHeight: CGFloat) {
         [self, fadeView, solidView].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
+        let fadeHeightConstraint = fadeView.heightAnchor.constraint(equalToConstant: fadeHeight)
+        self.fadeHeightConstraint = fadeHeightConstraint
         NSLayoutConstraint.activate([
             leadingAnchor.constraint(equalTo: container.leadingAnchor),
             trailingAnchor.constraint(equalTo: container.trailingAnchor),
@@ -49,7 +53,7 @@ final class NTPWallpaperGradientView: UIView, ThemeApplicable {
             fadeView.leadingAnchor.constraint(equalTo: leadingAnchor),
             fadeView.trailingAnchor.constraint(equalTo: trailingAnchor),
             fadeView.bottomAnchor.constraint(equalTo: fadeEnd, constant: fadeEndOffset),
-            fadeView.heightAnchor.constraint(equalToConstant: fadeHeight),
+            fadeHeightConstraint,
 
             solidView.topAnchor.constraint(equalTo: fadeView.bottomAnchor),
             solidView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -58,9 +62,15 @@ final class NTPWallpaperGradientView: UIView, ThemeApplicable {
         ])
     }
 
+    /// Moves the fade's top while its end stays at the omnibox's resting bottom edge.
+    func setFadeHeight(_ fadeHeight: CGFloat) {
+        guard let fadeHeightConstraint, fadeHeightConstraint.constant != fadeHeight else { return }
+        fadeHeightConstraint.constant = fadeHeight
+    }
+
     func applyTheme(theme: Theme) {
-        // Same colour as the bottom toolbar so the wallpaper blends into it.
-        let color = theme.colors.layerSurfaceLow
+        // Same colour as the NTP's bottom toolbar so the wallpaper blends into it.
+        let color = theme.colors.ntpToolbarBackground
         fadeView.gradientLayer?.colors = [color.withAlphaComponent(0).cgColor, color.cgColor]
         solidView.backgroundColor = color
     }

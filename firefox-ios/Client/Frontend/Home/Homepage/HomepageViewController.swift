@@ -488,6 +488,11 @@ final class HomepageViewController: UIViewController,
         let collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: createLayout())
         */
         let collectionView = NTPCollectionView(frame: view.bounds, collectionViewLayout: createLayout())
+        // Ecosia: Start the wallpaper gradient at the top sites row's actual position (MOB-5310)
+        collectionView.onLayout = { [weak self] in
+            guard let self else { return }
+            wallpaperGradientView.setFadeHeight(ntpGradientFadeHeight())
+        }
 
         HomepageItem.cellTypes.forEach {
             collectionView.register($0, forCellWithReuseIdentifier: $0.cellIdentifier)
