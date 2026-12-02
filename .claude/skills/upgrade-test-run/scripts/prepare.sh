@@ -102,7 +102,11 @@ echo "upgrade: ${upgrade_ref#origin/} $(echo "$up_line" | cut -f2 | cut -c1-10) 
 echo "main:    ${main_ref#origin/} $(echo "$mn_line" | cut -f2 | cut -c1-10) ($(echo "$mn_line" | cut -f4))"
 if [ $beta = 1 ]; then
   echo "upgrade-beta: $(echo "$upb_line" | cut -f2 | cut -c1-10) ($(echo "$upb_line" | cut -f4)), main-beta: $(echo "$mnb_line" | cut -f2 | cut -c1-10) ($(echo "$mnb_line" | cut -f4)); the signed-in brief installs them itself"
-  "$SCRIPTS/account.sh" --check >&2 || log "the signed-in flows will be blocked until that's fixed (AGENT.md §5)"
+  # Each account of the selected flows, so a missing store shows now, not once a subagent has started.
+  while IFS= read -r account; do
+    "$SCRIPTS/account.sh" --check "$account" >&2 \
+      || log "the flows signed in as \"$account\" will be blocked until that's fixed (AGENT.md §5)"
+  done < <(python3 -c 'import json, sys; print("\n".join(json.load(open(sys.argv[1]))["accounts"]))' "$run/plan.json")
 fi
 echo "pairs (n, upgrade udid, main udid):"
 echo "$pair_lines"

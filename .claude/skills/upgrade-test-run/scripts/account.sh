@@ -25,8 +25,10 @@
 # Simulator's PasteboardAutomaticSync off and after a reboot. `simctl pbpaste` then shows the user's own
 # clipboard: never print it.
 #
-# Exit 3 and a line "blocked: <reason>" when the account can't be read: record the flow as blocked with
-# that reason. Don't work around it (no typing a password from elsewhere); the user fixes the store.
+# Exit 3 and a line "blocked: <reason>" when the account can't be read, the copy or the clearing doesn't
+# land, or a field is empty: record the flow as blocked with that reason. Don't work around it (no typing
+# a password from elsewhere); the user fixes the store. Messages name the account and the store's kind
+# (Keychain, Bitwarden), never a Bitwarden item id or name: they end up in transcripts and run files.
 . "$(dirname "$0")/lib.sh"
 
 ACCOUNTS="$ROOT/accounts.tsv"
@@ -38,6 +40,10 @@ store_for() { # account -> keychain | bitwarden:<item>
   local line
   line=$(awk -F'\t' -v a="$1" '$1 == a { print $2; exit }' "$ACCOUNTS" 2>/dev/null || true)
   echo "${line:-keychain}"
+}
+
+store_kind() { # account -> Keychain | Bitwarden | an unknown store
+  case "$(store_for "$1")" in keychain) echo Keychain ;; bitwarden:*) echo Bitwarden ;; *) echo "an unknown store" ;; esac
 }
 
 bw_ready() {
@@ -60,8 +66,8 @@ check_account() { # account
     bitwarden:*)
       bw_ready
       bw get --nointeraction item "${store#bitwarden:}" >/dev/null 2>&1 \
-        || blocked "Bitwarden has no single item \"${store#bitwarden:}\" for \"$1\" (use the item id)" ;;
-    *) blocked "unknown store \"$store\" for \"$1\" in $ACCOUNTS (keychain or bitwarden:<item>)" ;;
+        || blocked "Bitwarden has no single item for \"$1\" (put the item id in its line of $ACCOUNTS)" ;;
+    *) blocked "the line of \"$1\" in $ACCOUNTS names an unknown store (keychain or bitwarden:<item>)" ;;
   esac
 }
 
@@ -85,7 +91,8 @@ read_field() { # account field
 to_sim() { # udid
   local value
   value=$(cat)
-  printf '%s' "$value" | xcrun simctl pbcopy "$1"
+  printf '%s' "$value" | xcrun simctl pbcopy "$1" 2>/dev/null \
+    || blocked "simctl pbcopy failed for $1 (is the simulator booted?)"
   [ "$(xcrun simctl pbpaste "$1" 2>/dev/null)" = "$value" ] \
     || blocked "simctl pbcopy didn't reach the simulator's pasteboard (it mirrors the Mac's clipboard instead; see account.sh)"
 }
@@ -94,7 +101,7 @@ case "${1:-}" in
   --check)
     if [ -n "${2:-}" ]; then
       check_account "$2"
-      echo "ok: \"$2\" is readable from $(store_for "$2")"
+      echo "ok: \"$2\" is readable from $(store_kind "$2")"
     else
       echo "ok: no account given; stores: Keychain (default), Bitwarden per $ACCOUNTS"
     fi ;;
@@ -103,14 +110,19 @@ case "${1:-}" in
   *)
     udid="$1"
     if [ "${2:-}" = clear ]; then
-      printf '' | xcrun simctl pbcopy "$udid"
-      echo "emptied the pasteboard of $udid (if simctl pbcopy works here)"; exit 0
+      printf '' | xcrun simctl pbcopy "$udid" 2>/dev/null \
+        || blocked "simctl pbcopy failed for $udid (is the simulator booted?)"
+      # Checked without printing it: the pasteboard may still hold a credential, or the Mac's clipboard.
+      [ -z "$(xcrun simctl pbpaste "$udid" 2>/dev/null)" ] \
+        || blocked "the pasteboard of $udid isn't empty after simctl pbcopy (see account.sh); the user clears it"
+      echo "emptied the pasteboard of $udid"; exit 0
     fi
     [ $# -eq 3 ] && { [ "$3" = username ] || [ "$3" = password ]; } \
       || die "usage: account.sh <udid> \"<account>\" username|password"
     check_account "$2"
     [ "$(store_for "$2")" = keychain ] || bw_ready  # exports BW_SESSION for read_field
-    value=$(read_field "$2" "$3") || blocked "couldn't read the $3 of \"$2\" from $(store_for "$2")"
+    value=$(read_field "$2" "$3") || blocked "couldn't read the $3 of \"$2\" from $(store_kind "$2")"
+    [ -n "$value" ] || blocked "the $3 of \"$2\" is empty in $(store_kind "$2")"
     printf '%s' "$value" | to_sim "$udid"
     unset value
     echo "copied the $3 of \"$2\" to the pasteboard of $udid: long-press the field, then Einsetzen" ;;

@@ -15,8 +15,10 @@ human flows are skipped with a note on stderr: a run never does them.
 
 Flows signed in to a test account (Setup: `signed in as "<account>" (beta build)`) need the EcosiaBeta
 build (staging: the test accounts exist there only, AGENT.md §1, §5). Whatever their area, they go to one
-brief, "signed-in", in the plan's order, marked beta: they share the account's state (sign in first,
-sign out last), and prepare.sh builds the beta apps only when that brief exists.
+brief, "signed-in", marked beta: they share the account's state. The brief keeps the plan's order, except
+that flows whose steps sign out go last, so every other flow still finds the account signed in (with
+`accounts update-paths.account-and-impact`, accounts.sign-out runs after account-and-impact).
+prepare.sh builds the beta apps only when that brief exists, and checks the accounts in plan.json.
 """
 import argparse
 import json
@@ -43,6 +45,7 @@ import test_plan  # noqa: E402
 PLAN = REPO / test_plan.PLAN_DIR
 BETA_AREA = "signed-in"
 SIGNED_IN = re.compile(r'signed in as "([^"]+)"')
+SIGNS_OUT = re.compile(r"^\d+\..*\bsign(s|ing)? out\b", re.I | re.M)  # a numbered step that signs out
 RESULT_ROW = re.compile(r"^\| `([^`]+)` \| [^|]* \| ([^|]*) \| ([^|]*) \|")
 
 
@@ -132,6 +135,8 @@ def main():
         })
     if not plan:
         sys.exit("no agent flow selected")
+    if BETA_AREA in plan:  # stable: the plan's order, sign-out flows last
+        plan[BETA_AREA].sort(key=lambda f: bool(SIGNS_OUT.search(f["text"])))
 
     out = Path(a.out)
     (out / "briefs").mkdir(parents=True, exist_ok=True)
@@ -155,7 +160,9 @@ def main():
         (out / "briefs" / f"{area}.md").write_text(brief)
     (out / "plan.json").write_text(json.dumps(
         {"release": a.release, "areas": {k: [f["id"] for f in v] for k, v in plan.items()},
-         "beta_areas": [k for k in plan if k == BETA_AREA]}, indent=2) + "\n")
+         "beta_areas": [k for k in plan if k == BETA_AREA],
+         "accounts": sorted({f["account"] for v in plan.values() for f in v if f["account"]})},
+        indent=2) + "\n")
     for area, area_flows in plan.items():
         print(f"{area}\t{len(area_flows)}\t{'beta' if area == BETA_AREA else 'ecosia'}")
 
