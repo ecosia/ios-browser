@@ -686,7 +686,14 @@ extension BrowserViewController {
             self?.ntpOmniboxAnchorView?.setSelectedChatMode(mode)
         }, onChatModePicked: { [weak self] in
             // Back on the NTP with the mode active, ready to type.
-            _ = self?.ntpOmniboxAnchorView?.becomeFirstResponder()
+            // This runs inside SwiftUI's sheet `onDismiss`, which is still part
+            // of a SwiftUI update. Focusing animates the omnibox inset, and that
+            // animation lays out the sheet's hosting view mid-update, which
+            // traps with a "Simultaneous accesses" exclusivity violation. Focus
+            // on the next main-queue turn, once the update has finished.
+            DispatchQueue.main.async { [weak self] in
+                _ = self?.ntpOmniboxAnchorView?.becomeFirstResponder()
+            }
         }, onLogin: { [weak self] in
             self?.handleOmniboxLoginRequested()
         })
