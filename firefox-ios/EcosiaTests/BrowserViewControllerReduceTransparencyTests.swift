@@ -20,7 +20,7 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
         DependencyHelperMock().bootstrapDependencies()
         profile = makeProfile()
         tabManager = MockTabManager()
-        toolbarHelper = MockToolbarHelper(isBlurring: true)
+        toolbarHelper = MockToolbarHelper()
     }
 
     override func tearDown() {
@@ -67,7 +67,7 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
     }
 
     func testUpdateBlurViews_onHomepageWithReduceTransparency_hidesGlassOverWallpaper() {
-        toolbarHelper.isBlurring = false
+        toolbarHelper.reduceTransparencyEnabled = true
         let subject = createSubject()
         subject.contentContainer.add(content: ContentStub(contentType: .homepage))
 
@@ -82,7 +82,7 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
     func testAppDidBecomeActive_afterMissedSettingChange_dispatchesCurrentTranslucency() {
         let mockStore = setUpStore(isTranslucent: true)
         let subject = createSubject()
-        toolbarHelper.isBlurring = false
+        toolbarHelper.reduceTransparencyEnabled = true
 
         subject.appDidBecomeActiveNotification()
 
@@ -111,7 +111,7 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
         setUpStore(isTranslucent: true)
         let subject = createSubject()
 
-        toolbarHelper.isBlurring = false
+        toolbarHelper.reduceTransparencyEnabled = true
 
         XCTAssertTrue(subject.isReduceTransparencyOutOfSync)
     }
@@ -120,7 +120,7 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
         setUpStore(isTranslucent: nil)
         let subject = createSubject()
 
-        toolbarHelper.isBlurring = false
+        toolbarHelper.reduceTransparencyEnabled = true
 
         XCTAssertFalse(subject.isReduceTransparencyOutOfSync)
     }
@@ -145,15 +145,17 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
     @discardableResult
     private func setUpStore(isTranslucent: Bool?) -> MockStoreForMiddleware<AppState> {
         let windowUUID = tabManager.windowUUID
-        var screens: [AppScreenState] = [
+        var components: [ComponentState] = [
             .browserViewController(BrowserViewControllerState(windowUUID: windowUUID))
         ]
         if let isTranslucent {
             var toolbarState = ToolbarState(windowUUID: windowUUID)
             toolbarState.isTranslucent = isTranslucent
-            screens.append(.toolbar(toolbarState))
+            components.append(.toolbar(toolbarState))
         }
-        let mockStore = MockStoreForMiddleware(state: AppState(activeScreens: ActiveScreensState(screens: screens)))
+        let mockStore = MockStoreForMiddleware(state: AppState(
+            presentedComponents: PresentedComponentsState(components: components)
+        ))
         StoreTestUtilityHelper.setupStore(with: mockStore)
         return mockStore
     }
