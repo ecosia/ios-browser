@@ -96,6 +96,7 @@ open class UserAgent {
         switch platform {
         case .Desktop:
             /* Ecosia: Per-domain overrides take priority over the URLProvider-backed Ecosia desktop UA.
+               Google domains get Ecosia's desktop UA like any other domain, as on main: no Google override.
             if CustomUserAgentConstant.isGoogleDomain(domain) {
                 return CustomUserAgentConstant.googleDesktopUserAgent
             }
@@ -107,12 +108,6 @@ open class UserAgent {
              */
             if let customUA = CustomUserAgentConstant.customDesktopUAForDomain[domain] {
                 return customUA
-            }
-
-            // Ecosia: upstream's Google webcompat override, kept but ordered after the per-domain
-            // overrides above so Ecosia's stated priority still holds.
-            if CustomUserAgentConstant.isGoogleDomain(domain) {
-                return CustomUserAgentConstant.googleDesktopUserAgent
             }
 
             // Ecosia: Use our desktop UA for URLProvider-backed Ecosia domains.
@@ -178,6 +173,7 @@ struct CustomUserAgentConstant {
         extensions: "Version/26.4 \(UserAgent.uaBitMobile) \(UserAgent.uaBitSafari)"
     )
 
+    // Ecosia: unused, Google domains get Ecosia's desktop UA (see getUserAgent); kept for upstream merges.
     static let googleDesktopUserAgent = UserAgentBuilder.defaultDesktopUserAgent().clone(
         extensions: "\(UserAgent.uaBitFx) Version/18.6 Safari/605.1.15"
     )
