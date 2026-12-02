@@ -93,6 +93,12 @@ public protocol EcosiaThemeColourPalette: ThemeColourPalette {
     var ecosia: EcosiaSemanticColors { get }
 }
 
+public extension EcosiaThemeColourPalette {
+    /// The bottom toolbar's background on the NTP. The NTP wallpaper gradient fades into it, so both
+    /// must use this to stay seamless (MOB-5310, MOB-5318).
+    var ntpToolbarBackground: UIColor { ecosia.backgroundPrimary }
+}
+
 /// Serves to make Firefox themes conform the new protocol.
 /// Should never end up in production UI!
 class FakeEcosiaSemanticColors: EcosiaSemanticColors {
