@@ -133,11 +133,12 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
         return subject
     }
 
-    private func translucencyChanges(in mockStore: MockStoreForMiddleware<AppState>) -> [Bool?] {
-        mockStore.dispatchedActions
-            .compactMap { $0 as? ToolbarAction }
-            .filter { $0.actionType as? ToolbarActionType == .translucencyDidChange }
-            .map(\.isTranslucent)
+    private func translucencyChanges(in mockStore: MockStoreForMiddleware<AppState>) -> [Bool] {
+        mockStore.dispatchedModernActions.compactMap { action in
+            guard let action = action as? ToolbarModernAction,
+                  case let .translucencyDidChange(isTranslucent) = action else { return nil }
+            return isTranslucent
+        }
     }
 
     /// Pass nil to leave the toolbar state out, as before the toolbars load.
