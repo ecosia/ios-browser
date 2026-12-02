@@ -7,7 +7,11 @@ description: Run the Firefox upgrade test plan's agent flows (firefox-ios/Ecosia
 
 Turns [`test-plan/AGENT.md`](../../../firefox-ios/EcosiaUpgrade/test-plan/AGENT.md) into one command. AGENT.md stays the reference for how flows are judged (§4) and recorded (§6); this skill does the setup, hands the flows out, and merges the results.
 
-Arguments: `<release> [<area> | <flow id> ...] [--from-run <run file>] [--pairs N] [--locale de] [--device "iPhone 13 mini"] [--upgrade-ref <ref>] [--main-ref <ref>]`. No selector runs every agent flow (89 on 160.1, in 21 areas) except the five that sign in to a test account: those need the `EcosiaBeta` build against staging (AGENT.md §1, §5), and the skill builds `Ecosia` only, so it skips them and says so. Run them by hand from AGENT.md. `--from-run` re-runs the flows a run file has results for.
+Arguments: `<release> [<area> | <flow id> ...] [--from-run <run file>] [--pairs N] [--locale de] [--device "iPhone 13 mini"] [--upgrade-ref <ref>] [--main-ref <ref>]`. No selector runs every agent flow (89 on 160.1, in 21 areas). `--from-run` re-runs the flows a run file has results for.
+
+**Flows signed in to a test account** (Setup `signed in as "<account>" (beta build)`; five on 160.1: `accounts.sign-in`, `.invisible-tab`, `.web-session`, `.sign-out`, `update-paths.account-and-impact`) need scheme `EcosiaBeta` (bundle `com.ecosia.ecosiaapp.firefox`, staging: the accounts exist there only). Whatever their area, they go to one brief, `signed-in`, in the plan's order with the flows that sign out last, and only then does prepare also build both branches' beta apps. Their credentials follow AGENT.md §5: `account.sh` copies the username and password from the user's password store to the simulator's pasteboard and the subagent pastes them; neither ever reaches a transcript, brief, run file or the diary. Stores, set up by the user once per Mac (the script's header has the commands): the macOS Keychain (default, item "ecosia-upgrade-test-run: <account>"), or Bitwarden (`bw`, with `<account> TAB bitwarden:<item id>` in `~/EcosiaUpgradeRuns/accounts.tsv`, outside git). Without them, or when the copy doesn't reach the simulator, the signed-in flows are recorded as blocked with the reason `account.sh` prints; prepare checks each selected account at its end and warns.
+
+**Known blocker (2026-12-02, Xcode 27.2, iOS 26.5):** `simctl pbcopy` doesn't reach the simulator's pasteboard; every booted simulator mirrors the Mac's clipboard instead (with Simulator's PasteboardAutomaticSync off too, and after a reboot). So `account.sh` blocks even with the account set up, and `simctl pbpaste` shows the user's own clipboard: never run it from a subagent.
 
 Scripts are in `.claude/skills/upgrade-test-run/scripts/` (below: `$S`). Builds, simulators' apps and evidence live in `~/EcosiaUpgradeRuns` (`UPGRADE_TEST_RUN_ROOT` to change), outside git.
 
@@ -22,10 +26,10 @@ Run it with `run_in_background`: a build from scratch takes 20 to 40 minutes, an
 
 1. picks the flows (`select_flows.py`) and writes one brief per area to `<run dir>/briefs/<area>.md`: the flows' text, the target's intended changes, and how to drive the simulators;
 2. creates or reuses the simulator pairs (`sims.sh`): "iPhone 13 mini upgrade-test-run de <n> upgrade|main", German, keyboard tip and auto-correction off; as many pairs as areas, at most 3;
-3. builds `origin/upgrade/firefox` and `origin/main` (`build.sh`): scheme `Ecosia`, Debug, one detached worktree and one DerivedData per branch under `~/EcosiaUpgradeRuns/builds`, the user scripts built with webpack (an app without them is rejected), `Client.app` copied out, then the intermediates deleted (the disk filled on 2026-11-30);
-4. installs each build on its simulators, writes the run sheet (`test_plan.py --todo`) and `run.env`, and points `~/EcosiaUpgradeRuns/current` at the run.
+3. builds `origin/upgrade/firefox` and `origin/main` (`build.sh`): scheme `Ecosia`, Debug, and with the `signed-in` brief also scheme `EcosiaBeta`, BetaDebug (labels `upgrade-beta`, `main-beta`: their own apps, the same worktree); one detached worktree and one DerivedData per branch under `~/EcosiaUpgradeRuns/builds`, the user scripts built with webpack (an app without them is rejected), `Client.app` copied out, then the intermediates deleted (the disk filled on 2026-11-30);
+4. installs each production build on its simulators (the `signed-in` subagent swaps in the beta apps and puts these back), writes the run sheet (`test_plan.py --todo`) and `run.env`, and points `~/EcosiaUpgradeRuns/current` at the run.
 
-Its last lines give `RUN_DIR`, both commits, the pairs and the areas. If a build fails, stop and report the log's errors (`~/EcosiaUpgradeRuns/builds/logs/`).
+Its last lines give `RUN_DIR`, both commits (and the beta builds'), the pairs and the areas, each with its scheme (`ecosia` or `beta`). If a build fails, stop and report the log's errors (`~/EcosiaUpgradeRuns/builds/logs/`).
 
 **While it runs,** if the user is there: the simulator tool asks once per simulator it hasn't driven. Take one `screenshot` of each simulator of the pairs (`device: <udid>`) as soon as `sims.sh` has printed them (or right after prepare), so the questions come now and not from a subagent later.
 
@@ -61,8 +65,9 @@ Each script's header says more. The subagent brief explains how to use them; the
 | `open-url.sh <udid> <url>` | opens a URL in a new tab through `ecosia://open-url?url=`; reports the "In „Ecosia“ öffnen?" prompt's button |
 | `accept-open-prompt.sh <udid>` | `tap <x> <y>` for that prompt's "Öffnen", or `no prompt` |
 | `keys.py "<text>"` | key taps for the German keyboard; the tool's `text` action swaps y/z and garbles symbols |
-| `fresh-install.sh <udid> upgrade\|main` | uninstall, install, launch |
-| `update-from-main.sh <udid> main`, then `... upgrade` | main fresh, state, upgrade over it (data kept) |
+| `fresh-install.sh <udid> upgrade\|main\|upgrade-beta\|main-beta` | uninstall (both schemes' apps), install, launch |
+| `update-from-main.sh <udid> main`, then `... upgrade` (or `main-beta`, `upgrade-beta`) | main fresh, state, upgrade over it (data kept) |
+| `account.sh <udid> "<account>" username\|password`, `account.sh <udid> clear`, `account.sh --check ["<account>"]` | a test account's field from the Keychain or Bitwarden to the simulator's pasteboard, never printed, checked to have arrived; else `blocked: <reason>` |
 | `record.py <flow> <result> "<note>" [evidence...]` | one row of the results |
 
 A shell can't tap: taps, swipes and long-presses go through the simulator tool (`mcp__Claude_Code_iOS_Simulator__control`). The helpers remove the screenshots needed to find what to tap, and the typing that goes wrong.

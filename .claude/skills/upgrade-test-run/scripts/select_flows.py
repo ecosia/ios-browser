@@ -10,9 +10,15 @@ Usage: select_flows.py <release> [<area> | <flow id> ...] [--from-run <run file>
   --from-run F     the flows run file F gave a result (pass, fail, blocked): re-runs a run
 
 Writes <run dir>/plan.json and <run dir>/briefs/<area>.md (the flows' text, verbatim, plus the target's
-intended changes), and prints "<area> TAB <number of flows>" per area. Automated and human flows are
-skipped with a note on stderr: a run never does them. So are flows signed in to a test account: they
-need the EcosiaBeta build (staging), and this skill builds the production scheme Ecosia.
+intended changes), and prints "<area> TAB <number of flows> TAB ecosia|beta" per area. Automated and
+human flows are skipped with a note on stderr: a run never does them.
+
+Flows signed in to a test account (Setup: `signed in as "<account>" (beta build)`) need the EcosiaBeta
+build (staging: the test accounts exist there only, AGENT.md §1, §5). Whatever their area, they go to one
+brief, "signed-in", marked beta: they share the account's state. The brief keeps the plan's order, except
+that flows whose steps sign out go last, so every other flow still finds the account signed in (with
+`accounts update-paths.account-and-impact`, accounts.sign-out runs after account-and-impact).
+prepare.sh builds the beta apps only when that brief exists, and checks the accounts in plan.json.
 """
 import argparse
 import json
@@ -37,6 +43,9 @@ sys.path.insert(0, str(REPO / "firefox-ios/EcosiaUpgrade/tools"))
 import test_plan  # noqa: E402
 
 PLAN = REPO / test_plan.PLAN_DIR
+BETA_AREA = "signed-in"
+SIGNED_IN = re.compile(r'signed in as "([^"]+)"')
+SIGNS_OUT = re.compile(r"^\d+\..*\bsign(s|ing)? out\b", re.I | re.M)  # a numbered step that signs out
 RESULT_ROW = re.compile(r"^\| `([^`]+)` \| [^|]* \| ([^|]*) \| ([^|]*) \|")
 
 
@@ -55,6 +64,14 @@ def section(path, title):
     text = Path(path).read_text()
     m = re.search(rf"^## {re.escape(title)}\n(.*?)(?=^## |^```mermaid|\Z)", text, re.S | re.M)
     return m.group(1).strip() if m else ""
+
+
+def variant(template, beta):
+    """Keeps the template's <!-- beta --> blocks for the signed-in brief, its <!-- ecosia --> blocks
+    for the others, and drops the markers."""
+    keep, drop = ("beta", "ecosia") if beta else ("ecosia", "beta")
+    template = re.sub(rf"<!-- {drop} -->.*?<!-- /{drop} -->\n?", "", template, flags=re.S)
+    return re.sub(rf"<!-- /?{keep} -->\n?", "", template)
 
 
 def from_run(path):
@@ -108,23 +125,32 @@ def main():
         if f.runner != "agent":
             print(f"skipped {fid}: {f.runner}" + (f" ({f.human})" if f.human else f" ({f.automated})"), file=sys.stderr)
             continue
-        if "signed in as" in (f.setup or ""):
-            print(f"skipped {fid}: needs the EcosiaBeta build and a test account (AGENT.md §1, §5)", file=sys.stderr)
-            continue
+        account = SIGNED_IN.search(f.setup or "")
+        if account:
+            area = BETA_AREA
         plan.setdefault(area, []).append({
             "id": fid, "priority": f.priority, "setup": f.setup,
             "file": os.path.relpath(pf.path, REPO), "text": flow_text(pf.path, f),
+            "account": account.group(1) if account else None,
         })
     if not plan:
         sys.exit("no agent flow selected")
+    if BETA_AREA in plan:  # stable: the plan's order, sign-out flows last
+        plan[BETA_AREA].sort(key=lambda f: bool(SIGNS_OUT.search(f["text"])))
 
     out = Path(a.out)
     (out / "briefs").mkdir(parents=True, exist_ok=True)
     intended = section(target, "Intended changes")
     template = (SKILL / "subagent.md").read_text()
     for area, area_flows in plan.items():
+        beta = area == BETA_AREA
         body = "\n\n".join(re.sub(r"^## ", "### ", f["text"]) for f in area_flows)
-        brief = (template.replace("{{AREA}}", area)
+        accounts = sorted({f["account"] for f in area_flows if f["account"]})
+        brief = (variant(template, beta)
+                 .replace("{{AREA}}", area)
+                 .replace("{{UPGRADE}}", "upgrade-beta" if beta else "upgrade")
+                 .replace("{{MAIN}}", "main-beta" if beta else "main")
+                 .replace("{{ACCOUNTS}}", ", ".join(f'"{x}"' for x in accounts))
                  .replace("{{RELEASE}}", a.release)
                  .replace("{{FLOW_IDS}}", ", ".join(f"`{f['id']}`" for f in area_flows))
                  .replace("{{FLOWS}}", body)
@@ -133,9 +159,12 @@ def main():
                  .replace("{{SCRIPTS}}", str(SKILL / "scripts")))
         (out / "briefs" / f"{area}.md").write_text(brief)
     (out / "plan.json").write_text(json.dumps(
-        {"release": a.release, "areas": {k: [f["id"] for f in v] for k, v in plan.items()}}, indent=2) + "\n")
+        {"release": a.release, "areas": {k: [f["id"] for f in v] for k, v in plan.items()},
+         "beta_areas": [k for k in plan if k == BETA_AREA],
+         "accounts": sorted({f["account"] for v in plan.values() for f in v if f["account"]})},
+        indent=2) + "\n")
     for area, area_flows in plan.items():
-        print(f"{area}\t{len(area_flows)}")
+        print(f"{area}\t{len(area_flows)}\t{'beta' if area == BETA_AREA else 'ecosia'}")
 
 
 if __name__ == "__main__":

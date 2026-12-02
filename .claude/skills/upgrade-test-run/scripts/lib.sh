@@ -11,7 +11,10 @@ SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPTS="$SKILL_DIR/scripts"
 ROOT="${UPGRADE_TEST_RUN_ROOT:-$HOME/EcosiaUpgradeRuns}"
 BUILDS="$ROOT/builds"
+# Scheme Ecosia (production) and scheme EcosiaBeta (staging, for flows signed in to a test account).
+# Both register the ecosia:// URL scheme, so a simulator has only one of them installed at a time.
 BUNDLE_ID="com.ecosia.ecosiaapp"
+BETA_BUNDLE_ID="com.ecosia.ecosiaapp.firefox"
 
 die() { echo "error: $*" >&2; exit 2; }
 log() { echo "[$(date +%H:%M:%S)] $*" >&2; }
@@ -28,12 +31,36 @@ load_run() {
   . "$RUN_DIR/run.env"
 }
 
-# App path for a build name: upgrade | main.
+# Build names: upgrade | main (scheme Ecosia), upgrade-beta | main-beta (scheme EcosiaBeta).
+BUILDS_HELP="upgrade|main|upgrade-beta|main-beta"
+
+# App path for a build name.
 app_for() {
+  local app
   case "$1" in
-    upgrade) echo "$UPGRADE_APP" ;;
-    main) echo "$MAIN_APP" ;;
-    *) die "build must be upgrade or main, not '$1'" ;;
+    upgrade) app="$UPGRADE_APP" ;;
+    main) app="$MAIN_APP" ;;
+    upgrade-beta) app="${UPGRADE_BETA_APP:-}" ;;
+    main-beta) app="${MAIN_BETA_APP:-}" ;;
+    *) die "build must be one of $BUILDS_HELP, not '$1'" ;;
+  esac
+  [ -n "$app" ] || die "this run has no $1 build (prepare.sh builds the beta apps only for flows signed in to a test account)"
+  echo "$app"
+}
+
+# Bundle id for a build name.
+bundle_for() {
+  case "$1" in
+    *-beta) echo "${BETA_BUNDLE_ID}" ;;
+    *) echo "$BUNDLE_ID" ;;
+  esac
+}
+
+# The other scheme's bundle id: uninstalled before an install, so ecosia:// URLs reach the right app.
+other_bundle_for() {
+  case "$1" in
+    *-beta) echo "$BUNDLE_ID" ;;
+    *) echo "${BETA_BUNDLE_ID}" ;;
   esac
 }
 

@@ -19,7 +19,7 @@ xcodebuild -scheme Ecosia -project firefox-ios/Client.xcodeproj -configuration D
 app="$DD/Build/Products/Debug-iphonesimulator/Client.app"
 ```
 
-- **Scheme:** `Ecosia` (bundle `com.ecosia.ecosiaapp`) talks to production. `EcosiaBeta` (`com.ecosia.ecosiaapp.firefox`) talks to staging; use it for flows with `signed in as`, because test accounts exist on staging only.
+- **Scheme:** `Ecosia` (bundle `com.ecosia.ecosiaapp`) talks to production. `EcosiaBeta` (`com.ecosia.ecosiaapp.firefox`, app "Ecosia Beta") talks to staging; use it for flows with `signed in as`, because test accounts exist on staging only. Build it with `-scheme EcosiaBeta -configuration BetaDebug`; the app is in `Build/Products/BetaDebug-iphonesimulator/`. Both apps register `ecosia://`, so keep only one of them on a simulator: uninstall the other before `simctl openurl`.
 - **Check the user scripts are in the app:** `ls "$app" | grep AtDocument` lists `MainFrameAtDocumentEnd.js` and six more. A worktree without `npm run build` builds fine without them, and then translations, find in page, reader mode and autofill don't work. The 2026-11-30 main build lacked them (2026-12-02).
 - A build takes about 11 GB of DerivedData. Keep one per branch, delete them after the run; check `df -h` before the second build.
 - A main build that is a few days old is fine if no app code changed since: `git log --since=<build date> origin/main -- firefox-ios`. Record the commit either way.
@@ -79,13 +79,21 @@ Look specifically for what manual QA found in MOB-5282: missing icons (an empty 
 
 ## 5. Test accounts
 
-The password never passes through the agent: copy it from the vault to the simulator's pasteboard in a shell, then paste in the field (long-press → Paste).
+The password never passes through the agent: a shell copies it from the runner's password store to the simulator's pasteboard, then the agent pastes it in the field (long-press → Einsetzen / Paste). The email goes the same way, which also saves typing `@` on a German keyboard.
 
 ```bash
-op read "op://<iOS QA vault>/<account item>/password" | xcrun simctl pbcopy <udid>
+# macOS Keychain: added once by the runner (it prompts for the password)
+security add-generic-password -s "ecosia-upgrade-test-run: iOS QA staging 1" -a "<email>" -w
+security find-generic-password -s "ecosia-upgrade-test-run: iOS QA staging 1" -w | tr -d '\n' | xcrun simctl pbcopy <udid>
+# or Bitwarden, the vault unlocked for scripts (bw unlock --raw)
+bw get password <item id> | xcrun simctl pbcopy <udid>
 ```
 
-Type the account's email from the vault item's name or username field, never from a file in the repo. Sign in only on the beta build (`login.ecosia-staging.xyz`).
+No trailing newline: it would be pasted too. The skill's `account.sh` does this for a Setup line's account (`signed in as "iOS QA staging 1"`) and checks that the value arrived. Never write an account's email, password, item id or session key into the repo, a run file, the diary or Jira. Sign in only on the beta build (`login.ecosia-staging.xyz`).
+
+If the store isn't set up, or the copy doesn't reach the simulator, the signed-in flows are **blocked** with that reason; don't work around it (no typing the password with the simulator tool).
+
+- **The pasteboard (2026-12-02, Xcode 27.2, iOS 26.5):** `simctl pbcopy` didn't change the simulator's pasteboard, and every booted simulator mirrored the Mac's clipboard instead, even with Simulator's "Automatically Sync Pasteboard" off and after a reboot. Until that's solved, the signed-in flows are blocked. `simctl pbpaste` then returns the runner's own clipboard: don't print it.
 
 ## 6. Recording
 
