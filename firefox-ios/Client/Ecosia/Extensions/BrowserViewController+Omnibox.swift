@@ -686,7 +686,10 @@ extension BrowserViewController {
             self?.ntpOmniboxAnchorView?.setSelectedChatMode(mode)
         }, onChatModePicked: { [weak self] in
             // Back on the NTP with the mode active, ready to type.
-            _ = self?.ntpOmniboxAnchorView?.becomeFirstResponder()
+            // Ecosia: Defer focus until SwiftUI's sheet dismissal update has finished.
+            DispatchQueue.main.async { [weak self] in
+                _ = self?.ntpOmniboxAnchorView?.becomeFirstResponder()
+            }
         }, onLogin: { [weak self] in
             self?.handleOmniboxLoginRequested()
         })
