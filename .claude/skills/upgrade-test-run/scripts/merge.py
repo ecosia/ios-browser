@@ -86,7 +86,7 @@ def main():
             "",
             f"**Signed-in flows:** scheme `EcosiaBeta`, BetaDebug (staging), same commits: upgrade at "
             f"`{env['UPGRADE_BETA_SHA'][:10]}` built {env['UPGRADE_BETA_BUILT']}, main at "
-            f"`{env['MAIN_BETA_SHA'][:10]}` built {env['MAIN_BETA_BUILT']}. Test account from the vault (AGENT.md §5).",
+            f"`{env['MAIN_BETA_SHA'][:10]}` built {env['MAIN_BETA_BUILT']}. Test account from the runner's password store (AGENT.md §5).",
         ]
     if a.purpose:
         header += [f"**Purpose:** {a.purpose}", ""]
