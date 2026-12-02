@@ -2,12 +2,16 @@
 
 How a Claude Code session (or any agent with simulator control) runs the agent flows. A person can follow the same steps by hand. The format is in [README.md](README.md).
 
+The [`upgrade-test-run` skill](../../../.claude/skills/upgrade-test-run/SKILL.md) does §1, §2 and §6 in one command (`/upgrade-test-run 160.1 [areas or flow ids]`): it builds both apps, sets up simulator pairs, gives each area to a subagent with its own pair, and merges the results into a run file. Its helper scripts carry the lessons of §3. This file stays the reference for judging (§4).
+
 ## 1. Builds
 
 Two builds of the same scheme and configuration: the upgrade branch and `main` (production's code). Run them side by side; "matches main" is judged against the main build, not against memory.
 
 ```bash
 # from the repository root of each checkout (one worktree per branch)
+npm ci && npm run build   # the user scripts: git-ignored, --skip-bootstrap doesn't build them, and
+                          # Tuist only adds the ones that exist when it generates the project
 ./tuist-setup.sh --no-open --skip-bootstrap
 xcodebuild -scheme Ecosia -project firefox-ios/Client.xcodeproj -configuration Debug \
   -destination "id=$UDID" -clonedSourcePackagesDirPath firefox-ios/SourcePackages \
@@ -16,6 +20,7 @@ app="$DD/Build/Products/Debug-iphonesimulator/Client.app"
 ```
 
 - **Scheme:** `Ecosia` (bundle `com.ecosia.ecosiaapp`) talks to production. `EcosiaBeta` (`com.ecosia.ecosiaapp.firefox`) talks to staging; use it for flows with `signed in as`, because test accounts exist on staging only.
+- **Check the user scripts are in the app:** `ls "$app" | grep AtDocument` lists `MainFrameAtDocumentEnd.js` and six more. A worktree without `npm run build` builds fine without them, and then translations, find in page, reader mode and autofill don't work. The 2026-11-30 main build lacked them (2026-12-02).
 - A build takes about 11 GB of DerivedData. Keep one per branch, delete them after the run; check `df -h` before the second build.
 - A main build that is a few days old is fine if no app code changed since: `git log --since=<build date> origin/main -- firefox-ios`. Record the commit either way.
 - A built `.app` can be copied out of a simulator to reuse it: `xcrun simctl get_app_container <udid> com.ecosia.ecosiaapp app`.
@@ -52,7 +57,8 @@ With Claude Code's iOS Simulator tool (`mcp__Claude_Code_iOS_Simulator__control`
 - Run each flow on both simulators before judging it: do the steps on the upgrade simulator, then the same steps on main, and compare the screenshots.
 - **Opening a URL:** don't type it on a German simulator: the simulated keyboard turns `/` into `-` (2026-11-25). Open it through the app's scheme instead: `xcrun simctl openurl <udid> "ecosia://open-url?url=<percent-encoded URL>"` (it opens a new tab).
 - **The first scheme URL asks first:** iOS shows "In „Ecosia" öffnen?" once per install; tap Öffnen.
-- **Typing on a new simulator:** the tool's `text` action may refuse ("would have to paste"). Tap the on-screen keyboard's keys instead (focus the field first so the keyboard is up); for URLs use the scheme above.
+- **Typing on a new simulator:** the tool's `text` action may refuse ("would have to paste"), and on a German keyboard it sends US key codes: `zy Ab-1@x.de_` arrived as `yz Abß1"x.de?` (2026-12-02). Use it only for letters other than y and z, digits and spaces; tap the on-screen keyboard's keys for the rest (focus the field first so the keyboard is up); for URLs use the scheme above.
+- **The keyboard's first use shows a swipe-typing tip** over the keys ("Weiter"), which swallows taps. `defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true` before the language reboot prevents it.
 - **Counters load late:** the seed and impact counters can differ between builds for the first minute after onboarding. Take the screenshot again before calling it a difference.
 - **Taps during a sheet's dismissal are lost.** After closing a sheet or screen, take a screenshot before the next tap.
 - **Simulator access:** the simulator tool asks the user once per simulator. Create the run's simulators while the user is there, or reuse ones they already allowed (reinstall the app for `fresh install`).
