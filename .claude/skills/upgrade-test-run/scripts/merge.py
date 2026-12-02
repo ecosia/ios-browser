@@ -81,6 +81,13 @@ def main():
         f"**Main build:** `{env['MAIN_REF']}` at `{mn}`, same scheme and configuration, built {env['MAIN_BUILT']}.",
         "",
     ]
+    if env.get("UPGRADE_BETA_SHA"):
+        header[-1:-1] = [
+            "",
+            f"**Signed-in flows:** scheme `EcosiaBeta`, BetaDebug (staging), same commits: upgrade at "
+            f"`{env['UPGRADE_BETA_SHA'][:10]}` built {env['UPGRADE_BETA_BUILT']}, main at "
+            f"`{env['MAIN_BETA_SHA'][:10]}` built {env['MAIN_BETA_BUILT']}. Test account from the vault (AGENT.md §5).",
+        ]
     if a.purpose:
         header += [f"**Purpose:** {a.purpose}", ""]
     header += [

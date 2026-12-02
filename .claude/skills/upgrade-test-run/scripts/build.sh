@@ -1,11 +1,16 @@
 #!/bin/bash
-# Builds Client.app (scheme Ecosia, Debug, simulator) for each <label>=<ref>, one after the other.
+# Builds Client.app for the simulator for each <label>=<ref>, one after the other.
 #
-# Usage: build.sh upgrade=origin/upgrade/firefox main=origin/main --sim <udid> [--keep-intermediates] [--no-fetch]
+# Usage: build.sh upgrade=origin/upgrade/firefox main=origin/main [upgrade-beta=... main-beta=...]
+#                 --sim <udid> [--keep-intermediates] [--no-fetch]
 # Prints one line per build: <label> TAB <commit> TAB <path to Client.app> TAB built|reused
 #
-# - Each label has its own detached worktree ($ROOT/builds/checkouts/<label>) and DerivedData
-#   ($ROOT/builds/dd/<label>), reused from run to run; the main repository's checkout is never touched.
+# - A label ending in -beta builds scheme EcosiaBeta, configuration BetaDebug (bundle
+#   com.ecosia.ecosiaapp.firefox, staging: the test accounts exist there only). Other labels build
+#   scheme Ecosia, configuration Debug (com.ecosia.ecosiaapp, production).
+# - Each label has its own apps ($ROOT/builds/apps/<label>-<commit>). A -beta label shares the detached
+#   worktree ($ROOT/builds/checkouts/<label without -beta>) and DerivedData ($ROOT/builds/dd/...) of its
+#   production label, reused from run to run; the main repository's checkout is never touched.
 # - An app already built from a commit with the same app code (only docs, tests, the test plan or CI
 #   differ) is reused instead of rebuilt.
 # - The user scripts (webpack bundles such as MainFrameAtDocumentEnd.js) are git-ignored, so a fresh
@@ -45,6 +50,11 @@ NOT_APP=(':(exclude)firefox-ios/EcosiaUpgrade' ':(exclude).claude' ':(exclude).g
 USER_SCRIPTS=(AllFramesAtDocumentStart AllFramesAtDocumentEnd MainFrameAtDocumentStart MainFrameAtDocumentEnd
               WebcompatAllFramesAtDocumentStart NightModeAllFramesAtDocumentStart AutofillAllFramesAtDocumentStart
               AddressFormManager TranslationsEngine translations-engine.worker)
+scheme_for() { case "$1" in *-beta) echo "EcosiaBeta BetaDebug" ;; *) echo "Ecosia Debug" ;; esac; }
+
+# A label's app folders, newest first. Exactly <label>-<10 hex>: "upgrade-*" would match upgrade-beta's.
+app_dirs() { ls -dt "$BUILDS/apps/$1"-?????????? 2>/dev/null || true; }
+
 missing_scripts() { # app -> names of missing bundles
   local s
   for s in "${USER_SCRIPTS[@]}"; do [ -f "$1/$s.js" ] || echo "$s.js"; done
@@ -52,7 +62,7 @@ missing_scripts() { # app -> names of missing bundles
 
 reusable() { # label sha -> path of an app built from equivalent code, or nothing
   local d
-  for d in $(ls -dt "$BUILDS/apps/$1"-* 2>/dev/null); do
+  for d in $(app_dirs "$1"); do
     [ -d "$d/Client.app" ] && [ -f "$d/commit" ] || continue
     [ -z "$(missing_scripts "$d/Client.app")" ] || continue
     if git -C "$repo" diff --quiet "$(cat "$d/commit")" "$2" -- . "${NOT_APP[@]}" 2>/dev/null; then
@@ -61,23 +71,8 @@ reusable() { # label sha -> path of an app built from equivalent code, or nothin
   done
 }
 
-build_one() { # label ref
-  local label="$1" ref="$2" sha short co dd out app gen bl
-  sha=$(git -C "$repo" rev-parse --verify "$ref^{commit}") || die "unknown ref $ref"
-  short=${sha:0:10}
-  app=$(reusable "$label" "$sha")
-  if [ -n "$app" ]; then
-    printf '%s\t%s\t%s\treused\n' "$label" "$sha" "$app"; return
-  fi
-
-  co="$BUILDS/checkouts/$label" dd="$BUILDS/dd/$label"
-  gen="$BUILDS/logs/$label-generate.log" bl="$BUILDS/logs/$label-build.log"
-  if [ -e "$co/.git" ]; then
-    git -C "$co" checkout -q -f --detach "$sha" >&2
-  else
-    git -C "$repo" worktree prune
-    git -C "$repo" worktree add -q --detach "$co" "$sha" >&2
-  fi
+generate() { # label checkout log short: the user scripts, then the project
+  local label="$1" co="$2" gen="$3" short="$4"
   log "$label: building the user scripts (webpack)"
   ( cd "$co" && {
       if ! cmp -s package-lock.json node_modules/.upgrade-test-run-lock 2>/dev/null; then
@@ -88,25 +83,59 @@ build_one() { # label ref
   log "$label: generating the project (after the user scripts: Tuist lists the bundles that exist) at $short ($gen)"
   ( cd "$co" && { ./tuist-setup.sh --no-open --skip-bootstrap >"$gen" 2>&1 || ./tuist-setup.sh --no-open >>"$gen" 2>&1; } ) \
     || { tail -20 "$gen" >&2; die "$label: project generation failed"; }
-  log "$label: building ($bl)"
-  ( cd "$co" && xcodebuild -scheme Ecosia -project firefox-ios/Client.xcodeproj -configuration Debug \
+}
+
+build_one() { # label ref
+  local label="$1" ref="$2" sha short co dd out app gen bl scheme config products
+  read -r scheme config <<<"$(scheme_for "$label")"
+  sha=$(git -C "$repo" rev-parse --verify "$ref^{commit}") || die "unknown ref $ref"
+  short=${sha:0:10}
+  app=$(reusable "$label" "$sha")
+  if [ -n "$app" ]; then
+    printf '%s\t%s\t%s\treused\n' "$label" "$sha" "$app"; return
+  fi
+
+  co="$BUILDS/checkouts/${label%-beta}" dd="$BUILDS/dd/${label%-beta}"
+  gen="$BUILDS/logs/$label-generate.log" bl="$BUILDS/logs/$label-build.log"
+  products="$dd/Build/Products/$config-iphonesimulator"
+  if [ -e "$co/.git" ]; then
+    git -C "$co" checkout -q -f --detach "$sha" >&2
+  else
+    git -C "$repo" worktree prune
+    git -C "$repo" worktree add -q --detach "$co" "$sha" >&2
+  fi
+  # Generated once per commit: the beta build after the production one at the same commit skips it.
+  if [ "$(cat "$co.generated" 2>/dev/null)" = "$sha" ]; then
+    log "$label: user scripts and project already generated at $short"
+  else
+    rm -f "$co.generated"
+    generate "$label" "$co" "$gen" "$short"
+    echo "$sha" >"$co.generated"
+  fi
+  log "$label: building scheme $scheme, $config ($bl)"
+  ( cd "$co" && xcodebuild -scheme "$scheme" -project firefox-ios/Client.xcodeproj -configuration "$config" \
       -destination "id=$sim" -clonedSourcePackagesDirPath firefox-ios/SourcePackages \
       -derivedDataPath "$dd" -skipMacroValidation -skipPackagePluginValidation build >"$bl" 2>&1 ) \
     || { grep -E "error:|BUILD FAILED" "$bl" | tail -20 >&2; die "$label: build failed"; }
 
   local missing
-  missing=$(missing_scripts "$dd/Build/Products/Debug-iphonesimulator/Client.app")
+  missing=$(missing_scripts "$products/Client.app")
   [ -z "$missing" ] || die "$label: the app lacks user scripts: $(echo $missing)"
+  local bundle expected
+  bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$products/Client.app/Info.plist")
+  case "$label" in *-beta) expected="$BETA_BUNDLE_ID" ;; *) expected="$BUNDLE_ID" ;; esac
+  [ "$bundle" = "$expected" ] || die "$label: built $bundle, expected $expected"
   out="$BUILDS/apps/$label-$short"
   rm -rf "$out"; mkdir -p "$out"
-  cp -R "$dd/Build/Products/Debug-iphonesimulator/Client.app" "$out/"
+  cp -R "$products/Client.app" "$out/"
   echo "$sha" >"$out/commit"
+  echo "$scheme $config" >"$out/scheme"
   date +%Y-%m-%d >"$out/built"
   if [ $keep = 0 ]; then
     rm -rf "$dd/Build/Intermediates.noindex" "$dd/Build/Products" "$dd/Index.noindex" "$dd/Logs"
   fi
   # Keep the two newest apps per label.
-  ls -dt "$BUILDS/apps/$label"-* 2>/dev/null | tail -n +3 | while read -r old; do rm -rf "$old"; done
+  app_dirs "$label" | tail -n +3 | while read -r old; do rm -rf "$old"; done
   log "$label: built $short; $(df -h / | awk 'NR==2 {print $4}') free"
   printf '%s\t%s\t%s\tbuilt\n' "$label" "$sha" "$out/Client.app"
 }

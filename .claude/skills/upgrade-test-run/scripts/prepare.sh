@@ -1,6 +1,7 @@
 #!/bin/bash
 # Everything before the subagents: picks the flows, sets up simulator pairs, builds both apps,
-# installs them, writes the run sheet and one brief per area.
+# installs them, writes the run sheet and one brief per area. When flows signed in to a test account
+# are selected (the "signed-in" brief), it also builds both branches' EcosiaBeta apps (staging).
 #
 # Usage: prepare.sh <release> [<area> | <flow id> ...] [--from-run <run file>]
 #                   [--pairs N] [--locale de] [--device "iPhone 13 mini"]
@@ -44,6 +45,8 @@ args=("$release")
 [ -n "$from_run" ] && args+=(--from-run "$from_run")
 areas=$(python3 "$SCRIPTS/select_flows.py" "${args[@]}" --out "$run")
 n_areas=$(echo "$areas" | wc -l | tr -d ' ')
+beta=0
+echo "$areas" | cut -f3 | grep -qx beta && beta=1
 [ -n "$pairs" ] || pairs=$(( n_areas < 3 ? n_areas : 3 ))
 
 # 2. Simulators.
@@ -52,11 +55,13 @@ pair_lines=$("$SCRIPTS/sims.sh" --pairs "$pairs" --locale "$locale" --device "$d
 first_sim=$(echo "$pair_lines" | head -1 | cut -f2)
 runtime_name=$(xcrun simctl list devices | grep -B100 -F "($first_sim)" | grep -E '^-- iOS' | tail -1 | sed -E 's/-- (iOS [0-9.]+) --/\1/')
 
-# 3. Builds.
-log "building $upgrade_ref and $main_ref (logs in $BUILDS/logs)"
-builds=$("$SCRIPTS/build.sh" upgrade="$upgrade_ref" main="$main_ref" --sim "$first_sim" "${build_flags[@]+"${build_flags[@]}"}")
-up_line=$(echo "$builds" | grep '^upgrade')
-mn_line=$(echo "$builds" | grep '^main')
+# 3. Builds: scheme Ecosia always (every pair gets it installed), EcosiaBeta for the signed-in brief.
+specs=(upgrade="$upgrade_ref" main="$main_ref")
+[ $beta = 1 ] && specs+=(upgrade-beta="$upgrade_ref" main-beta="$main_ref")
+log "building $upgrade_ref and $main_ref$([ $beta = 1 ] && echo ", Ecosia and EcosiaBeta") (logs in $BUILDS/logs)"
+builds=$("$SCRIPTS/build.sh" "${specs[@]}" --sim "$first_sim" "${build_flags[@]+"${build_flags[@]}"}")
+line_of() { echo "$builds" | awk -F'\t' -v l="$1" '$1 == l'; }
+up_line=$(line_of upgrade) mn_line=$(line_of main)
 up_app=$(echo "$up_line" | cut -f3) mn_app=$(echo "$mn_line" | cut -f3)
 
 # 4. Run sheet.
@@ -70,6 +75,15 @@ python3 "$repo/firefox-ios/EcosiaUpgrade/tools/test_plan.py" --todo "$release" >
   q UPGRADE_BUILT "$(cat "$(dirname "$up_app")/built")"
   q MAIN_REF "${main_ref#origin/}"; q MAIN_SHA "$(echo "$mn_line" | cut -f2)"; q MAIN_APP "$mn_app"
   q MAIN_BUILT "$(cat "$(dirname "$mn_app")/built")"
+  q BUNDLE_ID "$BUNDLE_ID"
+  if [ $beta = 1 ]; then
+    upb_line=$(line_of upgrade-beta) mnb_line=$(line_of main-beta)
+    q BETA_BUNDLE_ID "$BETA_BUNDLE_ID"
+    q UPGRADE_BETA_SHA "$(echo "$upb_line" | cut -f2)"; q UPGRADE_BETA_APP "$(echo "$upb_line" | cut -f3)"
+    q UPGRADE_BETA_BUILT "$(cat "$(dirname "$(echo "$upb_line" | cut -f3)")/built")"
+    q MAIN_BETA_SHA "$(echo "$mnb_line" | cut -f2)"; q MAIN_BETA_APP "$(echo "$mnb_line" | cut -f3)"
+    q MAIN_BETA_BUILT "$(cat "$(dirname "$(echo "$mnb_line" | cut -f3)")/built")"
+  fi
   q PAIRS "$pairs"
 } >"$run/run.env"
 echo "$pair_lines" >"$run/pairs.tsv"
@@ -86,7 +100,11 @@ for pid in "${pids[@]}"; do wait "$pid" || die "installing an app failed (see ab
 echo "RUN_DIR=$run"
 echo "upgrade: ${upgrade_ref#origin/} $(echo "$up_line" | cut -f2 | cut -c1-10) ($(echo "$up_line" | cut -f4))"
 echo "main:    ${main_ref#origin/} $(echo "$mn_line" | cut -f2 | cut -c1-10) ($(echo "$mn_line" | cut -f4))"
+if [ $beta = 1 ]; then
+  echo "upgrade-beta: $(echo "$upb_line" | cut -f2 | cut -c1-10) ($(echo "$upb_line" | cut -f4)), main-beta: $(echo "$mnb_line" | cut -f2 | cut -c1-10) ($(echo "$mnb_line" | cut -f4)); the signed-in brief installs them itself"
+  "$SCRIPTS/account.sh" --check >&2 || log "the signed-in flows will be blocked until that's fixed (AGENT.md §5)"
+fi
 echo "pairs (n, upgrade udid, main udid):"
 echo "$pair_lines"
-echo "areas (area, flows; brief in $run/briefs/<area>.md):"
+echo "areas (area, flows, scheme; brief in $run/briefs/<area>.md):"
 echo "$areas"
