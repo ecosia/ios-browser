@@ -17,6 +17,7 @@ Run `bash tuist-setup.sh` from the workspace root whenever you:
 | `Client` (app) | `Client/**/*.{swift,h,m}` |
 | `Ecosia` (framework) | `Ecosia/**/*.{h,swift}` |
 | `EcosiaTests` | defined in `Targets+Tests.swift` |
+| `EcosiaUITests` | `EcosiaUITests/**/*.swift`, plus the identifier and launch-argument files (`Targets+Tests.swift`) |
 
 New files matching these globs are automatically picked up **after** `tuist-setup.sh` is run. No manual edits to `.xcodeproj` are needed.
 

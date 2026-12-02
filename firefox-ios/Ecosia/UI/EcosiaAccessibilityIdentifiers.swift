@@ -18,6 +18,9 @@ public struct EcosiaAccessibilityIdentifiers {
     public struct NTP {
         public static let rotatingTitle = "ntp_rotating_title"
         public static let customizeButton = "ntp_customize_button"
+        /// The homepage's search bar, which takes the address bar's place on the homepage.
+        public static let searchBarTextField = "NTPSearchBarTextField"
+        public static let searchBarSubmitButton = "NTPSearchBarSubmitButton"
 
         public struct ClimateImpact {
             public static let totalTreesCount = "total_trees_count"
@@ -48,6 +51,22 @@ public struct EcosiaAccessibilityIdentifiers {
         public static let defaultSearchEngine = "Settings.Search.defaultSearchEngine"
         public static let aiOverviewsSwitch = "Settings.aiOverviews.switch"
         public static let aiFreeSearchingSwitch = "Settings.aiFreeSearching.switch"
+        public static let defaultBrowser = "Settings.Search.defaultBrowser"
+        public static let searchRegion = "Settings.Search.region"
+        public static let safeSearch = "Settings.Search.safeSearch"
+        public static let autoComplete = "Settings.Search.autoComplete"
+        public static let homepage = "Settings.Customization.homepage"
+        public static let sendAnonymousUsageData = "Settings.Privacy.sendAnonymousUsageData"
+        public static let privacyPolicy = "Settings.Privacy.privacyPolicy"
+        public static let terms = "Settings.Privacy.terms"
+        public static let helpCenter = "HelpCenter"
+        public static let sendFeedback = "SendFeedback"
+    }
+
+    public struct Welcome {
+        public static let title = "Welcome.title"
+        public static let signInButton = "Welcome.signInButton"
+        public static let maybeLaterButton = "Welcome.maybeLaterButton"
     }
 
     public struct SearchEnginePicker {

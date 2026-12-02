@@ -319,6 +319,11 @@ class TestPlanTests(unittest.TestCase):
         self.write(test_plan.SNAPSHOT_CONFIG, '{"testClasses": [{"name": "SomeTests"}]}')
         self.assertEqual(self.check(), [])
 
+    def test_ui_tests_count(self):
+        self.write("firefox-ios/EcosiaTests/SomeTests.swift", "")
+        self.write("firefox-ios/EcosiaUITests/SomeTests.swift", "final class SomeTests: Base { func testIt() {} }\n")
+        self.assertEqual(self.check(), [])
+
     def test_flow_prefix_must_match_its_file(self):
         self.write(f"{test_plan.PLAN_DIR}/areas/settings.md", AREA.replace("settings.two", "homepage.two"))
         self.assertIn("homepage.two: id must start with 'settings.'", "\n".join(self.check()))

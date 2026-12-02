@@ -183,6 +183,15 @@ public struct User: Codable, Equatable, @unchecked Sendable {
     }
 
     static let queue = DispatchQueue(label: "", qos: .utility)
+
+    /// Replaces the stored user with a fresh install's, for UI tests that launch with a cleared profile.
+    /// The file is removed on `queue` so that a save already queued can't write the old user back.
+    public static func resetToFreshInstall() {
+        queue.sync {
+            try? FileManager.default.removeItem(at: FileManager.user)
+        }
+        shared = User()
+    }
     private func save() {
         let user = self
         User.queue.async {

@@ -1,0 +1,70 @@
+name: 'Perform UI Tests'
+description: >-
+  Runs the EcosiaUITests scheme: the upgrade test-plan flows that are XCUITests
+  (`automated:` in firefox-ios/EcosiaUpgrade/test-plan). Runs after perform_unit_tests in the same job,
+  so the app is already built in DerivedData with the same configuration and only the UI test bundle compiles.
+
+inputs:
+  github-token:
+    description: 'The Github Token'
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+
+    - name: Run UI tests with xcodebuild and xcpretty
+      shell: bash
+      run: |
+        mkdir -p test_output/ui
+        set -o pipefail && xcodebuild -scheme EcosiaUITests \
+          -project firefox-ios/Client.xcodeproj \
+          -configuration Testing \
+          -enableCodeCoverage NO \
+          -destination 'platform=iOS Simulator,name=iPhone 17' \
+          -clonedSourcePackagesDirPath firefox-ios/SourcePackages \
+          -derivedDataPath DerivedData \
+          -skipMacroValidation \
+          COMPILATION_CACHE_ENABLE_CACHING=YES \
+          build-for-testing | xcpretty --color
+
+        set +e
+        set -o pipefail && xcodebuild -scheme EcosiaUITests \
+          -project firefox-ios/Client.xcodeproj \
+          -configuration Testing \
+          -enableCodeCoverage NO \
+          -destination 'platform=iOS Simulator,name=iPhone 17' \
+          -resultBundlePath UITestResults.xcresult \
+          -derivedDataPath DerivedData \
+          test-without-building | xcpretty --color --report junit --output test_output/ui/report.junit
+        UI_TEST_EXIT_CODE=${PIPESTATUS[0]}
+        set -e
+        echo "UI_TEST_EXIT_CODE=$UI_TEST_EXIT_CODE" >> "$GITHUB_ENV"
+
+    # Screenshots of a failing test are in the result bundle.
+    - name: Upload UI test results
+      if: failure() || env.UI_TEST_EXIT_CODE != '0'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ui-test-results
+        path: UITestResults.xcresult
+
+    - name: Publish UI Test Report
+      if: always()
+      uses: mikepenz/action-junit-report@6ef3fdcfcd5f0b5d14df3e659ef19b8c6820f93d # v6.6.1
+      with:
+        report_paths: '**/test_output/ui/report.junit'
+        github_token: ${{ inputs.github-token }}
+        check_name: 'iOS UI Test Results'
+        require_tests: true
+        include_passed: false
+        detailed_summary: true
+        job_summary: true
+        fail_on_failure: true
+
+    - name: Fail job when xcodebuild reported UI test failures
+      if: always() && env.UI_TEST_EXIT_CODE != '0'
+      shell: bash
+      run: |
+        echo "xcodebuild test-without-building exited with status $UI_TEST_EXIT_CODE"
+        exit 1

@@ -142,7 +142,7 @@ final class NTPSearchBarView: UIView, ThemeApplicable, Autocompletable, UIGestur
         let tv = NTPLocationTextView()
         tv.translatesAutoresizingMaskIntoConstraints = false
         tv.autocompleteDelegate = self
-        tv.accessibilityIdentifier = "NTPSearchBarTextField"
+        tv.accessibilityIdentifier = EcosiaAccessibilityIdentifiers.NTP.searchBarTextField
         return tv
     }()
 
@@ -157,7 +157,7 @@ final class NTPSearchBarView: UIView, ThemeApplicable, Autocompletable, UIGestur
         let image = UIImage.ecosia(named: "arrow-up")?.withRenderingMode(.alwaysTemplate)
         button.setImage(image, for: .normal)
         button.accessibilityLabel = String.localized(.search)
-        button.accessibilityIdentifier = "NTPSearchBarSubmitButton"
+        button.accessibilityIdentifier = EcosiaAccessibilityIdentifiers.NTP.searchBarSubmitButton
         button.isEnabled = false
     }
 
