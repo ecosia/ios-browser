@@ -56,6 +56,16 @@ class EcosiaUITestCase: XCTestCase {
         // pass a placeholder. A real id in the app's Info.plist still wins.
         app.launchEnvironment["AUTH0_CLIENT_ID"] = "test-auth0-client-id"
         app.launch()
+        dismissNotificationPermissionAlert()
+    }
+
+    /// On a newly installed app, the system asks for notification permission at launch. Waiting for an element
+    /// doesn't trigger XCUITest's interruption handler, so the alert would cover the app.
+    func dismissNotificationPermissionAlert() {
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 5) {
+            alert.buttons.firstMatch.tap()
+        }
     }
 
     // MARK: - Elements
