@@ -28,6 +28,11 @@ runs:
           COMPILATION_CACHE_ENABLE_CACHING=YES \
           build-for-testing | xcpretty --color
 
+        # The unit tests ran the app on this simulator, and an app's data survives a reinstall. Their saved
+        # scene session names the unit tests' empty scene delegate, which AppDelegate reuses, so the UI tests
+        # would see an empty window. Uninstalling gives them a fresh install.
+        xcrun simctl uninstall booted com.ecosia.ecosiaapp.firefox || true
+
         set +e
         set -o pipefail && xcodebuild -scheme EcosiaUITests \
           -project firefox-ios/Client.xcodeproj \
