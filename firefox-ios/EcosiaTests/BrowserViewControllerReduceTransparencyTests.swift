@@ -18,7 +18,7 @@ final class BrowserViewControllerReduceTransparencyTests: XCTestCase {
     override func setUp() {
         super.setUp()
         DependencyHelperMock().bootstrapDependencies()
-        profile = MockProfile()
+        profile = makeProfile()
         tabManager = MockTabManager()
         toolbarHelper = MockToolbarHelper(isBlurring: true)
     }
