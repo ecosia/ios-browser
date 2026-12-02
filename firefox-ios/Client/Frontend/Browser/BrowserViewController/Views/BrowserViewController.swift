@@ -752,12 +752,6 @@ class BrowserViewController: UIViewController,
         if isBottomSearchBar {
             header.isClearBackground = false
 
-            /* Ecosia: Keep the same translucent background regardless of keyboard state.
-            // we disable the translucency when the keyboard is getting displayed
-            overKeyboardContainer.isClearBackground = (enableBlur && !isKeyboardShowing) || shouldClearBackground
-            */
-            overKeyboardContainer.isClearBackground = shouldClearBackground
-
             let isFxHomeTab = tabManager.selectedTab?.isFxHomeTab ?? false
             let offset = scrollOffset ?? statusBarOverlay.scrollOffset
             topBlurView.alpha = isFxHomeTab ? offset : 1
@@ -778,7 +772,6 @@ class BrowserViewController: UIViewController,
             bottomBlurView.isHidden = true
             topBlurView.alpha = 0
         }
-
         bottomContainer.isHidden = isScrollAlphaZero
 
         // Below iOS 26 the bottom toolbar collapses by translating off-screen, so the blur stays.
