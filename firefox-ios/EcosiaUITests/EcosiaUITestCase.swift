@@ -52,6 +52,9 @@ class EcosiaUITestCase: XCTestCase {
             arguments.append(LaunchArguments.SkipIntro)
         }
         app.launchArguments = arguments
+        // The app stops without an Auth0 client id, and CI's xcconfig has none. Like the unit test schemes,
+        // pass a placeholder. A real id in the app's Info.plist still wins.
+        app.launchEnvironment["AUTH0_CLIENT_ID"] = "test-auth0-client-id"
         app.launch()
     }
 
