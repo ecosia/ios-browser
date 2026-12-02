@@ -41,13 +41,27 @@ runs:
         set -e
         echo "UI_TEST_EXIT_CODE=$UI_TEST_EXIT_CODE" >> "$GITHUB_ENV"
 
+    # The result bundle has screenshots and recordings, but not what the app logged or why it stopped.
+    - name: Collect simulator logs
+      if: failure() || env.UI_TEST_EXIT_CODE != '0'
+      shell: bash
+      run: |
+        mkdir -p ui-test-logs
+        xcrun simctl spawn booted log show --last 30m --style compact \
+          --predicate 'process == "Client" OR eventMessage CONTAINS "com.ecosia.ecosiaapp"' \
+          > ui-test-logs/simulator.log 2>&1 || true
+        cp ~/Library/Logs/DiagnosticReports/Client* ui-test-logs/ 2>/dev/null || true
+        ls -la ui-test-logs
+
     # Screenshots of a failing test are in the result bundle.
     - name: Upload UI test results
       if: failure() || env.UI_TEST_EXIT_CODE != '0'
       uses: actions/upload-artifact@v4
       with:
         name: ui-test-results
-        path: UITestResults.xcresult
+        path: |
+          UITestResults.xcresult
+          ui-test-logs
 
     - name: Publish UI Test Report
       if: always()
