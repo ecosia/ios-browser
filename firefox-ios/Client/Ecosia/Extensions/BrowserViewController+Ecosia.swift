@@ -442,7 +442,7 @@ extension BrowserViewController {
 
     /// True when the toolbar state still reflects the Reduce Transparency setting from before the last change.
     var isReduceTransparencyOutOfSync: Bool {
-        guard let toolbarState = store.state.screenState(ToolbarState.self, for: .toolbar, window: windowUUID) else {
+        guard let toolbarState = store.state.componentState(ToolbarState.self, for: .toolbar, window: windowUUID) else {
             return false
         }
         return toolbarState.isTranslucent != toolbarHelper.shouldBlur()
