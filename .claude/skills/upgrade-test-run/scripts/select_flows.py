@@ -11,7 +11,8 @@ Usage: select_flows.py <release> [<area> | <flow id> ...] [--from-run <run file>
 
 Writes <run dir>/plan.json and <run dir>/briefs/<area>.md (the flows' text, verbatim, plus the target's
 intended changes), and prints "<area> TAB <number of flows>" per area. Automated and human flows are
-skipped with a note on stderr: a run never does them.
+skipped with a note on stderr: a run never does them. So are flows signed in to a test account: they
+need the EcosiaBeta build (staging), and this skill builds the production scheme Ecosia.
 """
 import argparse
 import json
@@ -106,6 +107,9 @@ def main():
         area, pf, f = flows[fid]
         if f.runner != "agent":
             print(f"skipped {fid}: {f.runner}" + (f" ({f.human})" if f.human else f" ({f.automated})"), file=sys.stderr)
+            continue
+        if "signed in as" in (f.setup or ""):
+            print(f"skipped {fid}: needs the EcosiaBeta build and a test account (AGENT.md §1, §5)", file=sys.stderr)
             continue
         plan.setdefault(area, []).append({
             "id": fid, "priority": f.priority, "setup": f.setup,

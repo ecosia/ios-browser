@@ -7,7 +7,7 @@ description: Run the Firefox upgrade test plan's agent flows (firefox-ios/Ecosia
 
 Turns [`test-plan/AGENT.md`](../../../firefox-ios/EcosiaUpgrade/test-plan/AGENT.md) into one command. AGENT.md stays the reference for how flows are judged (§4) and recorded (§6); this skill does the setup, hands the flows out, and merges the results.
 
-Arguments: `<release> [<area> | <flow id> ...] [--from-run <run file>] [--pairs N] [--locale de] [--device "iPhone 13 mini"] [--upgrade-ref <ref>] [--main-ref <ref>]`. No selector runs every agent flow (89 on 160.1, in 21 areas). `--from-run` re-runs the flows a run file has results for.
+Arguments: `<release> [<area> | <flow id> ...] [--from-run <run file>] [--pairs N] [--locale de] [--device "iPhone 13 mini"] [--upgrade-ref <ref>] [--main-ref <ref>]`. No selector runs every agent flow (89 on 160.1, in 21 areas) except the five that sign in to a test account: those need the `EcosiaBeta` build against staging (AGENT.md §1, §5), and the skill builds `Ecosia` only, so it skips them and says so. Run them by hand from AGENT.md. `--from-run` re-runs the flows a run file has results for.
 
 Scripts are in `.claude/skills/upgrade-test-run/scripts/` (below: `$S`). Builds, simulators' apps and evidence live in `~/EcosiaUpgradeRuns` (`UPGRADE_TEST_RUN_ROOT` to change), outside git.
 

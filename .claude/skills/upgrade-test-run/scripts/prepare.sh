@@ -76,11 +76,12 @@ echo "$pair_lines" >"$run/pairs.tsv"
 ln -sfn "$run" "$ROOT/current"
 
 # 5. Apps on every simulator, so "existing" flows have one; flows reinstall as their setup says.
+pids=()
 while IFS=$'\t' read -r _ up mn; do
-  RUN_DIR="$run" "$SCRIPTS/fresh-install.sh" "$up" upgrade >/dev/null &
-  RUN_DIR="$run" "$SCRIPTS/fresh-install.sh" "$mn" main >/dev/null &
+  RUN_DIR="$run" "$SCRIPTS/fresh-install.sh" "$up" upgrade >/dev/null & pids+=($!)
+  RUN_DIR="$run" "$SCRIPTS/fresh-install.sh" "$mn" main >/dev/null & pids+=($!)
 done <<<"$pair_lines"
-wait
+for pid in "${pids[@]}"; do wait "$pid" || die "installing an app failed (see above)"; done
 
 echo "RUN_DIR=$run"
 echo "upgrade: ${upgrade_ref#origin/} $(echo "$up_line" | cut -f2 | cut -c1-10) ($(echo "$up_line" | cut -f4))"

@@ -32,7 +32,8 @@ esac
 apple_locale="${lang/-/_}"
 
 if [ -z "$runtime" ]; then
-  runtime=$(xcrun simctl list runtimes available | sed -nE 's/^iOS [0-9.]+ .* - (com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+)$/\1/p' | sort -t- -k2,2n -k3,3n | tail -1)
+  # The identifier alone: some Xcode versions print a status after it (perform_snapshot_tests.sh does the same).
+  runtime=$(xcrun simctl list runtimes available | grep -oE 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' | sort -t- -k2,2n -k3,3n | tail -1)
   [ -n "$runtime" ] || die "no iOS simulator runtime installed"
 fi
 devtype=$(xcrun simctl list devicetypes | sed -nE "s/^$device \((com\.apple\.CoreSimulator\.SimDeviceType\.[^)]+)\)$/\1/p" | head -1)
@@ -41,7 +42,7 @@ devtype=$(xcrun simctl list devicetypes | sed -nE "s/^$device \((com\.apple\.Cor
 find_sim() { xcrun simctl list devices available | grep -F "    $1 (" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' | head -1; }
 
 ensure_sim() { # name -> udid, booted, in the run's language
-  local name="$1" udid langs tip
+  local name="$1" udid current
   udid=$(find_sim "$name")
   if [ -z "$udid" ]; then
     udid=$(xcrun simctl create "$name" "$devtype" "$runtime")
@@ -49,9 +50,13 @@ ensure_sim() { # name -> udid, booted, in the run's language
   fi
   [ "$(sim_state "$udid")" = "Booted" ] || xcrun simctl boot "$udid" 2>/dev/null || true
   wait_booted "$udid"
-  langs=$(xcrun simctl spawn "$udid" defaults read -g AppleLanguages 2>/dev/null | tr -d ' \n"()' || true)
-  tip=$(xcrun simctl spawn "$udid" defaults read com.apple.Preferences DidShowContinuousPathIntroduction 2>/dev/null || true)
-  if [ "${langs%%,*}" != "$lang" ] || [ "$tip" != 1 ]; then
+  # Every setting this script writes, so a simulator that drifted on any of them is set up again.
+  pref() { xcrun simctl spawn "$udid" defaults read "$@" 2>/dev/null || echo unset; }
+  current="$(pref -g AppleLanguages | tr -d ' \n"()' | cut -d, -f1) $(pref -g AppleLocale)"
+  for key in DidShowContinuousPathIntroduction KeyboardAutocapitalization KeyboardAutocorrection; do
+    current="$current $(pref com.apple.Preferences "$key")"
+  done
+  if [ "$current" != "$lang $apple_locale 1 0 0" ]; then
     xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array "$lang"
     xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$apple_locale"
     xcrun simctl spawn "$udid" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true

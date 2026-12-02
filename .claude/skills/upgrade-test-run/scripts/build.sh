@@ -40,9 +40,11 @@ NOT_APP=(':(exclude)firefox-ios/EcosiaUpgrade' ':(exclude).claude' ':(exclude).g
          ':(exclude)firefox-ios/EcosiaTests' ':(exclude)firefox-ios/firefox-ios-tests'
          ':(exclude)firefox-ios/Ecosia/Ecosia.docc')
 
-# The webpack bundles every app must contain (webpack.config.js entries).
+# The webpack bundles every app must contain: every `entry` of webpack.config.js, the same on main and
+# upgrade/firefox on 2026-12-02. Some are also in git; the check is for the bundle, not who made it.
 USER_SCRIPTS=(AllFramesAtDocumentStart AllFramesAtDocumentEnd MainFrameAtDocumentStart MainFrameAtDocumentEnd
-              WebcompatAllFramesAtDocumentStart AutofillAllFramesAtDocumentStart NightModeAllFramesAtDocumentStart)
+              WebcompatAllFramesAtDocumentStart NightModeAllFramesAtDocumentStart AutofillAllFramesAtDocumentStart
+              AddressFormManager TranslationsEngine translations-engine.worker)
 missing_scripts() { # app -> names of missing bundles
   local s
   for s in "${USER_SCRIPTS[@]}"; do [ -f "$1/$s.js" ] || echo "$s.js"; done
