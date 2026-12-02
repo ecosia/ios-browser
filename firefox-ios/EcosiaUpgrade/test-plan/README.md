@@ -97,4 +97,4 @@ $tools/test_plan.py --affected origin/main..HEAD   # flows whose Covers files ch
 $tools/test_plan.py --todo 160.1           # run sheet: every flow plus the target file
 ```
 
-`--check` runs in `verify.sh`. It fails when a flow is malformed, an id repeats or is missing from its diagram, a required area has no file, an id doesn't start with its file's area, an `automated:` test doesn't exist or CI doesn't run it, or a `+Ecosia` extension file is neither covered nor listed in `uncovered.allow`.
+`--check` runs in `verify.sh` and in CI ([`upgrade_checks.yml`](../../../.github/workflows/upgrade_checks.yml)), which also comments the `--affected` flows on every pull request into `upgrade/firefox`. `--check` fails when a flow is malformed, an id repeats or is missing from its diagram, a required area has no file, an id doesn't start with its file's area, an `automated:` test doesn't exist or CI doesn't run it, or a `+Ecosia` extension file is neither covered nor listed in `uncovered.allow`.

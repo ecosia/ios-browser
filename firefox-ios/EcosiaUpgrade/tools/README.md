@@ -11,7 +11,7 @@ Command-line scripts for moving the app to a new Firefox release. Like everythin
 - **Output:** results go to stdout, one item per line or as Markdown, and summaries go to stderr.
 - **Exit codes:** `0` the check passed, `1` the check failed (the output lists what needs a look), `2` the script could not run (git failed, an input is missing), `64` usage error.
 - Python scripts use the standard library only. Run them as `python3 -I <script>` or directly. They write no `__pycache__`.
-- Tests: `python3 -I firefox-ios/EcosiaUpgrade/tools/tools.test.py` (also covers `test_plan.py`) and `firefox-ios/EcosiaUpgrade/tools/sync-main.test.sh`.
+- Tests: `python3 -I firefox-ios/EcosiaUpgrade/tools/tools.test.py` (also covers `test_plan.py`; CI runs it) and `firefox-ios/EcosiaUpgrade/tools/sync-main.test.sh`.
 
 ## Before the merge: what Ecosia changed
 
@@ -71,7 +71,7 @@ Lists the image names in `StandardImageIdentifiers` and `ImageIdentifiers` that 
 
 - **Inputs:** `--ref <ref>` (default: `HEAD`) or `--worktree`, `--allow <file>` (default: [`missing-image-assets.allow`](missing-image-assets.allow)).
 - **Output:** `<name>\t<Swift constant>\t<verdict>`, the verdict being `allowed: <reason>` or `MISSING`. Allow-list entries that have an asset again, or that no identifier uses, are listed on stderr.
-- **Exit:** 0 when every missing name is allowed, 1 otherwise.
+- **Exit:** 0 when every missing name is allowed, 1 otherwise. `verify.sh` and CI run it.
 
 ### `swallowed_declarations.py`
 
@@ -113,7 +113,8 @@ Shows what users see for `Info.plist` strings, such as purpose strings, in every
 ## Main sync and verification
 
 - **`sync-main.sh [--base-ref <ref>]`**: merges `main` into the upgrade branch. See its header for exit codes. Tested by `sync-main.test.sh`.
-- **`verify.sh`**: generates the project, builds, runs the unit tests and lints the way CI does, then runs `check-feature-config.sh` and `test_plan.py --check`. See its header for exit codes.
+- **`verify.sh`**: generates the project, builds, runs the unit tests and lints the way CI does, then runs `check-feature-config.sh`, `test_plan.py --check` and `missing_image_assets.py --worktree`. See its header for exit codes.
+- **CI**: [`upgrade_checks.yml`](../../../.github/workflows/upgrade_checks.yml) runs `test_plan.py --check`, `missing_image_assets.py` and `tools.test.py` on every pull request into `upgrade/firefox`, and keeps one comment on the pull request with its `test_plan.py --affected` flows. `check-feature-config.sh` stays local: it needs the macOS `nimbus-fml` binary that a build caches, and the workflow runs on Linux without building.
 - **`check-feature-config.sh [--fml <path to nimbus-fml>]`**: checks Ecosia's decisions about Firefox's features (translations, the search term in the address bar and the address-bar swipe on; hosted summarizer, App Attest, Google Lens, Quick Answers, VPN, ad blocker, Nova, Report Broken Site, the privacy dashboard, multi-day onboarding, search config v3, the reinstall check and the wallpaper engagement sheet off; the start screen on "Homepage after four hours") on the developer, beta and release Nimbus channels. Unit tests (`FeatureConfigurationTests`) only see developer.
   - **Input:** `nimbus-features/*.yaml`, and the `nimbus-fml` binary a build caches under `firefox-ios/build/nimbus/`.
   - **Output:** one line per decision that doesn't hold: `<channel> <feature> <variable>: expected X, found Y`.
@@ -124,7 +125,7 @@ Shows what users see for `Info.plist` strings, such as purpose strings, in every
 - **`test_plan.py --check | --map | --affected <rev-range> | --todo <release>`**: checks and uses the upgrade test plan in [`../test-plan/`](../test-plan/README.md).
   - **Input:** `test-plan/areas/*.md`, `test-plan/targets/*.md`, `test-plan/uncovered.allow`, and the test sources for `automated:` names.
   - **Output:** `--check` prints one problem per line and the agent / automated / human counts on stderr; `--map` rewrites `test-plan/map.md`; `--affected` prints `<flow id>\t<file>` for each flow whose file's `Covers:` paths the range changed; `--todo` prints a run sheet.
-  - **Exit:** 0 ok, 1 `--check` found problems, 2 when it can't run (no plan, no target file), 64 on a usage error. `verify.sh` runs `--check`.
+  - **Exit:** 0 ok, 1 `--check` found problems, 2 when it can't run (no plan, no target file), 64 on a usage error. `verify.sh` and CI run `--check`; CI also posts `--affected` on each pull request into `upgrade/firefox`.
 
 ## Shared modules
 

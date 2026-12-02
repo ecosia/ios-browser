@@ -1,0 +1,121 @@
+name: Upgrade Checks
+
+# Runs the Firefox upgrade's own checks (firefox-ios/EcosiaUpgrade/tools) on pull requests into
+# upgrade/firefox, and posts the test-plan flows a pull request touches as one comment, edited on
+# every push. check-feature-config.sh is not here: it needs the macOS nimbus-fml binary that a build
+# caches, so it stays in verify.sh.
+
+on:
+  pull_request:
+    branches: ['upgrade/firefox']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    name: Upgrade tool checks
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # The tools use the standard library only, so the runner's python3 is enough.
+      # Each step runs even when an earlier one failed, so one run reports every failing check.
+      - name: Test plan
+        run: python3 -I firefox-ios/EcosiaUpgrade/tools/test_plan.py --check
+
+      - name: Missing image assets
+        if: ${{ !cancelled() }}
+        run: python3 -I firefox-ios/EcosiaUpgrade/tools/missing_image_assets.py
+
+      - name: Tool tests
+        if: ${{ !cancelled() }}
+        run: python3 -I firefox-ios/EcosiaUpgrade/tools/tools.test.py
+
+  affected_flows:
+    runs-on: ubuntu-latest
+    name: Affected test-plan flows
+    permissions:
+      contents: read
+    outputs:
+      comment: ${{ steps.flows.outputs.comment }}
+    steps:
+      # The pull request's merge commit: its first parent is the base, so HEAD^1..HEAD is exactly
+      # what the pull request changes, and two commits of history are enough.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: List the flows
+        id: flows
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -I firefox-ios/EcosiaUpgrade/tools/test_plan.py --affected HEAD^1..HEAD > "$RUNNER_TEMP/flows.tsv"
+          flows=$(wc -l < "$RUNNER_TEMP/flows.tsv" | tr -d ' ')
+          {
+            echo "<!-- upgrade-test-plan-affected -->"
+            echo "### Upgrade test plan"
+            echo
+            if [ "$flows" -eq 0 ]; then
+              echo "No flow covers the files this pull request changes (at ${HEAD_SHA:0:10})."
+            else
+              files=$(cut -f2 "$RUNNER_TEMP/flows.tsv" | sort -u | wc -l | tr -d ' ')
+              echo "This pull request changes files covered by $flows flows in $files plan files (at ${HEAD_SHA:0:10}). Run them with [the test plan]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$HEAD_SHA/firefox-ios/EcosiaUpgrade/test-plan/AGENT.md) before merging."
+              echo
+              echo "<details><summary>Flows</summary>"
+              echo
+              # One line per plan file: `areas/accounts.md`: `accounts.sign-in`, `accounts.sign-out`
+              # The backticks are literal Markdown code spans.
+              # shellcheck disable=SC2016
+              awk -F '\t' '
+                { sub(/^firefox-ios\/EcosiaUpgrade\/test-plan\//, "", $2) }
+                $2 != file { if (file != "") print line; file = $2; line = "- `" file "`: `" $1 "`"; next }
+                { line = line ", `" $1 "`" }
+                END { if (file != "") print line }
+              ' "$RUNNER_TEMP/flows.tsv"
+              echo
+              echo "</details>"
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md"
+          # A random delimiter, so no line of the output can end the value early.
+          delimiter="EOF_$(openssl rand -hex 16)"
+          { echo "comment<<$delimiter"; cat "$RUNNER_TEMP/comment.md"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
+
+  # Separate from the jobs above so the token that can write comments never shares a runner with the
+  # pull request's code. Pull requests from forks get a read-only token, so they get no comment.
+  comment:
+    needs: affected_flows
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    name: Post affected flows
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Create or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BODY: ${{ needs.affected_flows.outputs.comment }}
+        run: |
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/comment.md"
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- upgrade-test-plan-affected -->"))) | .id' \
+            | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+            echo "Updated comment $id"
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+            echo "Created a comment"
+          fi

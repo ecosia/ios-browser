@@ -2,7 +2,8 @@
 # Builds, unit-tests and lints the current checkout the way CI's merge tests do.
 # Exit codes: 0 ok, 1 project generation or build failed, 2 tests failed, 3 lint failed,
 # 4 a feature decision does not hold on some Nimbus channel (check-feature-config.sh),
-# 5 the upgrade test plan is malformed or incomplete (test_plan.py --check).
+# 5 the upgrade test plan is malformed or incomplete (test_plan.py --check),
+# 6 an image name has no asset (missing_image_assets.py).
 set -uo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -62,5 +63,11 @@ firefox-ios/EcosiaUpgrade/tools/check-feature-config.sh > "$logs/feature-config.
 echo "verify: checking the upgrade test plan (log: $logs/test-plan.log)"
 firefox-ios/EcosiaUpgrade/tools/test_plan.py --check > "$logs/test-plan.log" 2>&1 \
   || { echo "verify: test plan check failed"; exit 5; }
+
+# A name without an asset builds and passes the tests, then draws no icon (MOB-5309). It checks the
+# work tree, so uncommitted assets count.
+echo "verify: checking every image name has an asset (log: $logs/image-assets.log)"
+python3 -I firefox-ios/EcosiaUpgrade/tools/missing_image_assets.py --worktree > "$logs/image-assets.log" 2>&1 \
+  || { echo "verify: image asset check failed"; exit 6; }
 
 echo "verify: OK"
