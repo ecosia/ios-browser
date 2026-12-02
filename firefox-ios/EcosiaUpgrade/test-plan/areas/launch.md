@@ -22,16 +22,15 @@ flowchart LR
 ```
 
 ## launch.welcome
-p1 · origin 147 board "Fresh install → Welcome screen"
+p1 · origin 147 board "Fresh install → Welcome screen" · automated: LaunchUITests/testWelcome
 
 A fresh install shows Ecosia's welcome screen, for every user, and leads to the homepage.
 
-**Setup:** fresh install · de · compare with main
+**Setup:** fresh install · de
 
-1. Launch the app. Screenshot every onboarding screen.
-2. Complete onboarding.
+1. CI launches the app with a cleared profile, waits for the welcome screen and taps "Maybe later" (`Welcome.maybeLaterButton`).
 
-**Expect:** Ecosia's welcome screens (no Firefox onboarding, no "Challenge the Default", no Terms of Use sheet that main doesn't show), German text, ending on the homepage with the address bar at the bottom.
+**Expect:** the test passes: Ecosia's welcome screen (logo, title, sign-in and maybe-later buttons) with no "Firefox" wording, then the homepage with the address bar at the bottom and nothing covering it. `LaunchUITests/testWelcomeShowsOnce` checks it doesn't come back on the next launch.
 
 ## launch.no-product-tour
 p2 · origin 147 board "No Product Tour after it"

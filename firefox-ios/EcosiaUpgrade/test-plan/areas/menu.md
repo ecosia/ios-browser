@@ -25,16 +25,17 @@ The main menu on the homepage has Ecosia's options and each opens the right scre
 **Expect:** the same options as main in the same order, German labels, icons on every row; each option opens its screen (bookmarks, history, downloads, reading list, settings, help).
 
 ## menu.page-options
-p1 · origin 147 board "Reviewed Context Menu"
+p1 · origin 147 board "Reviewed Context Menu" · automated: MainMenuUITests/testPageOptions
 
 On a website the menu adapts to the page.
 
-**Setup:** existing · de · compare with main
+**Setup:** fresh install · de
 
-1. Open `https://en.wikipedia.org/wiki/Tree`, open the main menu. Screenshot every page.
-2. Use "find in page" (`FindInPage.searchField`), "add bookmark" and "request desktop site" once.
+1. CI opens the main menu on the homepage, then on a local test page, and expands "More".
+2. It checks that every row shows an icon or a value such as "Aus" (a missing image asset leaves the row's image view empty, MOB-5309).
+3. It requests the desktop site, bookmarks the page and uses find in page (`FindInPage.searchField`).
 
-**Expect:** page actions appear only on a website; labels German; find in page, bookmark and desktop site work; no Summarize entry when on-device summaries aren't available, no Firefox-only entries (Firefox account, Report Broken Site).
+**Expect:** the test passes: page actions appear only on a website, no Firefox-only entries (Sign in, Report Broken Site, What's New) and no "Firefox" wording, every row has an icon, and the desktop site, bookmark and find in page work.
 
 ## menu.context-menu
 p2 · origin 160.1 FXIOS-14918
