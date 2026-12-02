@@ -686,7 +686,7 @@ extension BrowserViewController {
             self?.ntpOmniboxAnchorView?.setSelectedChatMode(mode)
         }, onChatModePicked: { [weak self] in
             // Back on the NTP with the mode active, ready to type.
-            // This runs inside SwiftUI's sheet `onDismiss`, which is still part
+            // Ecosia: Defer focus until SwiftUI's sheet dismissal update has finished.
             // of a SwiftUI update. Focusing animates the omnibox inset, and that
             // animation lays out the sheet's hosting view mid-update, which
             // traps with a "Simultaneous accesses" exclusivity violation. Focus
