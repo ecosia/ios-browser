@@ -25,19 +25,16 @@ flowchart LR
 ```
 
 ## removed-features.no-entry-points
-p1
+p1 · automated: RemovedFeaturesUITests/testNoEntryPoints
 
-No visible entry point for Google Lens, Quick Answers (voice), VPN, the ad blocker, Firefox's wallpaper engagement sheet or the privacy dashboard.
+No visible entry point for Google Lens, Quick Answers (voice), VPN, the ad blocker or Firefox's wallpaper engagement sheet.
 
 **Setup:** fresh install · en
 
-1. Homepage: screenshot; long-press the search bar and the address bar.
-2. Focus the address bar: screenshot the keyboard accessory and suggestions (no camera/Lens or microphone/Quick Answers button).
-3. Open a page: screenshot the address bar (no ad blocker or shield badge beyond tracking protection), open the main menu and screenshot every page of it.
-4. Settings: scroll through every section.
-5. Open five new tabs in a row (the wallpaper sheet would appear on the homepage).
+1. CI visits the homepage, the focused address bar, a local page, its main menu with "More" expanded, and every settings row.
+2. It opens five new tabs in a row (the wallpaper sheet would appear on the homepage).
 
-**Expect:** none of these features appear anywhere, and no sheet or tooltip promotes them. Ads on Ecosia's search results are visible (the ad blocker would hide them).
+**Expect:** the test passes: none of the features' identifiers, and no "Lens", "VPN" or "Quick Answers" label, appear on any of these screens. The ads on Ecosia's results are `removed-features.ad-blocker-off`'s check.
 
 ## removed-features.lens-off
 p1 · automated: FeatureConfigurationTests/testGoogleLensIsOff

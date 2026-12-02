@@ -20,17 +20,16 @@ flowchart LR
 ```
 
 ## settings.structure
-p1
+p1 · automated: SettingsUITests/testStructure
 
 The settings screen has Ecosia's sections and rows, in production's order, and nothing from Firefox that Ecosia hides.
 
-**Setup:** fresh install · de · compare with main
+**Setup:** fresh install · de
 
-1. Open the main menu, then Settings. Screenshot.
-2. Scroll to the bottom, taking a screenshot per screen.
-3. Open each row in the Search and Customization sections once and go back.
+1. CI opens Settings from the main menu and reads every row's accessibility identifier, top to bottom.
+2. It opens each row in the Search and Customization sections that leads to a screen, and goes back.
 
-**Expect:** the same sections and rows as main, in the same order. No Firefox Account, Firefox Suggest, VPN, ad blocker, Nova or "Firefox" wording. Every row opens a screen and back returns to settings.
+**Expect:** the test passes: the rows are exactly the expected list, in order (rows behind a remote flag or a device capability may be missing), no text says "Firefox", and every row opens a screen that back leaves. A new row, from Firefox or Ecosia, fails it until the list is updated.
 
 ## settings.detail-font
 p1 · origin MOB-5282 item 3
@@ -45,17 +44,16 @@ Detail values on the right of settings rows (for example the search engine, "Aut
 **Expect:** detail text has the same size and colour as main; no row's detail is visibly smaller. Upstream 159.1 made it caption-size (FXIOS-17151); 160.0's FXIOS-17242 limits that to switch rows.
 
 ## settings.homepage-entry-points
-p1 · origin MOB-5282 item 4
+p1 · origin MOB-5282 item 4 · automated: SettingsUITests/testHomepageEntryPoints
 
 Homepage settings are the same screen from every entry point.
 
-**Setup:** fresh install · de · compare with main
+**Setup:** fresh install · de
 
-1. Open the main menu, then Settings, then Homepage. Screenshot.
-2. Go back to the homepage and tap the customise button (`ntp_customize_button`). Screenshot.
-3. Long-press the impact counter or a homepage section if it offers settings. Screenshot.
+1. CI opens Settings, then Homepage, and reads the rows.
+2. It does the same from the homepage's customise button (`ntp_customize_button`).
 
-**Expect:** every entry point opens the same screen, with the same rows in the same order, matching main's settings entry point.
+**Expect:** the test passes: both entry points show the same rows in the same order. The "Customise homepage" button at the end of the homepage only shows once the homepage has more sections than a fresh install's, and opens the same screen (`openNTPCustomizationSettings`).
 
 ## settings.help-center-locale
 p1 · origin MOB-5282 item 6

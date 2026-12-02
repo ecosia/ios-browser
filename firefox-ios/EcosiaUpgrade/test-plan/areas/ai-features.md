@@ -23,17 +23,16 @@ flowchart LR
 ```
 
 ## ai-features.translate-icon
-p1 · origin MOB-5282 item 1
+p1 · origin MOB-5282 item 1 · automated: TranslationUITests/testTranslateButtonIcon
 
 The translate button in the address bar shows its icon, before and after translating.
 
 **Setup:** fresh install · de
 
-1. Open `https://en.wikipedia.org/wiki/Tree` (AGENT.md: through the `ecosia://open-url` scheme).
-2. Wait for the page to load. Screenshot the address bar.
-3. Tap the translate button, wait for the German page. Screenshot the address bar again.
+1. CI opens a local Japanese test page (`test-fixtures/test-translation.html`) and taps the translate button (`TabToolbar.translateButton`).
+2. It waits for the translated page and the active button (`TabToolbar.translateActiveButton`).
 
-**Expect:** the button shows the globe before translating and its active icon after; never an empty tappable space (the active-state asset went missing in 159.1, MOB-5282). Main has translations off, so there is nothing to compare with there.
+**Expect:** the test passes: the button draws an icon before translating and after; never an empty tappable space (the active-state asset went missing in 159.1, MOB-5282). The page is local, but the translation models still download from Remote Settings, so the test needs the network.
 
 ## ai-features.translate-page
 p1 · origin MOB-5035

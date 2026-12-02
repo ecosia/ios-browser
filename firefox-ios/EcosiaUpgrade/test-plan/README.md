@@ -20,7 +20,7 @@ test-plan/
 Every flow is an **agent flow** unless its metadata line says otherwise:
 
 - **agent** (no marker, the default): an agent with the simulator runs it and judges from screenshots, as [AGENT.md](AGENT.md) describes. A person can run it the same way.
-- **`automated: <test>`**: a unit, snapshot or UI test covers it in CI, so runs skip it. `<test>` is the test class or `Class/testMethod`; `test_plan.py --check` fails if it doesn't exist, is commented out, or is a snapshot test missing from `snapshot_configuration.json`.
+- **`automated: <test>`**: a unit, snapshot or UI test covers it in CI, so runs skip it. UI tests live in `firefox-ios/EcosiaUITests` (see `TESTING.md` in the agent docs). `<test>` is the test class or `Class/testMethod`; `test_plan.py --check` fails if it doesn't exist, is commented out, or is a snapshot test missing from `snapshot_configuration.json`.
 - **`human: <reason>`**: only when neither an agent nor a test can do it, and the reason says why, for example `human: Braze push`. The reason is required.
 
 Every run reports the split (for example "52 agent · 9 automated · 3 human"). The goal is that the human share shrinks from one upgrade to the next and the automated share grows: a `human:` reason is a candidate ticket to remove it, and an agent flow that keeps finding regressions is a candidate for a UI or snapshot test.

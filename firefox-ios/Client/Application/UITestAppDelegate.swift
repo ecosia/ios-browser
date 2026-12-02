@@ -7,6 +7,7 @@ import Foundation
 import Shared
 import Kingfisher
 import WebKit
+import Ecosia
 
 import class MozillaAppServices.HardcodedNimbusFeatures
 
@@ -288,6 +289,10 @@ class UITestAppDelegate: AppDelegate {
         } catch {
             fatalError("Could not retrieve documents at \(rootPath): \(error)")
         }
+
+        // Ecosia: Ecosia's `User` (first launch, search settings) is stored in the app's own Documents,
+        // not the shared container cleared above, so a cleared profile starts from a fresh install's user too.
+        User.resetToFreshInstall()
     }
 
     override func application(

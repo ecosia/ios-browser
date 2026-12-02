@@ -44,7 +44,8 @@ EXTENSION_GLOBS = (
 )
 
 # Where `automated:` tests live.
-TEST_DIRS = ("firefox-ios/EcosiaTests", "firefox-ios/firefox-ios-tests/Tests")
+# EcosiaUITests is the UI test target the merge tests run (EcosiaUITests scheme).
+TEST_DIRS = ("firefox-ios/EcosiaTests", "firefox-ios/EcosiaUITests", "firefox-ios/firefox-ios-tests/Tests")
 SNAPSHOT_CONFIG = "firefox-ios/EcosiaTests/SnapshotTests/snapshot_configuration.json"
 
 FLOW_ID = re.compile(r"^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9.-]*)+$")
