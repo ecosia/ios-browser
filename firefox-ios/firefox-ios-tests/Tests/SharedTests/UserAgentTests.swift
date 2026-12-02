@@ -110,6 +110,7 @@ final class UserAgentTests: XCTestCase {
         XCTAssertFalse(CustomUserAgentConstant.isGoogleDomain(""))
     }
 
+    /* Ecosia: Google domains get Ecosia's desktop UA like any other domain, as on main.
     func testGetUserAgentDesktop_withGoogleDomain_returnsGoogleDesktopUserAgent() {
         let ua = UserAgent.getUserAgent(domain: "www.google.com", platform: .Desktop)
 
@@ -122,6 +123,15 @@ final class UserAgentTests: XCTestCase {
 
         XCTAssertEqual(ua, CustomUserAgentConstant.googleDesktopUserAgent)
         XCTAssertTrue(ua.contains("FxiOS/"))
+    }
+     */
+    func testGetUserAgentDesktop_withGoogleDomain_returnsDesktopUserAgent() {
+        for domain in ["google.com", "www.google.com", "google.co.uk"] {
+            let ua = UserAgent.getUserAgent(domain: domain, platform: .Desktop)
+
+            XCTAssertEqual(ua, UserAgent.desktopUserAgent(), domain)
+            XCTAssertFalse(ua.contains("FxiOS/"), domain)
+        }
     }
 
     func testGetUserAgentMobile_withGoogleDomain_returnsDefaultMobileUserAgent() {
