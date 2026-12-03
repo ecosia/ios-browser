@@ -82,9 +82,15 @@ extension HomepageSectionLayoutProvider {
            above it — this gives the impact cell more room than reserving
            cushions on both sides.
          */
-        let topSitesSectionHeight = Self.ecosiaTopSitesSectionHeight
-        let headerSectionHeight: CGFloat = 64
-        let omniboxFootprint: CGFloat = NTPSearchBarView.minHeight + .ecosia.space._1l
+        let isTablet = Self.ecosiaIsTabletLayout(traitCollection)
+        let topSitesSectionHeight = Self.ecosiaTopSitesSectionHeight(for: traitCollection)
+        // The header is 72pt (16pt padding around a 40pt button); iPhone keeps its earlier 64pt estimate
+        let headerSectionHeight: CGFloat = isTablet ? Self.ecosiaTabletHeaderHeight : 64
+        /* On tablet the omnibox rests a fixed distance above the screen's bottom edge, which is also the
+           collection view's bottom, and the top sites row's bottom inset is the gap above it. */
+        let omniboxFootprint: CGFloat = isTablet
+            ? NTPSearchBarView.minHeight + HomepageViewController.ntpTabletOmniboxBottomInset
+            : NTPSearchBarView.minHeight + .ecosia.space._1l
         let fillHeight = environment.container.contentSize.height
             - headerSectionHeight
             - topSitesSectionHeight
@@ -186,9 +192,9 @@ extension HomepageSectionLayoutProvider {
            (EcosiaSpacing._1l) so the gap to the omnibox stays balanced.
          */
         section.contentInsets = NSDirectionalEdgeInsets(
-            top: Self.ecosiaTopSitesTopInset,
+            top: Self.ecosiaTopSitesTopInset(for: traitCollection),
             leading: edgeInset,
-            bottom: Self.ecosiaTopSitesBottomInset,
+            bottom: Self.ecosiaTopSitesBottomInset(for: traitCollection),
             trailing: edgeInset
         )
         // The omnibox is inset from the view edges, not the safe area
@@ -201,8 +207,30 @@ extension HomepageSectionLayoutProvider {
         TopSiteCell.UX.imageBackgroundSize.height + ecosiaTopSitesTopInset + ecosiaTopSitesBottomInset
     }
 
+    static func ecosiaTopSitesSectionHeight(for traitCollection: UITraitCollection) -> CGFloat {
+        TopSiteCell.UX.imageBackgroundSize.height
+            + ecosiaTopSitesTopInset(for: traitCollection)
+            + ecosiaTopSitesBottomInset(for: traitCollection)
+    }
+
     static let ecosiaTopSitesTopInset: CGFloat = .ecosia.space._m
     private static let ecosiaTopSitesBottomInset: CGFloat = .ecosia.space._1l
+
+    /// Tablet design: 8pt above the row, and a 20pt gap between the row and the omnibox.
+    static func ecosiaTopSitesTopInset(for traitCollection: UITraitCollection) -> CGFloat {
+        ecosiaIsTabletLayout(traitCollection) ? .ecosia.space._1s : ecosiaTopSitesTopInset
+    }
+
+    private static func ecosiaTopSitesBottomInset(for traitCollection: UITraitCollection) -> CGFloat {
+        ecosiaIsTabletLayout(traitCollection) ? .ecosia.space._l : ecosiaTopSitesBottomInset
+    }
+
+    /// Regular-width iPad, which follows the tablet NTP design.
+    static func ecosiaIsTabletLayout(_ traitCollection: UITraitCollection) -> Bool {
+        traitCollection.userInterfaceIdiom == .pad && traitCollection.horizontalSizeClass == .regular
+    }
+
+    private static let ecosiaTabletHeaderHeight: CGFloat = 72
     /// Fixed gap between tiles on wide iPad, where aligning with the omnibox would spread them too far apart
     private static let ecosiaTopSitesWideSpacing: CGFloat = .ecosia.space._m
 

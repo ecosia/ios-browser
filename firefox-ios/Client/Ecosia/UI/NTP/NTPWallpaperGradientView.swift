@@ -21,6 +21,7 @@ final class NTPWallpaperGradientView: UIView, ThemeApplicable {
     private let fadeView = FadeView()
     private let solidView = UIView()
     private var fadeHeightConstraint: NSLayoutConstraint?
+    private var fadeEndConstraint: NSLayoutConstraint?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -44,6 +45,8 @@ final class NTPWallpaperGradientView: UIView, ThemeApplicable {
         [self, fadeView, solidView].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         let fadeHeightConstraint = fadeView.heightAnchor.constraint(equalToConstant: fadeHeight)
         self.fadeHeightConstraint = fadeHeightConstraint
+        let fadeEndConstraint = fadeView.bottomAnchor.constraint(equalTo: fadeEnd, constant: fadeEndOffset)
+        self.fadeEndConstraint = fadeEndConstraint
         NSLayoutConstraint.activate([
             leadingAnchor.constraint(equalTo: container.leadingAnchor),
             trailingAnchor.constraint(equalTo: container.trailingAnchor),
@@ -52,7 +55,7 @@ final class NTPWallpaperGradientView: UIView, ThemeApplicable {
             fadeView.topAnchor.constraint(equalTo: topAnchor),
             fadeView.leadingAnchor.constraint(equalTo: leadingAnchor),
             fadeView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            fadeView.bottomAnchor.constraint(equalTo: fadeEnd, constant: fadeEndOffset),
+            fadeEndConstraint,
             fadeHeightConstraint,
 
             solidView.topAnchor.constraint(equalTo: fadeView.bottomAnchor),
@@ -66,6 +69,12 @@ final class NTPWallpaperGradientView: UIView, ThemeApplicable {
     func setFadeHeight(_ fadeHeight: CGFloat) {
         guard let fadeHeightConstraint, fadeHeightConstraint.constant != fadeHeight else { return }
         fadeHeightConstraint.constant = fadeHeight
+    }
+
+    /// Moves the fade's end along with the omnibox's resting bottom edge (it differs on tablet).
+    func setFadeEndOffset(_ fadeEndOffset: CGFloat) {
+        guard let fadeEndConstraint, fadeEndConstraint.constant != fadeEndOffset else { return }
+        fadeEndConstraint.constant = fadeEndOffset
     }
 
     func applyTheme(theme: Theme) {

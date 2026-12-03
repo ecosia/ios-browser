@@ -40,6 +40,13 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
         static let transparencyThreshold: CGFloat = 15
         // Ecosia: Tag used to identify the dark-tint overlay for the NTP glass style
         static let ecosiaGlassTintTag: Int = 9953
+        // Ecosia: Tablet design: a 24pt favicon on a 32pt white plate inside the glass tile
+        static let ecosiaTabletIconSize: CGFloat = 24
+        static let ecosiaTabletIconInset: CGFloat = (imageBackgroundSize.width - ecosiaTabletIconSize) / 2
+        static let ecosiaTabletIconCornerRadius: CGFloat = 6
+        static let ecosiaTabletPlateSize: CGFloat = 32
+        static let ecosiaTabletPlateCornerRadius: CGFloat = 8
+        static let ecosiaTabletPlateTag: Int = 9954
     }
 
     private var rootContainer: UIView = .build { view in
@@ -158,6 +165,15 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesEnded(touches, with: event)
         selectedOverlay.isHidden = true
+    }
+
+    // Ecosia: The glass tile lays out its favicon differently on tablet, so re-apply it when the size class changes
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard ecosiaGlassStyleEnabled,
+              traitCollection.horizontalSizeClass != previousTraitCollection?.horizontalSizeClass,
+              let theme else { return }
+        adjustBlur(theme: theme)
     }
 
     override func layoutSubviews() {
@@ -360,6 +376,7 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
     // Ecosia: Removes the dark-tint overlay view added by the NTP glass style.
     private func ecosiaRemoveGlassTintView() {
         rootContainer.viewWithTag(UX.ecosiaGlassTintTag)?.removeFromSuperview()
+        rootContainer.viewWithTag(UX.ecosiaTabletPlateTag)?.removeFromSuperview()
     }
 
     private func setupShadow(theme: Theme) {
@@ -434,7 +451,8 @@ extension TopSiteCell: Blurrable {
             rootContainer.layer.cornerCurve = .continuous
             imageView.layer.cornerCurve = .continuous
             // Ecosia: Inset favicon so the glass ring remains visible around the icon
-            let inset = UX.ecosiaGlassIconInset
+            let isTablet = HomepageSectionLayoutProvider.ecosiaIsTabletLayout(traitCollection)
+            let inset = isTablet ? UX.ecosiaTabletIconInset : UX.ecosiaGlassIconInset
             imageViewConstraints.forEach { constraint in
                 if constraint.firstAttribute == .trailing || constraint.firstAttribute == .bottom {
                     constraint.constant = -inset
@@ -442,7 +460,22 @@ extension TopSiteCell: Blurrable {
                     constraint.constant = inset
                 }
             }
-            imageView.layer.cornerRadius = UX.ecosiaGlassIconCornerRadius
+            imageView.layer.cornerRadius = isTablet ? UX.ecosiaTabletIconCornerRadius : UX.ecosiaGlassIconCornerRadius
+            if isTablet {
+                // Ecosia: White plate between the tint and the favicon, as in the tablet design
+                let plateView = UIView()
+                plateView.tag = UX.ecosiaTabletPlateTag
+                plateView.backgroundColor = EcosiaColor.White
+                plateView.layer.cornerRadius = UX.ecosiaTabletPlateCornerRadius
+                plateView.layer.cornerCurve = .continuous
+                plateView.isUserInteractionEnabled = false
+                let plateOrigin = (UX.imageBackgroundSize.width - UX.ecosiaTabletPlateSize) / 2
+                plateView.frame = CGRect(x: plateOrigin,
+                                         y: plateOrigin,
+                                         width: UX.ecosiaTabletPlateSize,
+                                         height: UX.ecosiaTabletPlateSize)
+                rootContainer.insertSubview(plateView, belowSubview: imageView)
+            }
         } else {
             // If blur is disabled set background color
             rootContainer.removeVisualEffectView()

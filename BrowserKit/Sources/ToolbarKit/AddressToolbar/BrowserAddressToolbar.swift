@@ -171,10 +171,20 @@ public class BrowserAddressToolbar: UIView,
                              toolbarPosition: AddressToolbarPosition) {
         locationContainer.layer.cornerRadius = config.toolbarCornerRadius
         locationContainer.updateShadowOpacityBasedOn(scrollAlpha: config.scrollAlpha)
+        // Ecosia: Liquid Glass address bar on iPad; hidden with the rest of the pill while scroll-collapsed
+        let usesGlass = ecosiaUsesGlassLocationBackground && !config.scrollAlpha.isZero
+        locationContainer.setUsesGlassBackground(usesGlass)
+        locationView.setUsesGlassBackground(usesGlass)
         dividerWidthConstraint?.constant = config.browserActionsAddressBarDividerWidth
         let locationViewPaddings = config.locationViewVerticalPaddings(addressBarPosition: toolbarPosition)
         toolbarBottomConstraint?.constant = -locationViewPaddings.bottom
         toolbarTopConstraint?.constant = locationViewPaddings.top
+    }
+
+    // Ecosia: The iPad address bar uses Liquid Glass (iOS 26+), as in the tablet designs; iPhone keeps the solid pill
+    private var ecosiaUsesGlassLocationBackground: Bool {
+        guard #available(iOS 26.0, *) else { return false }
+        return UIDevice.current.userInterfaceIdiom == .pad
     }
 
     public func setAutocompleteSuggestion(_ suggestion: String?) {
@@ -506,8 +516,12 @@ public class BrowserAddressToolbar: UIView,
         // alpha gradient that matches the bottom navigation bar's appearance.
         backgroundColor = addressBarPosition == .top ? .clear :
         previousConfiguration?.uxConfiguration.addressToolbarBackgroundColor(theme: theme)
+        /* Ecosia: Clear the fill on iPad, where the Liquid Glass background shows instead
         locationContainer.backgroundColor = previousConfiguration?.uxConfiguration
             .locationContainerBackgroundColor(theme: theme)
+         */
+        locationContainer.backgroundColor = ecosiaUsesGlassLocationBackground ? .clear :
+            previousConfiguration?.uxConfiguration.locationContainerBackgroundColor(theme: theme)
         locationDividerView.backgroundColor = colors.layer1
         toolbarTopBorderView.backgroundColor = colors.borderPrimary
         toolbarBottomBorderView.backgroundColor = colors.borderPrimary
