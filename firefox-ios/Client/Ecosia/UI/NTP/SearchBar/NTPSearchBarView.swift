@@ -82,6 +82,9 @@ final class NTPSearchBarView: UIView, ThemeApplicable, Autocompletable, UIGestur
         static let shadowOpacity: Float = 0.10
         static let shadowRadius: CGFloat = 12
         static let shadowOffset = CGSize(width: 0, height: 4)
+        /// The shadow is cast from the pill shortened by this much at the bottom. At rest the pill sits only
+        /// `_m` above the NTP's opaque toolbar, which would otherwise cut the shadow off in a hard line.
+        static let shadowBottomInset: CGFloat = 12
         /// Remaining-character count at which the counter becomes visible.
         /// Countdown starts once the user has 100 characters left.
         static let counterVisibleThreshold = 100
@@ -306,6 +309,12 @@ final class NTPSearchBarView: UIView, ThemeApplicable, Autocompletable, UIGestur
     @discardableResult
     override func becomeFirstResponder() -> Bool {
         textView.becomeFirstResponder()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let shadowRect = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - UX.shadowBottomInset))
+        layer.shadowPath = UIBezierPath(roundedRect: shadowRect, cornerRadius: layer.cornerRadius).cgPath
     }
 
     // MARK: Setup

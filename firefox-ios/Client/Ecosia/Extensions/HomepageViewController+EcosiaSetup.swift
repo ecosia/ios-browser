@@ -474,6 +474,38 @@ extension HomepageViewController {
 // Ecosia: Keeps the omnibox glued just above the keyboard while editing.
 extension HomepageViewController: KeyboardHelperDelegate {
     private static let restingBottomOffset: CGFloat = .ecosia.space._m
+
+    /// The NTP wallpaper gradient (MOB-5310) ends at the omnibox's resting bottom edge, measured from the
+    /// safe area's bottom, and starts at the top of the top sites row above it. The row's bottom inset is
+    /// the gap to the omnibox, so the two heights add up. Used until the row has been laid out, see
+    /// `ntpGradientFadeHeight()`.
+    static var ntpGradientFadeEndOffset: CGFloat { -restingBottomOffset }
+    static var ntpGradientFadeHeight: CGFloat {
+        HomepageSectionLayoutProvider.ecosiaTopSitesSectionHeight + NTPSearchBarView.minHeight
+    }
+
+    /// The fade's height from the top sites row's laid out top to the omnibox's resting bottom edge.
+    /// The row's position depends on self-sized cells above it (header, impact) and on scrolling, so
+    /// it's measured rather than derived from constants. Falls back to `ntpGradientFadeHeight`
+    /// when there's no top sites row.
+    func ntpGradientFadeHeight() -> CGFloat {
+        guard let collectionView = homepageCollectionView,
+              let sections = dataSource?.snapshot().sectionIdentifiers,
+              let sectionIndex = sections.firstIndex(where: {
+                  if case .topSites = $0 { return true }
+                  return false
+              }),
+              collectionView.numberOfSections > sectionIndex,
+              collectionView.numberOfItems(inSection: sectionIndex) > 0,
+              let firstTile = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: sectionIndex))
+        else { return Self.ntpGradientFadeHeight }
+
+        let rowTop = firstTile.frame.minY - HomepageSectionLayoutProvider.ecosiaTopSitesTopInset
+        let rowTopInView = collectionView.convert(CGPoint(x: 0, y: rowTop), to: view).y
+        let fadeEnd = view.safeAreaLayoutGuide.layoutFrame.maxY + Self.ntpGradientFadeEndOffset
+        let fadeHeight = fadeEnd - rowTopInView
+        return fadeHeight > 0 ? fadeHeight : Self.ntpGradientFadeHeight
+    }
     private static let focusedBottomOffset: CGFloat = .ecosia.space._s
 
     public func keyboardHelper(
