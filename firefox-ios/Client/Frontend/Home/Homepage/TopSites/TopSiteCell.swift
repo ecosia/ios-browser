@@ -425,7 +425,8 @@ extension TopSiteCell: Blurrable {
             tintView.frame = rootContainer.bounds
             tintView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             tintView.isUserInteractionEnabled = false
-            rootContainer.insertSubview(tintView, at: 1)
+            // Ecosia: Dark tint above the blur view (absent with Reduce Transparency) and below the favicon
+            rootContainer.insertSubview(tintView, belowSubview: imageView)
             rootContainer.layer.borderColor = (ecosia?.borderGlassStatic ?? EcosiaColor.White.withAlphaComponent(0x3D / 255.0)).cgColor
             // Ecosia: 0.5px border for the glass ring
             rootContainer.layer.borderWidth = 0.5
