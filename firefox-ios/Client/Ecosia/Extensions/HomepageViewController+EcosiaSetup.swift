@@ -483,12 +483,13 @@ extension HomepageViewController: KeyboardHelperDelegate {
     }
 
     /// Called from `viewDidLayoutSubviews`: re-applies the resting omnibox position, which depends on the size class
-    /// and the safe area. Leaves the omnibox alone while it's docked above the keyboard, which always puts it
-    /// further up than any resting position.
+    /// and the safe area (on iPhone it's always the 16pt it was created with, so this changes nothing there). Leaves
+    /// the omnibox alone while it's being edited, as it may be docked above the keyboard (or just above the
+    /// shortcut bar with a hardware keyboard).
     func updateNTPSearchBarRestingPosition() {
         let restingOffset = ntpSearchBarRestingBottomOffset()
         guard let bottomConstraint = ntpSearchBarBottomConstraint,
-              -bottomConstraint.constant <= Self.ntpTabletOmniboxBottomInset,
+              ntpSearchBar?.isFirstResponder != true,
               bottomConstraint.constant != -restingOffset else { return }
         bottomConstraint.constant = -restingOffset
     }
