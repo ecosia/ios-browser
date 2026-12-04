@@ -7,15 +7,6 @@ import SwiftUI
 import ViewInspector
 @testable import Client
 
-// MARK: - AnalyticsSpy
-
-func makeAnalyticsSpyContextSUT(status: UNAuthorizationStatus = .notDetermined) -> AnalyticsSpy {
-    let mockSettings = MockUNNotificationSettings(authorizationStatus: status)
-    let mockNotificationCenter = MockAnalyticsUserNotificationCenter(mockSettings: mockSettings)
-    let analyticsSpy = AnalyticsSpy(notificationCenter: mockNotificationCenter)
-    return analyticsSpy
-}
-
 @MainActor
 class AppIconViewTest: XCTestCase {
 
@@ -42,14 +33,15 @@ class AppIconViewTest: XCTestCase {
         }
     }
 
-    func test_appIconView_invokesEcosiaTrackingCallback() throws {
-        var callbackInvoked = false
+    func test_tappingAppIconView_passesItsIconToSetAppIcon() throws {
+        // Given
+        var selectedIcon: AppIcon?
+        let view = AppIconView(appIcon: .ecosiaDark, isSelected: false, windowUUID: UUID(), setAppIcon: { selectedIcon = $0 })
 
-        let appIconView = AppIconView(appIcon: AppIcon.ecosiaDark, isSelected: true, windowUUID: UUID(), setAppIcon: { (AppIcon) -> Void in
-            callbackInvoked = true
-        })
+        // When
+        try view.inspect().find(ViewType.Button.self).tap()
 
-        try appIconView.inspect().find(ViewType.Button.self).tap()
-        XCTAssertTrue(callbackInvoked)
+        // Then
+        XCTAssertEqual(selectedIcon, .ecosiaDark)
     }
 }
