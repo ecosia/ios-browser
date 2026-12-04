@@ -493,7 +493,7 @@ final class ForceCredentialRenewalSetting: HiddenSetting {
             var message = "Please log in first to use this feature"
             if isLoggedIn {
                 do {
-                    try await EcosiaAuthenticationService.shared.renewCredentials()
+                    try await EcosiaAuthenticationService.shared.renewCredentials(trigger: "debug")
                     message = "Renewed ✅"
                 } catch {
                     message = "Failed: \(error)"

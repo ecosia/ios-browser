@@ -272,7 +272,9 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
      */
     public func retrieveStoredCredentials() async {
         do {
-            let credentials = try await auth0Provider.retrieveCredentials()
+            let credentials = try await TokenSpendTracker.$trigger.withValue("launch") {
+                try await auth0Provider.retrieveCredentials()
+            }
             setupTokensWithCredentials(credentials, settingLoggedInStateTo: true, source: .stored)
             if !skipUserInfoFetch {
                 await fetchUserInfoFromAuth0(accessToken: credentials.accessToken)
@@ -299,15 +301,18 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
 
      - Note: This method will update the credential properties with the new tokens upon successful renewal.
        If Auth0 rejects the refresh token, it logs out natively, since the session can't be recovered.
+     - Parameter trigger: What requested the renewal, reported if Auth0 rejects the refresh token.
      */
-    public func renewCredentials() async throws {
+    public func renewCredentials(trigger: String = "forcedRenew") async throws {
         guard auth0Provider.canRenewCredentials() else {
             EcosiaLogger.auth.info("No renewable credentials available")
             return
         }
 
         do {
-            let credentials = try await auth0Provider.renewCredentials()
+            let credentials = try await TokenSpendTracker.$trigger.withValue(trigger) {
+                try await auth0Provider.renewCredentials()
+            }
             setupTokensWithCredentials(credentials, settingLoggedInStateTo: true, source: .renew)
             EcosiaLogger.auth.info("Renewed credentials successfully")
         } catch {
@@ -426,9 +431,11 @@ extension EcosiaAuthenticationService {
      
      - User must be logged in (`isLoggedIn` must be `true`)
      - The auth provider must support SSO credential retrieval
+
+     - Parameter trigger: What requested the transfer, reported if Auth0 rejects the refresh token.
      */
     @discardableResult
-    public func getSessionTransferToken() async -> SessionTransferTokenResult {
+    public func getSessionTransferToken(trigger: String = "sso") async -> SessionTransferTokenResult {
         guard isLoggedIn else {
             EcosiaLogger.auth.notice("Cannot get session transfer token - user not logged in")
             return .unavailable
@@ -438,7 +445,9 @@ extension EcosiaAuthenticationService {
             return .unavailable
         }
         do {
-            ssoCredentials = try await authProvider.getSSOCredentials()
+            ssoCredentials = try await TokenSpendTracker.$trigger.withValue(trigger) {
+                try await authProvider.getSSOCredentials()
+            }
             EcosiaLogger.session.info("Retrieved session transfer token for SSO")
             return .retrieved
         } catch {
