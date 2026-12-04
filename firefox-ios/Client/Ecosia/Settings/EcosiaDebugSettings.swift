@@ -78,6 +78,22 @@ final class ToggleDefaultBrowserPromo: HiddenSetting {
     }
 }
 
+final class ForceDefaultBrowserPromoOnNextNTPVisit: HiddenSetting {
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Toggle - Show Default Browser Promo on next NTP visit", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        let isOn = DefaultBrowserViewController.isForcedOnNextNTPVisit
+        return NSAttributedString(string: isOn ? "Queued" : "Off", attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        DefaultBrowserViewController.isForcedOnNextNTPVisit.toggle()
+        settings.tableView.reloadData()
+    }
+}
+
 final class ShowWelcomeScreen: HiddenSetting {
     var profile: Profile?
 

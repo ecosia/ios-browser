@@ -86,6 +86,7 @@ extension AppSettingsTableViewController {
             PushBackInstallation(settings: self),
             OpenFiftyTabsDebugOption(settings: self, settingsDelegate: self),
             ToggleDefaultBrowserPromo(settings: self),
+            ForceDefaultBrowserPromoOnNextNTPVisit(settings: self),
             ShowWelcomeScreen(settings: self),
             ToggleImpactIntro(settings: self),
             ToggleWallpaperRotation(settings: self),

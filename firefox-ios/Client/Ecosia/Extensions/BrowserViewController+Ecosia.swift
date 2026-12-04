@@ -82,7 +82,7 @@ extension BrowserViewController {
     func ecosiaMaybePresentDefaultBrowserPromoForSearchThreshold() {
         guard #available(iOS 14, *) else { return }
 
-        guard Self.isEligibleForEcosiaDefaultBrowserSearchPromo(
+        guard DefaultBrowserViewController.isForcedOnNextNTPVisit || Self.isEligibleForEcosiaDefaultBrowserSearchPromo(
             searchCount: User.shared.searchCount,
             isDefaultBrowser: DefaultBrowserUtility().isDefaultBrowser,
             promoAlreadyShown: User.shared.defaultBrowserSearchPromoShown
@@ -91,6 +91,7 @@ extension BrowserViewController {
         guard presentedViewController == nil else { return }
         guard viewIfLoaded?.window != nil else { return }
 
+        DefaultBrowserViewController.isForcedOnNextNTPVisit = false
         let controller = DefaultBrowserViewController(windowUUID: windowUUID, delegate: self)
         present(controller, animated: true, completion: nil)
     }
