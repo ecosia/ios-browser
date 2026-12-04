@@ -1,6 +1,6 @@
 # Search
 
-Search engine, search from every entry point, search counting, AI search modes, and settings shared with ecosia.org through cookies.
+Search engine, search from every entry point, search counting, AI search modes, settings shared with ecosia.org through cookies, and the user agent websites receive.
 
 Covers:
 - `firefox-ios/Client/Ecosia/Search/`
@@ -10,6 +10,7 @@ Covers:
 - `firefox-ios/Client/Frontend/Browser/SearchEngines/`
 - `firefox-ios/Client/Frontend/Browser/Search/`
 - `firefox-ios/Client/Ecosia/Web/`
+- `BrowserKit/Sources/Shared/UserAgent.swift`
 
 ```mermaid
 flowchart LR
@@ -22,6 +23,8 @@ flowchart LR
   search --> search.cookies-native-to-web
   search --> search.cookies-web-to-native
   search --> search.events
+  search --> search.user-agent-pinned
+  search --> search.user-agent
 ```
 
 ## search.default-engine
@@ -119,3 +122,27 @@ Search events reach analytics.
 2. Search twice.
 
 **Expect:** search events appear in Snowplow Micro with the same schema as main. If Snowplow Micro isn't available, mark blocked.
+
+## search.user-agent-pinned
+p1 · origin team report, 2026-12-02 · automated: UserAgentTests
+
+The user agent strings websites receive are pinned, with every per-domain override, so an upstream merge that changes one fails CI. Ecosia search, Google and sites that check the user agent then keep treating the app like production.
+
+**Setup:** existing · en
+
+1. CI runs the test.
+
+**Expect:** it passes. When an upgrade fails a pin, decide with the team whether the difference is intended: if it is, list it in the target file's Intended changes and update the pin in `UserAgentTests`; if not, fix `UserAgent.swift`.
+
+## search.user-agent
+p1 · origin team report, 2026-12-02
+
+The user agent a website actually receives matches main's, on iPhone and iPad, in mobile and desktop mode. Checks what `search.user-agent-pinned` can't: what WebKit sends on a device.
+
+**Setup:** fresh install · en · compare with main
+
+1. Open `https://httpbin.org/user-agent` and screenshot the string it returns (if the site is down, use any page that shows the request's user agent).
+2. Switch to the desktop site from the page menu, reload, and screenshot the string again.
+3. If an iPad simulator is available, repeat step 1 there; iPad uses the desktop user agent by default.
+
+**Expect:** each string is the same as main's, apart from the app version, build number and iOS version in it, and the differences the target file lists in Intended changes. Any other difference fails. Desktop mode sends `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15` on every domain without an override, Google included. What other domains get (PayPal, Google, ecosia.org and the webcompat overrides) can't be seen on httpbin: `search.user-agent-pinned` covers it.
