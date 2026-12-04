@@ -298,6 +298,7 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
      Does nothing if there is no refresh token to renew with.
 
      - Note: This method will update the credential properties with the new tokens upon successful renewal.
+       If Auth0 rejects the refresh token, it logs out natively, since the session can't be recovered.
      */
     public func renewCredentials() async throws {
         guard auth0Provider.canRenewCredentials() else {
@@ -310,8 +311,23 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
             setupTokensWithCredentials(credentials, settingLoggedInStateTo: true, source: .renew)
             EcosiaLogger.auth.info("Renewed credentials successfully")
         } catch {
-            EcosiaLogger.auth.error("Failed to renew credentials: \(error)")
+            // Expected once the refresh token is revoked or gone, or the user is deleted, so not a Sentry error
+            if error.isRefreshTokenRejection {
+                EcosiaLogger.auth.notice("Refresh token rejected by the renewal, logging out: \(error)")
+                await logOutAfterRefreshTokenRejection()
+            } else {
+                EcosiaLogger.auth.error("Failed to renew credentials: \(error)")
+            }
             throw AuthError.credentialsRenewalFailed(error)
+        }
+    }
+
+    private func logOutAfterRefreshTokenRejection() async {
+        guard isLoggedIn, !isLoggingOut else { return }
+        do {
+            try await logout(triggerWebLogout: false)
+        } catch {
+            EcosiaLogger.auth.error("Logout after refresh token rejection failed: \(error)")
         }
     }
 
