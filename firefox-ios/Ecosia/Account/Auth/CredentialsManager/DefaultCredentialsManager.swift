@@ -20,7 +20,9 @@ struct DefaultCredentialsManager: CredentialsManagerProtocol, @unchecked Sendabl
     }
 
     func credentials() async throws -> Auth0.Credentials {
-        try await credentialManager.credentials()
+        try await TokenSpendGuard.run("credentials") {
+            try await credentialManager.credentials()
+        }
     }
 
     func clear() -> Bool {
@@ -32,10 +34,14 @@ struct DefaultCredentialsManager: CredentialsManagerProtocol, @unchecked Sendabl
     }
 
     func renew() async throws -> Auth0.Credentials {
-        try await credentialManager.renew()
+        try await TokenSpendGuard.run("renew") {
+            try await credentialManager.renew()
+        }
     }
 
     func ssoCredentials() async throws -> SSOCredentials {
-        try await credentialManager.ssoCredentials()
+        try await TokenSpendGuard.run("ssoCredentials") {
+            try await credentialManager.ssoCredentials()
+        }
     }
 }
