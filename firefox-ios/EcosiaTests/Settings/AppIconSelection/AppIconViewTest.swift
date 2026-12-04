@@ -4,6 +4,7 @@
 
 import XCTest
 import SwiftUI
+import ViewInspector
 @testable import Client
 
 @MainActor
@@ -30,5 +31,17 @@ class AppIconViewTest: XCTestCase {
         for icon in AppIcon.allCases {
             XCTAssertNotNil(UIImage.ecosia(named: icon.imageSetAssetName), "Missing image for \(icon)")
         }
+    }
+
+    func test_tappingAppIconView_passesItsIconToSetAppIcon() throws {
+        // Given
+        var selectedIcon: AppIcon?
+        let view = AppIconView(appIcon: .ecosiaDark, isSelected: false, windowUUID: UUID(), setAppIcon: { selectedIcon = $0 })
+
+        // When
+        try view.inspect().find(ViewType.Button.self).tap()
+
+        // Then
+        XCTAssertEqual(selectedIcon, .ecosiaDark)
     }
 }
