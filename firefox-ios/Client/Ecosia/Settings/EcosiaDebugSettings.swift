@@ -478,6 +478,38 @@ final class SimulateSessionTransferFailureSetting: HiddenSetting {
     }
 }
 
+final class ForceCredentialRenewalSetting: HiddenSetting {
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Force Credential Renewal", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        return NSAttributedString(string: "Spends the refresh token for new credentials (logged in only)", attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        let isLoggedIn = EcosiaAuthenticationService.shared.isLoggedIn
+        Task { @MainActor in
+            var message = "Please log in first to use this feature"
+            if isLoggedIn {
+                do {
+                    try await EcosiaAuthenticationService.shared.renewCredentials()
+                    message = "Renewed ✅"
+                } catch {
+                    message = "Failed: \(error)"
+                }
+            }
+            let alert = AlertController(title: "Credential Renewal", message: message, preferredStyle: .alert)
+            navigationController?.topViewController?.present(alert, animated: true) {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    alert.dismiss(animated: true)
+                }
+            }
+        }
+    }
+}
+
 final class TriggerWebSessionRetransferSetting: HiddenSetting {
     override var title: NSAttributedString? {
         return NSAttributedString(string: "Debug: Trigger Silent Web Session Transfer", attributes: [:])

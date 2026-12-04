@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import XCTest
+import Auth0
 @testable import Ecosia
 
 // Ecosia: @unchecked Sendable required alongside @MainActor in Swift 6 to allow
@@ -60,6 +61,18 @@ final class TokenSpendGuardTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(TokenSpendGuard.isTransientNetworkError(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)))
         XCTAssertFalse(TokenSpendGuard.isTransientNetworkError(URLError(.cancelled)))
         XCTAssertFalse(TokenSpendGuard.isTransientNetworkError(OtherError()))
+    }
+
+    func testIsTransientNetworkError_withNetworkErrorWrappedByAuth0() {
+        // Same shape as the SDK's `AuthenticationError(cause:)` for a lost response
+        let wrapped = AuthenticationError(info: ["code": "a0.sdk.internal_error.plain",
+                                                 "description": "Unable to complete the operation.",
+                                                 "cause": URLError(.networkConnectionLost)],
+                                          statusCode: 0)
+        let rejection = AuthenticationError(info: ["error": "invalid_grant"], statusCode: 403)
+
+        XCTAssertTrue(TokenSpendGuard.isTransientNetworkError(wrapped))
+        XCTAssertFalse(TokenSpendGuard.isTransientNetworkError(rejection))
     }
 
     func testRetryDelaysStayWithinRotationOverlapPeriod() {
