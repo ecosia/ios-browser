@@ -128,7 +128,22 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
             modalPresentationStyle = .formSheet
         } else {
             modalPresentationCapturesStatusBarAppearance = true
+            modalPresentationStyle = .pageSheet
+            if #available(iOS 16.0, *) {
+                sheetPresentationController?.detents = [.custom { [weak self] context in
+                    self?.contentFittingHeight(maximum: context.maximumDetentValue)
+                }]
+            }
         }
+    }
+
+    private func contentFittingHeight(maximum: CGFloat) -> CGFloat {
+        let fittingSize = CGSize(width: view.bounds.width, height: UIView.layoutFittingCompressedSize.height)
+        let contentHeight = view.systemLayoutSizeFitting(fittingSize,
+                                                         withHorizontalFittingPriority: .required,
+                                                         verticalFittingPriority: .fittingSizeLevel).height
+        // Detent heights exclude the bottom safe area, which the fitted height includes via skipButton's constraint.
+        return min(contentHeight - view.safeAreaInsets.bottom, maximum)
     }
 
     required init?(coder: NSCoder) { nil }
