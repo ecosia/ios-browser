@@ -120,7 +120,8 @@ final class EcosiaAuthFlow {
 
     /// Re-runs the session transfer for a user who is already logged in natively, without any visible UI.
     /// A failed transfer logs out natively, like login does, so both sides stay in sync.
-    func startWebSessionRetransfer() async -> WebSessionRetransferResult {
+    /// - Parameter context: What requested the re-transfer, reported if Auth0 rejects the refresh token.
+    func startWebSessionRetransfer(context: String = "retransfer") async -> WebSessionRetransferResult {
         EcosiaLogger.auth.info("Starting \(type) flow")
 
         guard let browserViewController else {
@@ -132,7 +133,7 @@ final class EcosiaAuthFlow {
             return .loggedOut
         }
 
-        switch await authService.getSessionTransferToken() {
+        switch await authService.getSessionTransferToken(trigger: context) {
         case .retrieved:
             break
         case .unavailable:
@@ -216,7 +217,7 @@ final class EcosiaAuthFlow {
                 )
 
                 // Step 3: Session transfer and invisible tab flow
-                try await performSessionTransfer(onFlowCompleted: onFlowCompleted)
+                try await performSessionTransfer(type: type, onFlowCompleted: onFlowCompleted)
 
             case .signUp:
                 try await performNativeAuthentication(screenHint: .signUp)
@@ -226,7 +227,7 @@ final class EcosiaAuthFlow {
                     onNativeAuthCompleted: onNativeAuthCompleted
                 )
 
-                try await performSessionTransfer(onFlowCompleted: onFlowCompleted)
+                try await performSessionTransfer(type: type, onFlowCompleted: onFlowCompleted)
 
             case .logout:
                 // Step 1: Native Auth0 logout
@@ -293,14 +294,14 @@ final class EcosiaAuthFlow {
         }
     }
 
-    private func performSessionTransfer(onFlowCompleted: ((Bool) -> Void)?) async throws {
+    private func performSessionTransfer(type: FlowType, onFlowCompleted: ((Bool) -> Void)?) async throws {
 
         guard let browserViewController = browserViewController else {
             throw AuthError.authFlowConfigurationError("BrowserViewController not available")
         }
 
         EcosiaLogger.session.info("Retrieving session transfer token for SSO")
-        await authService.getSessionTransferToken()
+        await authService.getSessionTransferToken(trigger: "\(type)-transfer")
 
         let success = try await runSessionTransferTab(in: browserViewController).landedOnSuccess
         EcosiaLogger.auth.info("Ecosia auth flow completed: \(success)")

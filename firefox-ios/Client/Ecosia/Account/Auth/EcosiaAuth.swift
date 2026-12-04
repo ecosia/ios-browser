@@ -266,7 +266,7 @@ final class EcosiaAuth {
     }
 
     /// Forces a credential renewal. See `EcosiaAuthenticationService.renewCredentials()`.
-    func renewCredentials() async throws {
-        try await authService.renewCredentials()
+    func renewCredentials(trigger: String = "forcedRenew") async throws {
+        try await authService.renewCredentials(trigger: trigger)
     }
 }

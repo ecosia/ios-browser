@@ -20,7 +20,15 @@ struct DefaultCredentialsManager: CredentialsManagerProtocol, @unchecked Sendabl
     }
 
     func credentials() async throws -> Auth0.Credentials {
-        try await credentialManager.credentials()
+        // Valid credentials come from the keychain without spending the refresh token
+        guard !credentialManager.hasValid() else {
+            return try await credentialManager.credentials()
+        }
+        return try await TokenSpendTracker.shared.track("credentials") {
+            try await TokenSpendGuard.run("credentials") {
+                try await credentialManager.credentials()
+            }
+        }
     }
 
     func clear() -> Bool {
@@ -32,10 +40,18 @@ struct DefaultCredentialsManager: CredentialsManagerProtocol, @unchecked Sendabl
     }
 
     func renew() async throws -> Auth0.Credentials {
-        try await credentialManager.renew()
+        try await TokenSpendTracker.shared.track("renew") {
+            try await TokenSpendGuard.run("renew") {
+                try await credentialManager.renew()
+            }
+        }
     }
 
     func ssoCredentials() async throws -> SSOCredentials {
-        try await credentialManager.ssoCredentials()
+        try await TokenSpendTracker.shared.track("ssoCredentials") {
+            try await TokenSpendGuard.run("ssoCredentials") {
+                try await credentialManager.ssoCredentials()
+            }
+        }
     }
 }
