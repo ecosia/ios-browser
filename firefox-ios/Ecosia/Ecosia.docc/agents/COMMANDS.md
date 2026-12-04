@@ -45,6 +45,13 @@ swiftlint --strict       # Same as CI (GitHub Actions)
 # Test plan: firefox-ios/EcosiaTests/UnitTest.xctestplan
 ```
 
+UI tests (the upgrade test-plan flows marked `automated:`) have their own scheme:
+
+```sh
+xcodebuild -scheme EcosiaUITests -project firefox-ios/Client.xcodeproj -configuration Testing \
+  -destination 'platform=iOS Simulator,name=iPhone 17' test
+```
+
 ## User Scripts (JS injected into WKWebView)
 
 ```sh

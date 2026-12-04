@@ -182,6 +182,7 @@ public struct WelcomeView: View {
                             .font(.ecosiaFamilyBrand(size: .ecosia.font._6l))
                             .foregroundStyle(theme.contentTextColor)
                             .multilineTextAlignment(.center)
+                            .accessibilityIdentifier(EcosiaAccessibilityIdentifiers.Welcome.title)
 
                         Text(verbatim: .localized(.joinMillionsPeople))
                             .font(.system(size: 17, weight: .semibold))
@@ -228,12 +229,14 @@ public struct WelcomeView: View {
                             .background(theme.buttonBackgroundColor)
                             .cornerRadius(UX.buttonCornerRadius)
                         }
+                        .accessibilityIdentifier(EcosiaAccessibilityIdentifiers.Welcome.signInButton)
 
                         // Maybe later button (outlined style)
                         maybeLaterStyleButton(title: .localized(.maybeLater)) {
                             Analytics.shared.introWelcome(action: .click, property: .maybeLater)
                             startExitAnimation()
                         }
+                        .accessibilityIdentifier(EcosiaAccessibilityIdentifiers.Welcome.maybeLaterButton)
                     }
                     .padding(.top, UX.bottomGradientTopOffset)
                 }

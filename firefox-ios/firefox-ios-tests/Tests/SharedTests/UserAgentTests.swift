@@ -181,4 +181,71 @@ final class UserAgentTests: XCTestCase {
             XCTAssertTrue(userAgent.contains("CPU iPhone OS"))
         }
     }
+
+    // MARK: - Ecosia: Pinned user agent strings
+
+    // Ecosia: The tests above compare the code with its own output, so an upstream merge that
+    // changes a string websites receive passes them (155.1 changed the desktop `Version/18.6` to
+    // `Version/26.4` unnoticed). These pin the exact strings and the per-domain overrides. Change
+    // a pin only after deciding the difference is intended and listing it in the upgrade's target
+    // file: test plan flow `search.user-agent-pinned`, firefox-ios/EcosiaUpgrade/test-plan/areas/search.md.
+    private var pinnedDesktopUserAgent: String {
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+            + "Version/26.4 Safari/605.1.15"
+    }
+
+    private var pinnedEcosiaMobileUserAgent: String {
+        let osVersion = UIDeviceDetails.systemVersion
+        let cpu = UIDeviceDetails.userInterfaceIdiom == .pad ? "CPU" : "CPU iPhone"
+        return "Mozilla/5.0 (\(UIDeviceDetails.model); \(cpu) OS \(osVersion.replacingOccurrences(of: ".", with: "_")) "
+            + "like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(osVersion) Mobile/15E148 "
+            + "Safari/604.1 (Ecosia ios@\(AppInfo.appVersion).\(AppInfo.buildNumber))"
+    }
+
+    private var pinnedFirefoxSystemInfo: String {
+        let cpu = UIDeviceDetails.model == "iPad" ? "CPU" : "CPU iPhone"
+        return "Mozilla/5.0 (\(UIDeviceDetails.model); \(cpu) OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    }
+
+    private var pinnedFirefoxMobileUserAgent: String {
+        "\(pinnedFirefoxSystemInfo) FxiOS/\(AppInfo.appVersion) Mobile/15E148 Safari/604.1"
+    }
+
+    private var pinnedSafariMobileUserAgent: String {
+        "\(pinnedFirefoxSystemInfo) Version/26.4 Mobile/15E148 Safari/604.1"
+    }
+
+    func testDesktopUserAgent_matchesPinnedString() {
+        XCTAssertEqual(UserAgent.desktopUserAgent(), pinnedDesktopUserAgent)
+        XCTAssertEqual(UserAgent.ecosiaDesktopUA, "\(pinnedDesktopUserAgent) \(UserAgent.uaBitEcosia)")
+    }
+
+    func testMobileUserAgent_matchesPinnedString() {
+        XCTAssertEqual(UserAgent.mobileUserAgent(), pinnedEcosiaMobileUserAgent)
+    }
+
+    func testDesktopOverrides_matchPinnedDomainsAndStrings() {
+        XCTAssertEqual(CustomUserAgentConstant.customDesktopUAForDomain, [
+            "paypal.com": pinnedFirefoxMobileUserAgent,
+            "firefox.com": pinnedEcosiaMobileUserAgent,
+            "mozilla.org": pinnedEcosiaMobileUserAgent,
+            "docusign.com": pinnedEcosiaMobileUserAgent,
+            "docusign.net": pinnedEcosiaMobileUserAgent,
+            "ecosia.org": pinnedDesktopUserAgent,
+            "ecosia-staging.xyz": pinnedDesktopUserAgent
+        ])
+    }
+
+    func testMobileOverrides_matchPinnedDomainsAndStrings() {
+        XCTAssertEqual(CustomUserAgentConstant.customMobileUAForDomain, [
+            "paypal.com": pinnedFirefoxMobileUserAgent,
+            "roku.com": pinnedSafariMobileUserAgent,
+            "tver.jp": pinnedSafariMobileUserAgent,
+            "lta.go.jp": pinnedSafariMobileUserAgent,
+            "service-now.com": pinnedSafariMobileUserAgent,
+            "epic.com": pinnedSafariMobileUserAgent,
+            "athenahealth.com": pinnedSafariMobileUserAgent,
+            "ehealthontario.ca": pinnedSafariMobileUserAgent
+        ])
+    }
 }

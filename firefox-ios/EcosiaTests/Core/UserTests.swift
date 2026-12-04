@@ -31,6 +31,21 @@ final class UserTests: XCTestCase, @unchecked Sendable {
         waitForExpectations(timeout: 1)
     }
 
+    func testResetToFreshInstall() {
+        let analyticsId = User.shared.analyticsId
+        User.shared.firstTime = false
+        User.shared.searchCount = 5
+
+        User.resetToFreshInstall()
+
+        XCTAssertTrue(User.shared.firstTime)
+        XCTAssertEqual(User.shared.searchCount, 0)
+        XCTAssertNotEqual(User.shared.analyticsId, analyticsId)
+        User.queue.sync {
+            XCTAssertTrue(User().firstTime, "The old user was written back")
+        }
+    }
+
     func testInstall() {
         let date = Date()
         try? FileManager.default.removeItem(at: FileManager.user)
