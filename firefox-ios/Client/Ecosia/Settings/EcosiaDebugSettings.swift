@@ -78,6 +78,22 @@ final class ToggleDefaultBrowserPromo: HiddenSetting {
     }
 }
 
+final class ToggleAlwaysShowDefaultBrowserPromo: HiddenSetting {
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Toggle - Always Show Default Browser Promo on NTP", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        let isOn = DefaultBrowserViewController.isAlwaysShownForDebugging
+        return NSAttributedString(string: isOn ? "True" : "False", attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        DefaultBrowserViewController.isAlwaysShownForDebugging.toggle()
+        settings.tableView.reloadData()
+    }
+}
+
 final class ShowWelcomeScreen: HiddenSetting {
     var profile: Profile?
 
