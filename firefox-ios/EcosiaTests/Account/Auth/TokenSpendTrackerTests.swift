@@ -5,7 +5,6 @@
 import XCTest
 import Auth0
 @testable import Ecosia
-// swiftlint:disable implicitly_unwrapped_optional
 
 final class TokenSpendTrackerTests: XCTestCase {
 
@@ -13,9 +12,9 @@ final class TokenSpendTrackerTests: XCTestCase {
         var messages: [String] = []
     }
 
-    private let suiteName = "TokenSpendTrackerTests"
-    private var defaults: UserDefaults!
-    private var reports: Reports!
+    private static let suiteName = "TokenSpendTrackerTests"
+    private let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+    private var reports = Reports()
     private let rejection = AuthenticationError(
         info: ["error": "invalid_grant", "error_description": "Unknown or invalid refresh token."],
         statusCode: 403
@@ -23,20 +22,17 @@ final class TokenSpendTrackerTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        defaults = UserDefaults(suiteName: suiteName)
-        defaults.removePersistentDomain(forName: suiteName)
+        defaults.removePersistentDomain(forName: Self.suiteName)
         reports = Reports()
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        defaults = nil
-        reports = nil
+        defaults.removePersistentDomain(forName: Self.suiteName)
         super.tearDown()
     }
 
     private func makeTracker(launchID: UUID = UUID()) -> TokenSpendTracker {
-        let reports = reports!
+        let reports = reports
         return TokenSpendTracker(defaults: defaults, launchID: launchID) { reports.messages.append($0) }
     }
 
