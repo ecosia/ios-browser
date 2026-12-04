@@ -42,6 +42,8 @@ final class LocationView: UIView,
     private var safeListedURLImageName: String?
     private var scrollAlpha: CGFloat = 1
     private var hasAlternativeLocationColor = false
+    // Ecosia: Set when the container shows Liquid Glass, so no opaque fills are painted over it
+    private var usesGlassBackground = false
     private var config: LocationViewConfiguration?
 
     private var isEditing = false
@@ -560,6 +562,13 @@ final class LocationView: UIView,
         )
     }
 
+    // Ecosia: See `usesGlassBackground`
+    func setUsesGlassBackground(_ usesGlass: Bool) {
+        guard usesGlass != usesGlassBackground else { return }
+        usesGlassBackground = usesGlass
+        if let theme { applyTheme(theme: theme) }
+    }
+
     private func removeGlassEffectImmediately() {
         guard #available(iOS 26.0, *) else { return }
         /// Workaround for iOS 26.0 bug: Setting `effectView.effect` to `nil` doesn't remove the glass effect.
@@ -883,6 +892,7 @@ final class LocationView: UIView,
             urlTextFieldSubdomainColor = colors.ecosia.textSecondary
             lockIconButton.tintColor = colors.ecosia.textSecondary
         }
+        /* Ecosia: Nothing opaque over the Liquid Glass background
         gradientLayer.colors = Gradient(
             colors: [
                 mainBackgroundColor.withAlphaComponent(1),
@@ -891,6 +901,16 @@ final class LocationView: UIView,
         ).cgColors
         searchEngineContentView.applyTheme(theme: theme)
         lockIconButton.backgroundColor = scrollAlpha.isZero ? nil : mainBackgroundColor
+         */
+        let fadeColor = usesGlassBackground ? .clear : mainBackgroundColor
+        gradientLayer.colors = Gradient(
+            colors: [
+                fadeColor.withAlphaComponent(usesGlassBackground ? 0 : 1),
+                fadeColor.withAlphaComponent(0)
+            ]
+        ).cgColors
+        searchEngineContentView.applyTheme(theme: theme)
+        lockIconButton.backgroundColor = scrollAlpha.isZero || usesGlassBackground ? nil : mainBackgroundColor
         urlTextField.applyTheme(theme: theme)
         urlTextField.attributedPlaceholder = NSAttributedString(
             string: urlTextField.placeholder ?? "",
