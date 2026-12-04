@@ -109,7 +109,6 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
         view.translatesAutoresizingMaskIntoConstraints = false
         return view
     }()
-    var screenWidth: CGFloat { UIScreen.main.bounds.width }
 
     // MARK: Themeable Properties
     var themeListenerCancellable: Any?
@@ -241,8 +240,10 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
 
             beforeView.centerYAnchor.constraint(equalTo: imageView.centerYAnchor),
             afterView.centerYAnchor.constraint(equalTo: beforeView.centerYAnchor),
-            beforeView.centerXAnchor.constraint(equalTo: imageView.centerXAnchor, constant: -screenWidth/4),
-            afterView.centerXAnchor.constraint(equalTo: imageView.centerXAnchor, constant: screenWidth/4)
+            imageView.leadingAnchor.anchorWithOffset(to: beforeView.centerXAnchor)
+                .constraint(equalTo: imageView.widthAnchor, multiplier: 0.25),
+            imageView.leadingAnchor.anchorWithOffset(to: afterView.centerXAnchor)
+                .constraint(equalTo: imageView.widthAnchor, multiplier: 0.75)
         ])
     }
 
