@@ -15,12 +15,12 @@ protocol DefaultBrowserDelegate: AnyObject {
 final class DefaultBrowserViewController: UIViewController, Themeable {
     static let minSearchCountToTrigger = 50
 
-    private static let alwaysShowForDebuggingKey = "ecosiaDebugAlwaysShowDefaultBrowserPromo"
+    private static let forcedOnNextNTPVisitKey = "ecosiaDebugForceDefaultBrowserPromoOnNextNTPVisit"
 
-    /// Hidden Debug setting that presents the promo on every New Tab Page visit, ignoring eligibility.
-    static var isAlwaysShownForDebugging: Bool {
-        get { UserDefaults.standard.bool(forKey: alwaysShowForDebuggingKey) }
-        set { UserDefaults.standard.set(newValue, forKey: alwaysShowForDebuggingKey) }
+    /// Hidden Debug setting that presents the promo on the next New Tab Page visit, ignoring eligibility.
+    static var isForcedOnNextNTPVisit: Bool {
+        get { UserDefaults.standard.bool(forKey: forcedOnNextNTPVisitKey) }
+        set { UserDefaults.standard.set(newValue, forKey: forcedOnNextNTPVisitKey) }
     }
 
     struct UX {
