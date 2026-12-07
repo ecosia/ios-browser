@@ -65,12 +65,12 @@ Homepage settings are the same screen from every entry point.
 
 ## Target files
 
-`targets/<release>.md` (for example [`160.1.md`](targets/160.1.md)) holds what only this upgrade needs, in the same flow format, plus:
+`targets/<release>.md` (for example [`162.0.md`](targets/162.0.md)) holds what only this upgrade needs, in the same flow format, plus:
 
 - **Intended changes:** visual or behavioral differences from production that the upgrade means to bring (from the snapshot triage and the change inventory). A run that finds one of them records a pass, not a failure.
 - **Migrations:** data or preference changes upstream made between the old base and the target; each one needs an `update from main` flow.
 
-Copy the previous target file when a new upgrade starts, drop what shipped, and add the new inventory's **keep** features and migrations.
+Copy the previous target file when a new upgrade starts, drop what shipped, and add the new inventory's **keep** features and migrations. When the target moves before the previous one shipped, rename the file instead: nothing shipped, so everything carries over (160.1 became 162.0 on 2026-12-07). Target flow ids are `target.<name>` in every target file, so only one target file exists at a time.
 
 ## Runs
 
@@ -78,7 +78,7 @@ A run is one runner, one device, one locale and one pair of builds. Generate the
 
 ```bash
 tools=firefox-ios/EcosiaUpgrade/tools
-$tools/test_plan.py --todo 160.1 > firefox-ios/EcosiaUpgrade/test-plan/runs/160.1/2026-11-25-agent-iphone13mini-de.md
+$tools/test_plan.py --todo 162.0 > firefox-ios/EcosiaUpgrade/test-plan/runs/162.0/<YYYY-MM-DD>-agent-iphone13mini-de.md
 ```
 
 Each row gets a result: **pass**, **fail**, **blocked** (couldn't run; say why) or **not run**. A fail names the regression ticket (MOB-5047's children) or says it was accepted as an intended change. Screenshots stay out of git: attach them to the ticket and link them. A run ends with a diary entry, as every ticket does.
@@ -94,7 +94,7 @@ tools=firefox-ios/EcosiaUpgrade/tools
 $tools/test_plan.py --check                # format, ids, diagrams, coverage, automated tests exist; counts
 $tools/test_plan.py --map                  # rewrite map.md
 $tools/test_plan.py --affected origin/main..HEAD   # flows whose Covers files changed
-$tools/test_plan.py --todo 160.1           # run sheet: every flow plus the target file
+$tools/test_plan.py --todo 162.0           # run sheet: every flow plus the target file
 ```
 
 `--check` runs in `verify.sh` and in CI ([`upgrade_checks.yml`](../../../.github/workflows/upgrade_checks.yml)), which also comments the `--affected` flows on every pull request into `upgrade/firefox`. `--check` fails when a flow is malformed, an id repeats or is missing from its diagram, a required area has no file, an id doesn't start with its file's area, an `automated:` test doesn't exist or CI doesn't run it, or a `+Ecosia` extension file is neither covered nor listed in `uncovered.allow`.

@@ -134,11 +134,11 @@ flowchart LR
   plan --> A_area_dwidgets["Widgets"]
   A_area_dwidgets --> F_widgets_dsearch_hquick_haction["widgets.search-quick-action"]:::agent
   A_area_dwidgets --> F_widgets_dgallery["widgets.gallery"]:::agent
-  plan --> A_target_d160_d1["Target 160.1"]
-  A_target_d160_d1 --> F_target_dsettings_hswitch_hrows["target.settings-switch-rows"]:::agent
-  A_target_d160_d1 --> F_target_dvideos_hinline["target.videos-inline"]:::agent
-  A_target_d160_d1 --> F_target_diphone_hduo["target.iphone-duo"]:::agent
-  A_target_d160_d1 --> F_target_dqa_hround_hmob_h5282["target.qa-round-mob-5282"]:::agent
+  plan --> A_target_d162_d0["Target 162.0"]
+  A_target_d162_d0 --> F_target_dsettings_hswitch_hrows["target.settings-switch-rows"]:::agent
+  A_target_d162_d0 --> F_target_dvideos_hinline["target.videos-inline"]:::agent
+  A_target_d162_d0 --> F_target_diphone_hduo["target.iphone-duo"]:::agent
+  A_target_d162_d0 --> F_target_dqa_hround_hmob_h5282["target.qa-round-mob-5282"]:::agent
 ```
 
 Green: agent · blue: automated · red: human.
@@ -165,4 +165,4 @@ Green: agent · blue: automated · red: human.
 | [Tracking protection](areas/tracking-protection.md) | 3 | 3 | 0 | 0 |
 | [Update paths](areas/update-paths.md) | 4 | 3 | 0 | 1 |
 | [Widgets](areas/widgets.md) | 2 | 2 | 0 | 0 |
-| [Target 160.1](targets/160.1.md) | 4 | 4 | 0 | 0 |
+| [Target 162.0](targets/162.0.md) | 4 | 4 | 0 | 0 |

@@ -2,7 +2,7 @@
 
 How a Claude Code session (or any agent with simulator control) runs the agent flows. A person can follow the same steps by hand. The format is in [README.md](README.md).
 
-The [`upgrade-test-run` skill](../../../.claude/skills/upgrade-test-run/SKILL.md) does §1, §2 and §6 in one command (`/upgrade-test-run 160.1 [areas or flow ids]`): it builds both apps, sets up simulator pairs, gives each area to a subagent with its own pair, and merges the results into a run file. Its helper scripts carry the lessons of §3. This file stays the reference for judging (§4).
+The [`upgrade-test-run` skill](../../../.claude/skills/upgrade-test-run/SKILL.md) does §1, §2 and §6 in one command (`/upgrade-test-run 162.0 [areas or flow ids]`): it builds both apps, sets up simulator pairs, gives each area to a subagent with its own pair, and merges the results into a run file. Its helper scripts carry the lessons of §3. This file stays the reference for judging (§4).
 
 ## 1. Builds
 
