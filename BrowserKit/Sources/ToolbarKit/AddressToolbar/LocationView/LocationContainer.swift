@@ -49,6 +49,7 @@ final class LocationContainer: UIView, ThemeApplicable {
 
         if usesGlass {
             let glassView = self.glassView ?? makeGlassView()
+            self.glassView = glassView
             glassView.effect = UIGlassEffect()
             glassView.isHidden = false
         } else if let glassView {
@@ -74,7 +75,6 @@ final class LocationContainer: UIView, ThemeApplicable {
             glassView.trailingAnchor.constraint(equalTo: trailingAnchor),
             glassView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
-        self.glassView = glassView
         return glassView
     }
 
