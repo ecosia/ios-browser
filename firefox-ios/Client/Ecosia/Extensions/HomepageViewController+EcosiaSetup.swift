@@ -70,7 +70,7 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
 
         let bottomConstraint = searchBar.bottomAnchor.constraint(
             equalTo: view.safeAreaLayoutGuide.bottomAnchor,
-            constant: -Self.restingBottomOffset
+            constant: -ntpSearchBarRestingBottomOffset()
         )
         let horizontalInset = Self.ntpSearchBarHorizontalInset(for: traitCollection)
         let leadingConstraint = searchBar.leadingAnchor.constraint(
@@ -111,7 +111,7 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
             self?.ntpSearchBar?.delegate?.ntpSearchBarNeedsSuggestionsLayoutUpdate()
         }
         searchBar.onFocusChange = { [weak self] focused in
-            self?.ntpSearchBarBackdrop?.setVisible(focused, animated: true)
+            self?.updateNTPSearchBarBackdropVisibility(focused: focused, animated: true)
             self?.updateNTPSearchBarHorizontalInset(focused: focused, animated: true)
         }
 
@@ -335,13 +335,20 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
         }
     }
 
-    /// 160pt of breathing room on iPad regular-width surfaces so the pill doesn't
-    /// stretch the full width of a 1024pt display; everything else (iPhone, iPad
-    /// narrow split-screen) uses 16pt at rest and 12pt while focused.
+    /// Shows the scrim behind the focused omnibox. The tablet design has none, so it stays hidden there.
+    func updateNTPSearchBarBackdropVisibility(focused: Bool? = nil, animated: Bool = false) {
+        let focused = focused ?? ntpSearchBar?.isFirstResponder ?? false
+        let visible = focused && !HomepageSectionLayoutProvider.ecosiaIsTabletLayout(traitCollection)
+        ntpSearchBarBackdrop?.setVisible(visible, animated: animated)
+    }
+
+    /// 80pt (`_7l`) of breathing room on iPad regular-width surfaces, matching the
+    /// tablet NTP design; everything else (iPhone, iPad narrow split-screen) uses
+    /// 16pt at rest and 12pt while focused.
     static func ntpSearchBarHorizontalInset(for traitCollection: UITraitCollection, focused: Bool = false) -> CGFloat {
         let isWideIPad = traitCollection.userInterfaceIdiom == .pad
             && traitCollection.horizontalSizeClass == .regular
-        if isWideIPad { return 160 }
+        if isWideIPad { return .ecosia.space._7l }
         return focused ? .ecosia.space._s : .ecosia.space._m
     }
 
@@ -468,19 +475,44 @@ extension HomepageViewController: UIGestureRecognizerDelegate {
 // Ecosia: Keeps the omnibox glued just above the keyboard while editing.
 extension HomepageViewController: KeyboardHelperDelegate {
     private static let restingBottomOffset: CGFloat = .ecosia.space._m
+    /// Tablet design: the omnibox rests 48pt above the screen's bottom edge, whatever the home indicator takes.
+    static let ntpTabletOmniboxBottomInset: CGFloat = .ecosia.space._4l
+
+    /// The bottom fade only darkens an actual wallpaper image, and the tablet design has none.
+    func ntpShowsWallpaperGradient(hasImage: Bool) -> Bool {
+        hasImage && !HomepageSectionLayoutProvider.ecosiaIsTabletLayout(traitCollection)
+    }
+
+    /// How far the resting omnibox's bottom edge sits above the safe area.
+    func ntpSearchBarRestingBottomOffset() -> CGFloat {
+        guard HomepageSectionLayoutProvider.ecosiaIsTabletLayout(traitCollection) else { return Self.restingBottomOffset }
+        return max(0, Self.ntpTabletOmniboxBottomInset - view.safeAreaInsets.bottom)
+    }
+
+    /// Called from `viewDidLayoutSubviews`: re-applies the resting omnibox position, which depends on the size class
+    /// and the safe area (on iPhone it's always the 16pt it was created with, so this changes nothing there). Leaves
+    /// the omnibox alone while it's being edited, as it may be docked above the keyboard (or just above the
+    /// shortcut bar with a hardware keyboard).
+    func updateNTPSearchBarRestingPosition() {
+        let restingOffset = ntpSearchBarRestingBottomOffset()
+        guard let bottomConstraint = ntpSearchBarBottomConstraint,
+              ntpSearchBar?.isFirstResponder != true,
+              bottomConstraint.constant != -restingOffset else { return }
+        bottomConstraint.constant = -restingOffset
+    }
 
     /// The NTP wallpaper gradient (MOB-5310) ends at the omnibox's resting bottom edge, measured from the
     /// safe area's bottom, and starts at the top of the top sites row above it. The row's bottom inset is
     /// the gap to the omnibox, so the two heights add up. Used until the row has been laid out, see
     /// `ntpGradientFadeHeight()`.
     static var ntpGradientFadeEndOffset: CGFloat { -restingBottomOffset }
-    static var ntpGradientFadeHeight: CGFloat {
-        HomepageSectionLayoutProvider.ecosiaTopSitesSectionHeight + NTPSearchBarView.minHeight
+    var ntpGradientFallbackFadeHeight: CGFloat {
+        HomepageSectionLayoutProvider.ecosiaTopSitesSectionHeight(for: traitCollection) + NTPSearchBarView.minHeight
     }
 
     /// The fade's height from the top sites row's laid out top to the omnibox's resting bottom edge.
     /// The row's position depends on self-sized cells above it (header, impact) and on scrolling, so
-    /// it's measured rather than derived from constants. Falls back to `ntpGradientFadeHeight`
+    /// it's measured rather than derived from constants. Falls back to `ntpGradientFallbackFadeHeight`
     /// when there's no top sites row.
     func ntpGradientFadeHeight() -> CGFloat {
         guard let collectionView = homepageCollectionView,
@@ -492,13 +524,13 @@ extension HomepageViewController: KeyboardHelperDelegate {
               collectionView.numberOfSections > sectionIndex,
               collectionView.numberOfItems(inSection: sectionIndex) > 0,
               let firstTile = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: sectionIndex))
-        else { return Self.ntpGradientFadeHeight }
+        else { return ntpGradientFallbackFadeHeight }
 
-        let rowTop = firstTile.frame.minY - HomepageSectionLayoutProvider.ecosiaTopSitesTopInset
+        let rowTop = firstTile.frame.minY - HomepageSectionLayoutProvider.ecosiaTopSitesTopInset(for: traitCollection)
         let rowTopInView = collectionView.convert(CGPoint(x: 0, y: rowTop), to: view).y
-        let fadeEnd = view.safeAreaLayoutGuide.layoutFrame.maxY + Self.ntpGradientFadeEndOffset
+        let fadeEnd = view.safeAreaLayoutGuide.layoutFrame.maxY - ntpSearchBarRestingBottomOffset()
         let fadeHeight = fadeEnd - rowTopInView
-        return fadeHeight > 0 ? fadeHeight : Self.ntpGradientFadeHeight
+        return fadeHeight > 0 ? fadeHeight : ntpGradientFallbackFadeHeight
     }
     private static let focusedBottomOffset: CGFloat = .ecosia.space._s
 
@@ -525,7 +557,7 @@ extension HomepageViewController: KeyboardHelperDelegate {
         keyboardWillHideWithState state: KeyboardState
     ) {
         guard let bottomConstraint = ntpSearchBarBottomConstraint else { return }
-        bottomConstraint.constant = -Self.restingBottomOffset
+        bottomConstraint.constant = -ntpSearchBarRestingBottomOffset()
         UIView.animate(
             withDuration: state.animationDuration,
             delay: 0,

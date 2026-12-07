@@ -911,6 +911,8 @@ class BrowserViewController: UIViewController,
         updateToolbarStateTraitCollectionIfNecessary(newCollection)
         appMenuBadgeUpdate()
         updateTopTabs(showTopTabs: showTopTabs)
+        // Ecosia: Whether the NTP hides the address toolbar depends on the top tabs layout
+        shouldHideAddressToolbar()
 
         if !isToolbarTranslucencyRefactorEnabled {
             header.setNeedsLayout()
@@ -1444,7 +1446,8 @@ class BrowserViewController: UIViewController,
         guard featureFlags.isFeatureEnabled(.homepageSearchBar, checking: .buildOnly) else { return }
         */
         let hasEcosiaNTPSearchBar = contentContainer.hasHomepage &&
-            (contentContainer.contentController as? HomepageViewController)?.ntpSearchBar != nil
+            (contentContainer.contentController as? HomepageViewController)?.ntpSearchBar != nil &&
+            ecosiaNTPSearchBarReplacesAddressToolbar
         guard featureFlags.isFeatureEnabled(.homepageSearchBar, checking: .buildOnly) || hasEcosiaNTPSearchBar else {
             // Ecosia: When we're no longer on the NTP, restore the toolbar if it was hidden by Ecosia logic.
             guard addressToolbarContainer.isHidden else { return }

@@ -410,11 +410,20 @@ extension BrowserViewController {
 
     /// The NTP wallpaper reaches behind the status bar, so its content stays light whatever the theme.
     /// The omnibox suggestions cover the wallpaper, so they keep the theme's style.
+    /// With top tabs (iPad) the wallpaper starts below the tab strip, so the theme's style applies.
     var ecosiaHomepageStatusBarStyle: UIStatusBarStyle? {
         guard !isShowingOmniboxSuggestions,
+              !toolbarHelper.shouldShowTopTabs(for: traitCollection),
               let homepage = contentContainer.contentController as? HomepageViewController,
               homepage.ecosiaAdapter?.headerViewModel?.glassAppearance == .wallpaper else { return nil }
         return .lightContent
+    }
+
+    /// On iPhone the NTP omnibox stands in for the address toolbar, which is hidden on the NTP.
+    /// With top tabs (iPad) the address toolbar stays, as in the tablet designs, and is edited the same way as on
+    /// any other page; the omnibox keeps working alongside it.
+    var ecosiaNTPSearchBarReplacesAddressToolbar: Bool {
+        !toolbarHelper.shouldShowTopTabs(for: traitCollection)
     }
 
     func updateEcosiaHomepageChrome() {
