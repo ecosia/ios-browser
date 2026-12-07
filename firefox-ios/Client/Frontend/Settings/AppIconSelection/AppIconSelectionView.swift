@@ -4,6 +4,7 @@
 
 import SwiftUI
 import Common
+import class Ecosia.Analytics
 
 struct AppIconSelectionView: ThemeableView, FeatureFlaggable {
     let windowUUID: WindowUUID
@@ -102,6 +103,9 @@ struct AppIconSelectionView: ThemeableView, FeatureFlaggable {
             }
 
             telemetry.selectedIcon(appIcon, previousIcon: previousIcon)
+
+            // Ecosia: track our custom app icons
+            Analytics.shared.changeAppIcon(to: appIcon.telemetryName)
         }
     }
 }

@@ -20,6 +20,10 @@ final class LocationContainer: UIView, ThemeApplicable {
     private var isAddressBarMinimized = false
     private var borderTheme: Theme?
 
+    // Ecosia: Liquid Glass background (iOS 26+), used for the iPad address bar as in the tablet designs
+    private var glassView: UIVisualEffectView?
+    private var usesGlassBackground = false
+
     init() {
         super.init(frame: .zero)
         setupShadow()
@@ -32,6 +36,46 @@ final class LocationContainer: UIView, ThemeApplicable {
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
+        // Ecosia: Keep the glass shape in step with the container's corner radius
+        glassView?.layer.cornerRadius = layer.cornerRadius
+    }
+
+    // Ecosia: Shows the Liquid Glass background in place of the solid fill and shadow.
+    // The caller clears `backgroundColor` while it's on.
+    func setUsesGlassBackground(_ usesGlass: Bool) {
+        guard #available(iOS 26.0, *) else { return }
+        guard usesGlass != usesGlassBackground else { return }
+        usesGlassBackground = usesGlass
+
+        if usesGlass {
+            let glassView = self.glassView ?? makeGlassView()
+            self.glassView = glassView
+            glassView.effect = UIGlassEffect()
+            glassView.isHidden = false
+        } else if let glassView {
+            // Setting the effect straight to nil doesn't remove the glass on iOS 26.0, see LocationView
+            glassView.effect = UIBlurEffect()
+            glassView.effect = nil
+            glassView.isHidden = true
+        }
+        updateShadowOpacityBasedOn(isAddressBarMinimized: isAddressBarMinimized)
+    }
+
+    @available(iOS 26.0, *)
+    private func makeGlassView() -> UIVisualEffectView {
+        let glassView = UIVisualEffectView()
+        glassView.translatesAutoresizingMaskIntoConstraints = false
+        glassView.isUserInteractionEnabled = false
+        glassView.clipsToBounds = true
+        glassView.layer.cornerRadius = layer.cornerRadius
+        insertSubview(glassView, at: 0)
+        NSLayoutConstraint.activate([
+            glassView.topAnchor.constraint(equalTo: topAnchor),
+            glassView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            glassView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            glassView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+        return glassView
     }
 
     private func setupShadow() {
@@ -43,7 +87,10 @@ final class LocationContainer: UIView, ThemeApplicable {
 
     func updateShadowOpacityBasedOn(isAddressBarMinimized: Bool) {
         self.isAddressBarMinimized = isAddressBarMinimized
+        /* Ecosia: The glass draws its own edge, so it has no drop shadow
         let targetOpacity = isAddressBarMinimized ? 0 : UX.shadowOpacity
+         */
+        let targetOpacity = (isAddressBarMinimized || usesGlassBackground) ? 0 : UX.shadowOpacity
         if layer.shadowOpacity != targetOpacity {
             layer.shadowOpacity = targetOpacity
         }

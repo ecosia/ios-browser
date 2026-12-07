@@ -11,6 +11,7 @@ Covers:
 - `firefox-ios/Ecosia/UI/NTP/`
 - `firefox-ios/Client/Frontend/Home/Homepage/`
 - `firefox-ios/Client/Ecosia/Extensions/NumberFormatter+Ecosia.swift`
+- `firefox-ios/Client/Ecosia/Extensions/TopSiteCell+Ecosia.swift`
 
 ```mermaid
 flowchart LR
