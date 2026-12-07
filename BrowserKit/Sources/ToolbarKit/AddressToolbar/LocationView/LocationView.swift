@@ -42,6 +42,8 @@ final class LocationView: UIView,
     private var lockIconNeedsTheming = false
     private var safeListedURLImageName: String?
     private var hasAlternativeLocationColor = false
+    // Ecosia: Set when the container shows Liquid Glass, so no opaque fills are painted over it
+    private var usesGlassBackground = false
     private var config: LocationViewConfiguration?
     private(set) var isAddressBarMinimized = false
 
@@ -606,6 +608,13 @@ final class LocationView: UIView,
             })
     }
 
+    // Ecosia: See `usesGlassBackground`
+    func setUsesGlassBackground(_ usesGlass: Bool) {
+        guard usesGlass != usesGlassBackground else { return }
+        usesGlassBackground = usesGlass
+        applyTheme(theme: theme)
+    }
+
     private func removeGlassEffectImmediately() {
         guard #available(iOS 26.0, *) else { return }
         /// Workaround for iOS 26.0 bug: Setting `effectView.effect` to `nil` doesn't remove the glass effect.
@@ -953,6 +962,7 @@ final class LocationView: UIView,
         // `getPrimaryAndSecondaryColors()`, which upstream now routes all three through.
         let (primaryColor, secondaryColor) = getPrimaryAndSecondaryColors()
 
+        /* Ecosia: Nothing opaque over the Liquid Glass background
         gradientLayer.colors = Gradient(
             colors: [
                 mainBackgroundColor.withAlphaComponent(1),
@@ -960,8 +970,18 @@ final class LocationView: UIView,
             ]
         ).cgColors
         searchEngineContentView.applyTheme(theme: theme)
-        lockIconButton.tintColor = secondaryColor
         lockIconButton.backgroundColor = isAddressBarMinimized ? nil : mainBackgroundColor
+         */
+        let fadeColor = usesGlassBackground ? .clear : mainBackgroundColor
+        gradientLayer.colors = Gradient(
+            colors: [
+                fadeColor.withAlphaComponent(usesGlassBackground ? 0 : 1),
+                fadeColor.withAlphaComponent(0)
+            ]
+        ).cgColors
+        searchEngineContentView.applyTheme(theme: theme)
+        lockIconButton.tintColor = secondaryColor
+        lockIconButton.backgroundColor = (isAddressBarMinimized || usesGlassBackground) ? nil : mainBackgroundColor
         searchIconImageView.tintColor = secondaryColor
         urlTextField.applyTheme(theme: theme)
         urlTextField.textColor = primaryColor

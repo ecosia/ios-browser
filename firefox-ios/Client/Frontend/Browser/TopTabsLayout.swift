@@ -12,7 +12,12 @@ protocol TopTabsScrollDelegate: AnyObject {
 class TopTabsLayoutDelegate: NSObject, UICollectionViewDelegateFlowLayout {
     struct UX {
         static let separatorWidth: CGFloat = 1
+        /* Ecosia: 180pt tabs (156pt content + 12pt padding either side), as in the tablet designs
         static let maxTabWidth: CGFloat = 220
+         */
+        static let maxTabWidth: CGFloat = 180
+        // Ecosia: Gap between tabs in the tablet designs
+        static let ecosiaTabSpacing: CGFloat = 8
     }
 
     weak var tabSelectionDelegate: TabSelectionDelegate?
@@ -55,7 +60,10 @@ class TopTabsLayoutDelegate: NSObject, UICollectionViewDelegateFlowLayout {
         layout collectionViewLayout: UICollectionViewLayout,
         minimumLineSpacingForSectionAt section: Int
     ) -> CGFloat {
+        /* Ecosia: Space the tab pills apart (tabs scroll horizontally, so this is the gap between them)
         return UX.separatorWidth
+         */
+        return UX.ecosiaTabSpacing
     }
 
     @objc

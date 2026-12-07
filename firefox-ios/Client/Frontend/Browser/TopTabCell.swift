@@ -26,6 +26,14 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         // MARK: - Close Button Constants
         static let closeButtonThreshold: CGFloat = 148
 
+        // Ecosia: Tablet tab pill from the Mobile UX polish designs
+        static let ecosiaTabCornerRadius: CGFloat = 10
+        static let ecosiaHorizontalPadding: CGFloat = 12
+        static let ecosiaFaviconSize: CGFloat = 24
+        static let ecosiaFaviconCornerRadius: CGFloat = 6
+        static let ecosiaContentSpacing: CGFloat = 8
+        static let ecosiaCloseIconSize: CGFloat = 16
+
         // MARK: - Selected Background Constants
         static let backgroundHeightMultiplier: CGFloat = 0.82
     }
@@ -40,10 +48,14 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
     // MARK: - UI Elements
     let cellBackground: UIView = .build { view in
         view.clipsToBounds = false
+        /* Ecosia: Flat pill without a shadow, as in the tablet designs
         view.layer.cornerRadius = UX.tabCornerRadius
         view.layer.shadowRadius = UX.shadowRadius
         view.layer.shadowOpacity = UX.shadowOpacity
         view.layer.shadowOffset = CGSize(width: UX.shadowOffsetWidth, height: UX.shadowOffsetHeight)
+         */
+        view.layer.cornerRadius = UX.ecosiaTabCornerRadius
+        view.layer.cornerCurve = .continuous
         view.layer.masksToBounds = false
     }
 
@@ -51,7 +63,10 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         label.textAlignment = .natural
         label.isUserInteractionEnabled = false
         label.lineBreakMode = .byCharWrapping
+        /* Ecosia: Footnote, as in the tablet designs
         label.font = FXFontStyles.Regular.caption1.scaledFont()
+         */
+        label.font = FXFontStyles.Regular.footnote.scaledFont()
         label.semanticContentAttribute = .forceLeftToRight
     }
 
@@ -90,10 +105,13 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         closeButton.showsLargeContentViewer = true
         closeButton.largeContentTitle = .TopSitesRemoveButtonLargeContentTitle
         closeButton.configuration?.image = UIImage.templateImageNamed(StandardImageIdentifiers.Medium.cross)
+        /* Ecosia: 16pt close icon with the pill's 12pt padding on both sides
         closeButton.configuration?.contentInsets = NSDirectionalEdgeInsets(top: UX.verticalPadding,
                                                                            leading: UX.tabTitlePaddingVersion,
                                                                            bottom: UX.verticalPadding,
                                                                            trailing: UX.tabTitlePaddingVersion)
+         */
+        closeButton.configuration?.contentInsets = .zero
         closeButton.scalesLargeContentImage = true
 
         let hideCloseButton = frame.width < UX.closeButtonThreshold && !selected
@@ -104,8 +122,12 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         // Setting the placeholder here would clear `currentURLString` and defeat the de-duplication
         // in `setFavicon`, blanking the image on every reload.
         if let siteURL = tab.url?.absoluteString, !tab.isFxHomeTab {
+            /* Ecosia: Rounder favicon to match the larger tablet size
             favicon.setFavicon(FaviconImageViewModel(siteURLString: siteURL,
                                                      faviconCornerRadius: UX.faviconCornerRadius))
+             */
+            favicon.setFavicon(FaviconImageViewModel(siteURLString: siteURL,
+                                                     faviconCornerRadius: UX.ecosiaFaviconCornerRadius))
         } else {
             /* Ecosia: Show the globe for pages without a favicon (the homepage), not Firefox's logo
             favicon.manuallySetImage(UIImage(named: ImageIdentifiers.firefoxFavicon) ?? UIImage())
@@ -134,9 +156,12 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         titleText.textColor = colors.textPrimary
         closeButton.tintColor = colors.textPrimary
 
+        /* Ecosia: Quaternary background without a shadow, as in the tablet designs
         let backgroundColor = colors.actionTabActive
         cellBackground.backgroundColor = backgroundColor
         cellBackground.layer.shadowColor = colors.shadowDefault.cgColor
+         */
+        cellBackground.backgroundColor = colors.ecosia.backgroundQuaternary
         cellBackground.isHidden = false
     }
 
@@ -147,7 +172,9 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         closeButton.tintColor = colors.textPrimary
 
         cellBackground.backgroundColor = .clear
+        /* Ecosia: No shadow on the tab pill
         cellBackground.layer.shadowColor = UIColor.clear.cgColor
+         */
         cellBackground.isHidden = false
     }
 
@@ -172,6 +199,7 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
                 cellBackground.centerXAnchor.constraint(equalTo: centerXAnchor),
                 cellBackground.centerYAnchor.constraint(equalTo: centerYAnchor),
 
+                /* Ecosia: Tablet tab pill layout: 12pt padding, 24pt favicon, 8pt gaps, 16pt close icon
                 favicon.centerYAnchor.constraint(equalTo: centerYAnchor),
                 favicon.widthAnchor.constraint(equalToConstant: UX.faviconSize),
                 favicon.heightAnchor.constraint(equalToConstant: UX.faviconSize),
@@ -191,6 +219,31 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
                 closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
                 closeButton.widthAnchor.constraint(equalTo: heightAnchor, constant: -UX.tabTitlePadding),
                 closeButton.heightAnchor.constraint(equalTo: heightAnchor, constant: -UX.tabTitlePadding),
+                closeButton.trailingAnchor.constraint(equalTo: trailingAnchor),
+                 */
+                favicon.centerYAnchor.constraint(equalTo: centerYAnchor),
+                favicon.widthAnchor.constraint(equalToConstant: UX.ecosiaFaviconSize),
+                favicon.heightAnchor.constraint(equalToConstant: UX.ecosiaFaviconSize),
+                favicon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: UX.ecosiaHorizontalPadding),
+
+                titleText.centerYAnchor.constraint(equalTo: centerYAnchor),
+                titleText.heightAnchor.constraint(equalTo: heightAnchor),
+                titleText.leadingAnchor.constraint(
+                    equalTo: favicon.trailingAnchor,
+                    constant: UX.ecosiaContentSpacing
+                ),
+                // The close button's leading padding already provides most of the gap
+                titleText.trailingAnchor.constraint(
+                    equalTo: closeButton.leadingAnchor,
+                    constant: UX.ecosiaHorizontalPadding - UX.ecosiaContentSpacing
+                ),
+
+                // A 40pt tap target that leaves 12pt on either side of the 16pt icon
+                closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+                closeButton.widthAnchor.constraint(
+                    equalToConstant: UX.ecosiaCloseIconSize + 2 * UX.ecosiaHorizontalPadding
+                ),
+                closeButton.heightAnchor.constraint(equalTo: heightAnchor),
                 closeButton.trailingAnchor.constraint(equalTo: trailingAnchor),
             ]
         )
