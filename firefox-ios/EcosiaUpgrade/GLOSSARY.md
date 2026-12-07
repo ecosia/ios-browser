@@ -70,5 +70,13 @@ _Avoid_: patch file, changelog
 A static scan confirming that every Firefox-core symbol an Ecosia-owned file calls into still exists after an upgrade. A triage list, not a proof.
 _Avoid_: dependency graph
 
+**Smoke set**:
+A small, hand-picked selection of the test plan's agent flows, used to try a new runner, device or build quickly before running the whole plan. A selection, not a priority: its flows keep their own priority.
+_Avoid_: p0, p3, smoke priority
+
+**Single-build check**:
+Running flows against one build only and judging each flow by its own Expect lines, without a main build beside it. It shows whether the flows and the runner work; it says nothing about production parity, so it is not a run of the test plan and produces no run file.
+_Avoid_: run, parity check
+
 **Vertical**:
 A feature area (e.g. Toolbar, Main Menu, Homepage, Bookmarks) whose Ecosia-modified files share no overlap with any other vertical's, so it can be resolved independently.
