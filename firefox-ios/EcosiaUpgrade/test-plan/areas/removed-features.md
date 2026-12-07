@@ -1,6 +1,6 @@
 # Removed Firefox features
 
-Firefox features Ecosia turns off must have no entry point anywhere in the app (diary 160.md, "Product decisions now in force"; inventory 160.1 for the wallpaper sheet and the reinstall check).
+Firefox features Ecosia turns off must have no entry point anywhere in the app (diary 160.md, "Product decisions now in force"; inventory 160.1 for the wallpaper sheet and the reinstall check; inventory 162.0 for Fox Dash and the Terms of Use sheet).
 
 Covers:
 - `firefox-ios/Client/FeatureFlags/`
@@ -22,6 +22,8 @@ flowchart LR
   removed --> removed-features.search-config-v3-off
   removed --> removed-features.reinstall-check-off
   removed --> removed-features.wallpaper-sheet-off
+  removed --> removed-features.fox-dash-off
+  removed --> removed-features.terms-of-use-off
 ```
 
 ## removed-features.no-entry-points
@@ -61,7 +63,7 @@ Quick Answers is off on every channel, including 160.1's follow-up questions and
 ## removed-features.vpn-off
 p1 · automated: FeatureConfigurationTests/testVPNIsOff
 
-The VPN promotion, settings row and error page are off.
+The VPN promotion, settings row and error page are off, and 162.0's onboarding sheet and leak-guard toast with them (on in Firefox's beta since 162.0).
 
 **Setup:** existing · en
 
@@ -138,7 +140,7 @@ Search config v3 is off, so only Ecosia's code chooses the default engine (inven
 ## removed-features.reinstall-check-off
 p2 · automated: FeatureConfigurationTests/testCheckForReinstallsIsOff
 
-Firefox's reinstall check (160.1) is off: no install telemetry to Mozilla.
+Firefox's reinstall check (160.1) is off: no install telemetry to Mozilla. Firefox turned it on for every channel in 162.0.
 
 **Setup:** existing · en
 
@@ -156,3 +158,26 @@ Firefox's wallpaper engagement sheet (160.1) is off.
 1. CI runs the test; `check-feature-config.sh` checks beta and release.
 
 **Expect:** it passes.
+
+## removed-features.fox-dash-off
+p2 · origin inventory 162.0 (FXIOS-17395)
+
+Firefox's Fox Dash game (162.0, on in Firefox's developer channel) has no entry point. An agent flow until MOB-5372 locks the flag with a `FeatureConfigurationTests` test; then it becomes `automated:`.
+
+**Setup:** fresh install · en
+
+1. On the homepage, long-press the Ecosia logo in the header for two seconds. Screenshot.
+
+**Expect:** no game opens; the homepage is unchanged.
+
+## removed-features.terms-of-use-off
+p1 · origin inventory 162.0 (FXIOS-17345, 17252)
+
+Mozilla's Terms of Use sheet (on in Firefox's developer channel since 161.1) never shows. An agent flow until MOB-5372 locks the flag with a `FeatureConfigurationTests` test; then it becomes `automated:`.
+
+**Setup:** fresh install · en
+
+1. Complete onboarding. Screenshot the homepage.
+2. Send the app to the background, open it again after 10 seconds. Screenshot.
+
+**Expect:** no Terms of Use sheet or Mozilla terms link at either point.
