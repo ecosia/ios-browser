@@ -130,7 +130,7 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
             modalPresentationStyle = .pageSheet
             if #available(iOS 16.0, *) {
                 sheetPresentationController?.detents = [.custom { [weak self] context in
-                    self?.contentFittingHeight(maximum: context.maximumDetentValue)
+                    self?.contentFittingHeight(maximum: context.maximumDetentValue) ?? context.maximumDetentValue
                 }]
             }
         }
