@@ -203,26 +203,22 @@ extension HomepageSectionLayoutProvider {
     }
 
     /// The top sites row with its insets. The NTP wallpaper gradient starts at its top (MOB-5310).
-    static var ecosiaTopSitesSectionHeight: CGFloat {
-        TopSiteCell.UX.imageBackgroundSize.height + ecosiaTopSitesTopInset + ecosiaTopSitesBottomInset
-    }
-
     static func ecosiaTopSitesSectionHeight(for traitCollection: UITraitCollection) -> CGFloat {
         TopSiteCell.UX.imageBackgroundSize.height
             + ecosiaTopSitesTopInset(for: traitCollection)
             + ecosiaTopSitesBottomInset(for: traitCollection)
     }
 
-    static let ecosiaTopSitesTopInset: CGFloat = .ecosia.space._m
-    private static let ecosiaTopSitesBottomInset: CGFloat = .ecosia.space._1l
+    private static let ecosiaTopSitesDefaultTopInset: CGFloat = .ecosia.space._m
+    private static let ecosiaTopSitesDefaultBottomInset: CGFloat = .ecosia.space._1l
 
     /// Tablet design: 8pt above the row, and a 20pt gap between the row and the omnibox.
     static func ecosiaTopSitesTopInset(for traitCollection: UITraitCollection) -> CGFloat {
-        ecosiaIsTabletLayout(traitCollection) ? .ecosia.space._1s : ecosiaTopSitesTopInset
+        ecosiaIsTabletLayout(traitCollection) ? .ecosia.space._1s : ecosiaTopSitesDefaultTopInset
     }
 
     private static func ecosiaTopSitesBottomInset(for traitCollection: UITraitCollection) -> CGFloat {
-        ecosiaIsTabletLayout(traitCollection) ? .ecosia.space._l : ecosiaTopSitesBottomInset
+        ecosiaIsTabletLayout(traitCollection) ? .ecosia.space._l : ecosiaTopSitesDefaultBottomInset
     }
 
     /// Regular-width iPad, which follows the tablet NTP design.

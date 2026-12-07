@@ -506,13 +506,13 @@ extension HomepageViewController: KeyboardHelperDelegate {
     /// the gap to the omnibox, so the two heights add up. Used until the row has been laid out, see
     /// `ntpGradientFadeHeight()`.
     static var ntpGradientFadeEndOffset: CGFloat { -restingBottomOffset }
-    static var ntpGradientFadeHeight: CGFloat {
-        HomepageSectionLayoutProvider.ecosiaTopSitesSectionHeight + NTPSearchBarView.minHeight
+    var ntpGradientFallbackFadeHeight: CGFloat {
+        HomepageSectionLayoutProvider.ecosiaTopSitesSectionHeight(for: traitCollection) + NTPSearchBarView.minHeight
     }
 
     /// The fade's height from the top sites row's laid out top to the omnibox's resting bottom edge.
     /// The row's position depends on self-sized cells above it (header, impact) and on scrolling, so
-    /// it's measured rather than derived from constants. Falls back to `ntpGradientFadeHeight`
+    /// it's measured rather than derived from constants. Falls back to `ntpGradientFallbackFadeHeight`
     /// when there's no top sites row.
     func ntpGradientFadeHeight() -> CGFloat {
         guard let collectionView = homepageCollectionView,
@@ -524,13 +524,13 @@ extension HomepageViewController: KeyboardHelperDelegate {
               collectionView.numberOfSections > sectionIndex,
               collectionView.numberOfItems(inSection: sectionIndex) > 0,
               let firstTile = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: sectionIndex))
-        else { return Self.ntpGradientFadeHeight }
+        else { return ntpGradientFallbackFadeHeight }
 
         let rowTop = firstTile.frame.minY - HomepageSectionLayoutProvider.ecosiaTopSitesTopInset(for: traitCollection)
         let rowTopInView = collectionView.convert(CGPoint(x: 0, y: rowTop), to: view).y
         let fadeEnd = view.safeAreaLayoutGuide.layoutFrame.maxY - ntpSearchBarRestingBottomOffset()
         let fadeHeight = fadeEnd - rowTopInView
-        return fadeHeight > 0 ? fadeHeight : Self.ntpGradientFadeHeight
+        return fadeHeight > 0 ? fadeHeight : ntpGradientFallbackFadeHeight
     }
     private static let focusedBottomOffset: CGFloat = .ecosia.space._s
 

@@ -230,7 +230,7 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
 
     func updateTitle(_ title: String?) {
         currentTitle = title
-        guard let title else {
+        guard let currentTitle else {
             rotatingTitleLabel.attributedText = nil
             return
         }
@@ -241,7 +241,7 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         paragraph.lineBreakMode = .byWordWrapping
         // Plain `text` gets the standard strategy (no orphaned last word); a custom paragraph style does not.
         paragraph.lineBreakStrategy = .standard
-        rotatingTitleLabel.attributedText = NSAttributedString(string: title, attributes: [
+        rotatingTitleLabel.attributedText = NSAttributedString(string: currentTitle, attributes: [
             .font: titleFont,
             .paragraphStyle: paragraph
         ])

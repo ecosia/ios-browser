@@ -480,7 +480,7 @@ final class HomepageViewController: UIViewController,
         wallpaperGradientView.pin(to: wallpaperView,
                                   fadeEnd: view.safeAreaLayoutGuide.bottomAnchor,
                                   fadeEndOffset: Self.ntpGradientFadeEndOffset,
-                                  fadeHeight: Self.ntpGradientFadeHeight)
+                                  fadeHeight: ntpGradientFallbackFadeHeight)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),

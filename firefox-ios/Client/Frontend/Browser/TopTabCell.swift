@@ -47,19 +47,17 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell, FeatureFl
     private var windowUUID: WindowUUID?
 
     // MARK: - UI Elements
-    /* Ecosia: Flat pill without a shadow, as in the tablet designs
     let cellBackground: UIView = .build { view in
         view.clipsToBounds = false
+        /* Ecosia: Flat pill without a shadow, as in the tablet designs
         view.layer.cornerRadius = UX.tabCornerRadius
         view.layer.shadowRadius = UX.shadowRadius
         view.layer.shadowOpacity = UX.shadowOpacity
         view.layer.shadowOffset = CGSize(width: UX.shadowOffsetWidth, height: UX.shadowOffsetHeight)
-        view.layer.masksToBounds = false
-    }
-     */
-    let cellBackground: UIView = .build { view in
+         */
         view.layer.cornerRadius = UX.ecosiaTabCornerRadius
         view.layer.cornerCurve = .continuous
+        view.layer.masksToBounds = false
     }
 
     let titleText: UILabel = .build { label in
