@@ -535,8 +535,6 @@ extension EcosiaAuthenticationService {
      -   fromCredentialRetrieval: Whether this is from credential retrieval (for state loaded)
      */
     private func dispatchAuthStateChange(isLoggedIn: Bool, fromCredentialRetrieval: Bool, accountOrigin: AccountOrigin? = nil) async {
-        hasResolvedAuthState = true
-
         // Determine the correct action type
         let actionType: EcosiaAuthActionType
         if fromCredentialRetrieval {
@@ -550,6 +548,7 @@ extension EcosiaAuthenticationService {
         if !isLoggedIn {
             clearLoggedInImpactCacheIfNeeded(actionType: actionType)
         }
+        hasResolvedAuthState = true
 
         // Dispatch to the new state management system
         EcosiaBrowserWindowAuthManager.shared.dispatchAuthState(isLoggedIn: isLoggedIn, actionType: actionType, accountOrigin: accountOrigin)

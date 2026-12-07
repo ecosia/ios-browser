@@ -962,7 +962,8 @@ final class AuthTests: XCTestCase {
         line: UInt = #line
     ) async {
         let deadline = Date().addingTimeInterval(1)
-        while mockProvider.retrieveCredentialsCallCount < 1 && Date() < deadline {
+        // Wait for the retrieval to resolve, not just start: its failure path still reads and resets `wasLoggedIn`
+        while !auth.hasResolvedAuthState && Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
 
