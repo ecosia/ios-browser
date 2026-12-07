@@ -44,7 +44,99 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
         XCTAssertLessThan(tintIndex, faviconIndex)
     }
 
+    // MARK: - Tablet layout
+
+    @available(iOS 17.0, *)
+    func testTabletGlass_showsPlateBehindSmallerFavicon() throws {
+        let cell = makeGlassCell(horizontalSizeClass: .regular)
+
+        let plateView = try XCTUnwrap(cell.viewWithTag(TopSiteCell.UX.ecosiaTabletPlateTag))
+        let container = try XCTUnwrap(plateView.superview)
+        let favicon = try XCTUnwrap(container.subviews.first { $0 is FaviconImageView })
+
+        let plateSize = TopSiteCell.UX.ecosiaTabletPlateSize
+        let plateOrigin = (TopSiteCell.UX.imageBackgroundSize.width - plateSize) / 2
+        XCTAssertEqual(plateView.frame, CGRect(x: plateOrigin, y: plateOrigin, width: plateSize, height: plateSize))
+        XCTAssertEqual(favicon.frame.size, CGSize(width: TopSiteCell.UX.ecosiaTabletIconSize,
+                                                  height: TopSiteCell.UX.ecosiaTabletIconSize))
+        XCTAssertEqual(favicon.layer.cornerRadius, TopSiteCell.UX.ecosiaTabletIconCornerRadius)
+        let plateIndex = try XCTUnwrap(container.subviews.firstIndex(of: plateView))
+        let faviconIndex = try XCTUnwrap(container.subviews.firstIndex(of: favicon))
+        XCTAssertLessThan(plateIndex, faviconIndex)
+    }
+
+    @available(iOS 17.0, *)
+    func testCompactGlass_hasNoPlate() {
+        let cell = makeGlassCell(horizontalSizeClass: .compact)
+
+        XCTAssertNil(cell.viewWithTag(TopSiteCell.UX.ecosiaTabletPlateTag))
+        XCTAssertEqual(faviconSize(in: cell), phoneFaviconSize)
+    }
+
+    @available(iOS 17.0, *)
+    func testGlass_regularToCompact_removesPlateAndRestoresPhoneInset() {
+        let cell = makeGlassCell(horizontalSizeClass: .regular)
+
+        changeHorizontalSizeClass(of: cell, to: .compact)
+
+        XCTAssertNil(cell.viewWithTag(TopSiteCell.UX.ecosiaTabletPlateTag))
+        XCTAssertEqual(faviconSize(in: cell), phoneFaviconSize)
+    }
+
+    @available(iOS 17.0, *)
+    func testGlass_compactToRegular_addsSinglePlateAndTabletInset() {
+        let cell = makeGlassCell(horizontalSizeClass: .compact)
+
+        changeHorizontalSizeClass(of: cell, to: .regular)
+        // A second round trip must not stack plates
+        changeHorizontalSizeClass(of: cell, to: .compact)
+        changeHorizontalSizeClass(of: cell, to: .regular)
+
+        let plates = cell.contentView.allSubviews.filter { $0.tag == TopSiteCell.UX.ecosiaTabletPlateTag }
+        XCTAssertEqual(plates.count, 1)
+        XCTAssertEqual(faviconSize(in: cell), CGSize(width: TopSiteCell.UX.ecosiaTabletIconSize,
+                                                     height: TopSiteCell.UX.ecosiaTabletIconSize))
+    }
+
+    // MARK: - Helpers
+
+    private var phoneFaviconSize: CGSize {
+        let side = TopSiteCell.UX.imageBackgroundSize.width - 2 * TopSiteCell.UX.ecosiaGlassIconInset
+        return CGSize(width: side, height: side)
+    }
+
+    /// Glass cell with iPad idiom traits, so the tablet branch is reachable on the iPhone simulators CI uses
+    @available(iOS 17.0, *)
+    private func makeGlassCell(horizontalSizeClass: UIUserInterfaceSizeClass) -> TopSiteCell {
+        // Glass tiles are label-less and pinned to the cell edges, so the cell is sized like the tile on the NTP
+        let cell = TopSiteCell(frame: CGRect(origin: .zero, size: TopSiteCell.UX.imageBackgroundSize))
+        cell.traitOverrides.userInterfaceIdiom = .pad
+        cell.traitOverrides.horizontalSizeClass = horizontalSizeClass
+        cell.updateTraitsIfNeeded()
+        cell.ecosiaGlassStyleEnabled = true
+        cell.configure(makeTopSite(), position: 0, theme: LightTheme(), textColor: nil)
+        cell.layoutIfNeeded()
+        return cell
+    }
+
+    @available(iOS 17.0, *)
+    private func changeHorizontalSizeClass(of cell: TopSiteCell, to sizeClass: UIUserInterfaceSizeClass) {
+        cell.traitOverrides.horizontalSizeClass = sizeClass
+        cell.updateTraitsIfNeeded()
+        cell.layoutIfNeeded()
+    }
+
+    private func faviconSize(in cell: TopSiteCell) -> CGSize? {
+        cell.contentView.allSubviews.first { $0 is FaviconImageView }?.frame.size
+    }
+
     private func makeTopSite() -> TopSiteConfiguration {
         TopSiteConfiguration(site: Site.createBasicSite(url: "https://www.ecosia.org", title: "Ecosia"))
+    }
+}
+
+private extension UIView {
+    var allSubviews: [UIView] {
+        subviews + subviews.flatMap(\.allSubviews)
     }
 }
