@@ -24,6 +24,11 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         static let titleReservedHeight: CGFloat = 120
         static let titleReservedHeightLandscape: CGFloat = 80
         static let titleHorizontalInset: CGFloat = .ecosia.space._s
+        // Regular-width iPad uses Headline 2: 48pt with a 1.1 line height (52.8pt).
+        static let wideTitleFont: UIFont = .ecosiaFamilyBrand(size: .ecosia.font._5l)
+        static let wideTitleLineHeight: CGFloat = 52.8
+        // Room for 3 lines of the larger title, so the tiles stay put as titles rotate.
+        static let wideTitleReservedHeight: CGFloat = 160
     }
 
     // MARK: - Subviews
@@ -114,6 +119,15 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
     }
 
     private var titleContainerHeightConstraint: NSLayoutConstraint?
+    private var currentTitle: String?
+
+    /// Regular-width iPad gets the larger tablet title.
+    private var usesWideTitle: Bool {
+        traitCollection.userInterfaceIdiom == .pad && traitCollection.horizontalSizeClass == .regular
+    }
+
+    private var titleFont: UIFont { usesWideTitle ? UX.wideTitleFont : UX.titleFont }
+    private var titleLineHeight: CGFloat { usesWideTitle ? UX.wideTitleLineHeight : UX.titleLineHeight }
 
     private var impactRows: [NTPImpactRowView] {
         tilesStack.arrangedSubviews.compactMap { $0 as? NTPImpactRowView }
@@ -136,11 +150,15 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         rotatingTitleLabel.attributedText = nil
+        currentTitle = nil
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         updateTitleHeightForCurrentTraits()
+        if traitCollection.horizontalSizeClass != previousTraitCollection?.horizontalSizeClass {
+            updateTitle(currentTitle)
+        }
         invalidateIntrinsicContentSize()
     }
 
@@ -201,27 +219,36 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
 
     private func updateTitleHeightForCurrentTraits() {
         let isLandscape = traitCollection.verticalSizeClass == .compact
-        titleContainerHeightConstraint?.constant = isLandscape ? UX.titleReservedHeightLandscape : UX.titleReservedHeight
+        let reservedHeight: CGFloat
+        if isLandscape {
+            reservedHeight = UX.titleReservedHeightLandscape
+        } else if usesWideTitle {
+            reservedHeight = UX.wideTitleReservedHeight
+        } else {
+            reservedHeight = UX.titleReservedHeight
+        }
+        titleContainerHeightConstraint?.constant = reservedHeight
         rotatingTitleLabel.numberOfLines = isLandscape ? UX.titleMaxLinesLandscape : UX.titleMaxLines
     }
 
     // MARK: - Title
 
     func updateTitle(_ title: String?) {
-        guard let title else {
+        currentTitle = title
+        guard let currentTitle else {
             rotatingTitleLabel.attributedText = nil
             return
         }
         let paragraph = NSMutableParagraphStyle()
-        paragraph.minimumLineHeight = UX.titleLineHeight
-        paragraph.maximumLineHeight = UX.titleLineHeight
+        paragraph.minimumLineHeight = titleLineHeight
+        paragraph.maximumLineHeight = titleLineHeight
         paragraph.alignment = .center
         // Truncating like the label, so a title longer than the reserved lines shrinks instead of clipping.
         paragraph.lineBreakMode = .byTruncatingTail
         // Plain `text` gets the standard strategy (no orphaned last word); a custom paragraph style does not.
         paragraph.lineBreakStrategy = .standard
-        rotatingTitleLabel.attributedText = NSAttributedString(string: title, attributes: [
-            .font: UX.titleFont,
+        rotatingTitleLabel.attributedText = NSAttributedString(string: currentTitle, attributes: [
+            .font: titleFont,
             .paragraphStyle: paragraph
         ])
     }

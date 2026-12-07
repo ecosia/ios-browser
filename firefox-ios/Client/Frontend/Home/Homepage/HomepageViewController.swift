@@ -274,6 +274,11 @@ final class HomepageViewController: UIViewController,
         // Ecosia: Keep the last NTP cells (shortcut tiles, etc.) visible above the
         // floating omnibox pill instead of letting them sit behind it.
         updateNTPCollectionViewBottomInsetForOmnibox()
+        // Ecosia: The resting omnibox position depends on the size class and the safe area; the fade ends with it
+        updateNTPSearchBarRestingPosition()
+        wallpaperGradientView.setFadeEndOffset(-ntpSearchBarRestingBottomOffset())
+        // Ecosia: The fade depends on the size class, which can change with multitasking
+        updateEcosiaWallpaperGradientVisibility()
 
         /// FXIOS-13970: Legacy homepage layout was appearing blank on iOS 15. The root cause was from applying the diffable
         /// data source snapshot before the view had finished it's first layout pass, causing the snapshot to be ignored.
@@ -495,8 +500,8 @@ final class HomepageViewController: UIViewController,
         } else {
             wallpaperView.wallpaperState = state.wallpaperState
         }
-        // Ecosia: Only darken an actual wallpaper image
-        wallpaperGradientView.isHidden = !(wallpaperView.wallpaperState?.wallpaperConfiguration.hasImage ?? false)
+        // Ecosia: Only darken an actual wallpaper image, and never on tablet (no fade in the design)
+        updateEcosiaWallpaperGradientVisibility()
 
         // TODO: - FXIOS-13346 / FXIOS-13343 - fix collection view being reloaded all the time also when data don't change
         // this is a quick workaround to avoid blocking the main thread by calling apply snapshot many times.
@@ -618,7 +623,7 @@ final class HomepageViewController: UIViewController,
         wallpaperGradientView.pin(to: wallpaperView,
                                   fadeEnd: view.safeAreaLayoutGuide.bottomAnchor,
                                   fadeEndOffset: Self.ntpGradientFadeEndOffset,
-                                  fadeHeight: Self.ntpGradientFadeHeight)
+                                  fadeHeight: ntpGradientFallbackFadeHeight)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -652,6 +657,14 @@ final class HomepageViewController: UIViewController,
         constraint.priority = UILayoutPriority(999)
         embeddedAddressBarViewTopCellConstraint = constraint
         constraint.isActive = true
+    }
+
+    // Ecosia: Shows the bottom wallpaper fade only where the design has it
+    private func updateEcosiaWallpaperGradientVisibility() {
+        let hasImage = wallpaperView.wallpaperState?.wallpaperConfiguration.hasImage ?? false
+        let isHidden = !ntpShowsWallpaperGradient(hasImage: hasImage)
+        guard wallpaperGradientView.isHidden != isHidden else { return }
+        wallpaperGradientView.isHidden = isHidden
     }
 
     private func configureCollectionView() {
@@ -1217,9 +1230,11 @@ final class HomepageViewController: UIViewController,
             )
         )
         // Ecosia: Re-tune the omnibox horizontal inset when size class changes
-        // (iPad rotation, split-screen resize) so the iPad-only 160pt padding
+        // (iPad rotation, split-screen resize) so the iPad-only 80pt padding
         // correctly collapses back when the surface becomes compact-width.
         updateNTPSearchBarHorizontalInset()
+        // Ecosia: No focus scrim on tablet, so re-check it when the size class changes while the omnibox is focused
+        updateNTPSearchBarBackdropVisibility()
     }
 
     // Ecosia: The content container sits between the status bar and the bottom toolbar, so size the wallpaper
@@ -1230,7 +1245,11 @@ final class HomepageViewController: UIViewController,
     private func extendEcosiaWallpaperToWindow() {
         guard let window = view.window else { return }
         let isShownContent = (view.superview as? ContentContainer)?.contentController === self
-        let frame = isShownContent ? view.convert(window.bounds, from: window) : view.bounds
+        var frame = isShownContent ? view.convert(window.bounds, from: window) : view.bounds
+        // With top tabs (iPad) the tab strip and address bar sit on a solid background, so the wallpaper starts below them
+        if isShownContent, ToolbarHelper().shouldShowTabStrip(for: traitCollection) {
+            frame = CGRect(x: frame.minX, y: view.bounds.minY, width: frame.width, height: frame.maxY - view.bounds.minY)
+        }
         if wallpaperView.frame != frame { wallpaperView.frame = frame }
     }
 
