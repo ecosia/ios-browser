@@ -32,21 +32,7 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
         static let textSafeSpace: CGFloat = .ecosia.space._1s
         static let faviconCornerRadius: CGFloat = 16
         static let faviconTransparentBackgroundInset: CGFloat = 8
-        // Ecosia: Favicon size inside the label-less NTP shortcut tile
-        static let ecosiaGlassIconSize: CGFloat = 36
-        static let ecosiaGlassIconInset: CGFloat = (imageBackgroundSize.width - ecosiaGlassIconSize) / 2
-        // Ecosia: Rounds the favicon inside the label-less NTP shortcut tile
-        static let ecosiaGlassIconCornerRadius: CGFloat = 8
         static let transparencyThreshold: CGFloat = 15
-        // Ecosia: Tag used to identify the dark-tint overlay for the NTP glass style
-        static let ecosiaGlassTintTag: Int = 9953
-        // Ecosia: Tablet design: a 24pt favicon on a 32pt white plate inside the glass tile
-        static let ecosiaTabletIconSize: CGFloat = 24
-        static let ecosiaTabletIconInset: CGFloat = (imageBackgroundSize.width - ecosiaTabletIconSize) / 2
-        static let ecosiaTabletIconCornerRadius: CGFloat = 6
-        static let ecosiaTabletPlateSize: CGFloat = 32
-        static let ecosiaTabletPlateCornerRadius: CGFloat = 8
-        static let ecosiaTabletPlateTag: Int = 9954
     }
 
     private var rootContainer: UIView = .build { view in
@@ -375,8 +361,8 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
 
     // Ecosia: Removes the dark-tint overlay view added by the NTP glass style.
     private func ecosiaRemoveGlassTintView() {
-        rootContainer.viewWithTag(UX.ecosiaGlassTintTag)?.removeFromSuperview()
-        rootContainer.viewWithTag(UX.ecosiaTabletPlateTag)?.removeFromSuperview()
+        rootContainer.viewWithTag(EcosiaUX.glassTintTag)?.removeFromSuperview()
+        rootContainer.viewWithTag(EcosiaUX.tabletPlateTag)?.removeFromSuperview()
     }
 
     private func setupShadow(theme: Theme) {
@@ -437,7 +423,7 @@ extension TopSiteCell: Blurrable {
             rootContainer.clipsToBounds = true
             // Insert dark tint above the UIVisualEffectView (index 0) but below the favicon.
             let tintView = UIView()
-            tintView.tag = UX.ecosiaGlassTintTag
+            tintView.tag = EcosiaUX.glassTintTag
             tintView.backgroundColor = ecosia?.buttonBgGlassStatic ?? EcosiaColor.Gray90.withAlphaComponent(0.32)
             tintView.frame = rootContainer.bounds
             tintView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -452,7 +438,7 @@ extension TopSiteCell: Blurrable {
             imageView.layer.cornerCurve = .continuous
             // Ecosia: Inset favicon so the glass ring remains visible around the icon
             let isTablet = HomepageSectionLayoutProvider.ecosiaIsTabletLayout(traitCollection)
-            let inset = isTablet ? UX.ecosiaTabletIconInset : UX.ecosiaGlassIconInset
+            let inset = isTablet ? EcosiaUX.tabletIconInset : EcosiaUX.glassIconInset
             imageViewConstraints.forEach { constraint in
                 if constraint.firstAttribute == .trailing || constraint.firstAttribute == .bottom {
                     constraint.constant = -inset
@@ -460,20 +446,20 @@ extension TopSiteCell: Blurrable {
                     constraint.constant = inset
                 }
             }
-            imageView.layer.cornerRadius = isTablet ? UX.ecosiaTabletIconCornerRadius : UX.ecosiaGlassIconCornerRadius
+            imageView.layer.cornerRadius = isTablet ? EcosiaUX.tabletIconCornerRadius : EcosiaUX.glassIconCornerRadius
             if isTablet {
                 // Ecosia: White plate between the tint and the favicon, as in the tablet design
                 let plateView = UIView()
-                plateView.tag = UX.ecosiaTabletPlateTag
+                plateView.tag = EcosiaUX.tabletPlateTag
                 plateView.backgroundColor = EcosiaColor.White
-                plateView.layer.cornerRadius = UX.ecosiaTabletPlateCornerRadius
+                plateView.layer.cornerRadius = EcosiaUX.tabletPlateCornerRadius
                 plateView.layer.cornerCurve = .continuous
                 plateView.isUserInteractionEnabled = false
-                let plateOrigin = (UX.imageBackgroundSize.width - UX.ecosiaTabletPlateSize) / 2
+                let plateOrigin = (UX.imageBackgroundSize.width - EcosiaUX.tabletPlateSize) / 2
                 plateView.frame = CGRect(x: plateOrigin,
                                          y: plateOrigin,
-                                         width: UX.ecosiaTabletPlateSize,
-                                         height: UX.ecosiaTabletPlateSize)
+                                         width: EcosiaUX.tabletPlateSize,
+                                         height: EcosiaUX.tabletPlateSize)
                 rootContainer.insertSubview(plateView, belowSubview: imageView)
             }
         } else {

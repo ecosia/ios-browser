@@ -19,7 +19,7 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
 
         cell.configure(makeTopSite(), position: 0, theme: LightTheme(), textColor: nil)
 
-        let tintView = try XCTUnwrap(cell.viewWithTag(TopSiteCell.UX.ecosiaGlassTintTag))
+        let tintView = try XCTUnwrap(cell.viewWithTag(TopSiteCell.EcosiaUX.glassTintTag))
         let container = try XCTUnwrap(tintView.superview)
         XCTAssertFalse(container.subviews.contains { $0 is UIVisualEffectView })
         let tintIndex = try XCTUnwrap(container.subviews.firstIndex(of: tintView))
@@ -35,7 +35,7 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
 
         cell.layoutIfNeeded()
 
-        let tintView = try XCTUnwrap(cell.viewWithTag(TopSiteCell.UX.ecosiaGlassTintTag))
+        let tintView = try XCTUnwrap(cell.viewWithTag(TopSiteCell.EcosiaUX.glassTintTag))
         let container = try XCTUnwrap(tintView.superview)
         let blurIndex = try XCTUnwrap(container.subviews.firstIndex { $0 is UIVisualEffectView })
         let tintIndex = try XCTUnwrap(container.subviews.firstIndex(of: tintView))
@@ -50,16 +50,16 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
     func testTabletGlass_showsPlateBehindSmallerFavicon() throws {
         let cell = makeGlassCell(horizontalSizeClass: .regular)
 
-        let plateView = try XCTUnwrap(cell.viewWithTag(TopSiteCell.UX.ecosiaTabletPlateTag))
+        let plateView = try XCTUnwrap(cell.viewWithTag(TopSiteCell.EcosiaUX.tabletPlateTag))
         let container = try XCTUnwrap(plateView.superview)
         let favicon = try XCTUnwrap(container.subviews.first { $0 is FaviconImageView })
 
-        let plateSize = TopSiteCell.UX.ecosiaTabletPlateSize
+        let plateSize = TopSiteCell.EcosiaUX.tabletPlateSize
         let plateOrigin = (TopSiteCell.UX.imageBackgroundSize.width - plateSize) / 2
         XCTAssertEqual(plateView.frame, CGRect(x: plateOrigin, y: plateOrigin, width: plateSize, height: plateSize))
-        XCTAssertEqual(favicon.frame.size, CGSize(width: TopSiteCell.UX.ecosiaTabletIconSize,
-                                                  height: TopSiteCell.UX.ecosiaTabletIconSize))
-        XCTAssertEqual(favicon.layer.cornerRadius, TopSiteCell.UX.ecosiaTabletIconCornerRadius)
+        XCTAssertEqual(favicon.frame.size, CGSize(width: TopSiteCell.EcosiaUX.tabletIconSize,
+                                                  height: TopSiteCell.EcosiaUX.tabletIconSize))
+        XCTAssertEqual(favicon.layer.cornerRadius, TopSiteCell.EcosiaUX.tabletIconCornerRadius)
         let plateIndex = try XCTUnwrap(container.subviews.firstIndex(of: plateView))
         let faviconIndex = try XCTUnwrap(container.subviews.firstIndex(of: favicon))
         XCTAssertLessThan(plateIndex, faviconIndex)
@@ -69,7 +69,7 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
     func testCompactGlass_hasNoPlate() {
         let cell = makeGlassCell(horizontalSizeClass: .compact)
 
-        XCTAssertNil(cell.viewWithTag(TopSiteCell.UX.ecosiaTabletPlateTag))
+        XCTAssertNil(cell.viewWithTag(TopSiteCell.EcosiaUX.tabletPlateTag))
         XCTAssertEqual(faviconSize(in: cell), phoneFaviconSize)
     }
 
@@ -79,7 +79,7 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
 
         changeHorizontalSizeClass(of: cell, to: .compact)
 
-        XCTAssertNil(cell.viewWithTag(TopSiteCell.UX.ecosiaTabletPlateTag))
+        XCTAssertNil(cell.viewWithTag(TopSiteCell.EcosiaUX.tabletPlateTag))
         XCTAssertEqual(faviconSize(in: cell), phoneFaviconSize)
     }
 
@@ -92,16 +92,16 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
         changeHorizontalSizeClass(of: cell, to: .compact)
         changeHorizontalSizeClass(of: cell, to: .regular)
 
-        let plates = cell.contentView.allSubviews.filter { $0.tag == TopSiteCell.UX.ecosiaTabletPlateTag }
+        let plates = cell.contentView.allSubviews.filter { $0.tag == TopSiteCell.EcosiaUX.tabletPlateTag }
         XCTAssertEqual(plates.count, 1)
-        XCTAssertEqual(faviconSize(in: cell), CGSize(width: TopSiteCell.UX.ecosiaTabletIconSize,
-                                                     height: TopSiteCell.UX.ecosiaTabletIconSize))
+        XCTAssertEqual(faviconSize(in: cell), CGSize(width: TopSiteCell.EcosiaUX.tabletIconSize,
+                                                     height: TopSiteCell.EcosiaUX.tabletIconSize))
     }
 
     // MARK: - Helpers
 
     private var phoneFaviconSize: CGSize {
-        let side = TopSiteCell.UX.imageBackgroundSize.width - 2 * TopSiteCell.UX.ecosiaGlassIconInset
+        let side = TopSiteCell.UX.imageBackgroundSize.width - 2 * TopSiteCell.EcosiaUX.glassIconInset
         return CGSize(width: side, height: side)
     }
 
