@@ -948,6 +948,8 @@ final class HomepageViewController: UIViewController,
         // (iPad rotation, split-screen resize) so the iPad-only 80pt padding
         // correctly collapses back when the surface becomes compact-width.
         updateNTPSearchBarHorizontalInset()
+        // Ecosia: No focus scrim on tablet, so re-check it when the size class changes while the omnibox is focused
+        updateNTPSearchBarBackdropVisibility()
     }
 
     // Ecosia: The content container sits between the status bar and the bottom toolbar, so size the wallpaper

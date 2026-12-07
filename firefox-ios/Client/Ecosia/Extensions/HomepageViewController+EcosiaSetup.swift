@@ -111,7 +111,7 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
             self?.ntpSearchBar?.delegate?.ntpSearchBarNeedsSuggestionsLayoutUpdate()
         }
         searchBar.onFocusChange = { [weak self] focused in
-            self?.ntpSearchBarBackdrop?.setVisible(focused, animated: true)
+            self?.updateNTPSearchBarBackdropVisibility(focused: focused, animated: true)
             self?.updateNTPSearchBarHorizontalInset(focused: focused, animated: true)
         }
 
@@ -333,6 +333,13 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
         UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseInOut]) {
             self.view.layoutIfNeeded()
         }
+    }
+
+    /// Shows the scrim behind the focused omnibox. The tablet design has none, so it stays hidden there.
+    func updateNTPSearchBarBackdropVisibility(focused: Bool? = nil, animated: Bool = false) {
+        let focused = focused ?? ntpSearchBar?.isFirstResponder ?? false
+        let visible = focused && !HomepageSectionLayoutProvider.ecosiaIsTabletLayout(traitCollection)
+        ntpSearchBarBackdrop?.setVisible(visible, animated: animated)
     }
 
     /// 80pt (`_7l`) of breathing room on iPad regular-width surfaces, matching the
