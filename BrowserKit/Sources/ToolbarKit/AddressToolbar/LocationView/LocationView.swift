@@ -910,7 +910,7 @@ final class LocationView: UIView,
             ]
         ).cgColors
         searchEngineContentView.applyTheme(theme: theme)
-        lockIconButton.backgroundColor = scrollAlpha.isZero || usesGlassBackground ? nil : mainBackgroundColor
+        lockIconButton.backgroundColor = (scrollAlpha.isZero || usesGlassBackground) ? nil : mainBackgroundColor
         urlTextField.applyTheme(theme: theme)
         urlTextField.attributedPlaceholder = NSAttributedString(
             string: urlTextField.placeholder ?? "",

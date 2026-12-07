@@ -90,7 +90,7 @@ final class LocationContainer: UIView, ThemeApplicable {
         /* Ecosia: The glass draws its own edge, so it has no drop shadow
         let targetOpacity = scrollAlpha.isZero ? 0 : UX.shadowOpacity
          */
-        let targetOpacity = scrollAlpha.isZero || usesGlassBackground ? 0 : UX.shadowOpacity
+        let targetOpacity = (scrollAlpha.isZero || usesGlassBackground) ? 0 : UX.shadowOpacity
         if layer.shadowOpacity != targetOpacity {
             layer.shadowOpacity = targetOpacity
         }
