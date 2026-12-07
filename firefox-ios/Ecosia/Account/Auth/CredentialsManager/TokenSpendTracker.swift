@@ -26,6 +26,8 @@ struct TokenSpendTracker: @unchecked Sendable {
         let startedAt: Date
     }
 
+    /// Spends can overlap (launch, renewals, transfers), so each read-modify-write runs under this lock.
+    private static let lock = NSLock()
     private static let currentLaunchID = UUID()
     private static let inFlightKey = "TokenSpendTracker.inFlight"
     private static let interruptedKey = "TokenSpendTracker.interrupted"
@@ -59,6 +61,8 @@ struct TokenSpendTracker: @unchecked Sendable {
     }
 
     func begin(_ operation: String, trigger: String = Self.trigger, now: Date = Date()) -> Spend {
+        Self.lock.lock()
+        defer { Self.lock.unlock() }
         if let previous = load(Self.inFlightKey), previous.launchID != launchID {
             save(previous, forKey: Self.interruptedKey)
         }
@@ -68,23 +72,31 @@ struct TokenSpendTracker: @unchecked Sendable {
     }
 
     func end(_ spend: Spend, error: Error?, now: Date = Date()) {
+        guard let message = record(end: spend, error: error, now: now) else { return }
+        report(message)
+    }
+
+    /// Updates the stored state, returning the report for a rejection.
+    private func record(end spend: Spend, error: Error?, now: Date) -> String? {
+        Self.lock.lock()
+        defer { Self.lock.unlock() }
         if load(Self.inFlightKey)?.id == spend.id {
             defaults.removeObject(forKey: Self.inFlightKey)
         }
         guard let error else {
             defaults.set(now, forKey: Self.lastSuccessKey)
             defaults.removeObject(forKey: Self.interruptedKey)
-            return
+            return nil
         }
-        guard Self.isRefreshTokenRejection(error) else { return }
+        guard Self.isRefreshTokenRejection(error) else { return nil }
 
         let interrupted = load(Self.interruptedKey).map {
             "\($0.operation)(\($0.trigger)) \(Self.ago($0.startedAt, now: now)) ago"
         } ?? "none"
         let lastSuccess = (defaults.object(forKey: Self.lastSuccessKey) as? Date).map { "\(Self.ago($0, now: now)) ago" } ?? "unknown"
         defaults.removeObject(forKey: Self.interruptedKey)
-        report("Refresh token rejected op=\(spend.operation) trigger=\(spend.trigger) " +
-               "interruptedSpend=\(interrupted) lastSuccessfulSpend=\(lastSuccess)")
+        return "Refresh token rejected op=\(spend.operation) trigger=\(spend.trigger) " +
+            "interruptedSpend=\(interrupted) lastSuccessfulSpend=\(lastSuccess)"
     }
 
     static func isRefreshTokenRejection(_ error: Error) -> Bool {

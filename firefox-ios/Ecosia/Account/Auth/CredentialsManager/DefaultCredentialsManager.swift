@@ -20,8 +20,9 @@ struct DefaultCredentialsManager: CredentialsManagerProtocol, @unchecked Sendabl
     }
 
     func credentials() async throws -> Auth0.Credentials {
-        // Valid credentials come from the keychain without spending the refresh token
-        guard !credentialManager.hasValid() else {
+        // Credentials valid for another minute come from the keychain without spending the refresh token.
+        // The margin ensures they can't expire before `credentials()` reads them and renews unguarded.
+        guard !credentialManager.hasValid(minTTL: 60) else {
             return try await credentialManager.credentials()
         }
         return try await TokenSpendTracker.shared.track("credentials") {
