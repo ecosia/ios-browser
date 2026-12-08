@@ -18,6 +18,7 @@ class MockMainMenuCoordinatorDelegate: MainMenuCoordinatorDelegate {
     private(set) var presentReportBrokenSiteCalled = 0
     private(set) var presentReportBrokenSiteURL: URL?
     private(set) var presentAdBlockerSettingsCalled = 0
+    private(set) var presentVPNSettingsCalled = 0
     private(set) var showPrintSheetCalled = 0
     private(set) var showShareSheetForCurrentlySelectedTabCalled = 0
     private(set) var showSummarizePanelCalled = 0
@@ -66,6 +67,10 @@ class MockMainMenuCoordinatorDelegate: MainMenuCoordinatorDelegate {
 
     func presentAdBlockerSettings() {
         presentAdBlockerSettingsCalled += 1
+    }
+
+    func presentVPNSettings() {
+        presentVPNSettingsCalled += 1
     }
 
     func showPrintSheet() {

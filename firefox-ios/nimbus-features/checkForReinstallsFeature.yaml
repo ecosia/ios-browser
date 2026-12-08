@@ -1,6 +1,7 @@
 # The configuration for the checkForReinstallsFeature feature
 features:
   check-for-reinstalls-feature:
+    no-lint: [MISSING_CONTACTS]
     description: >
       Controls app reinstallation checks.
     variables:
@@ -8,8 +9,14 @@ features:
         description: >
           Whether app reinstallation checks are enabled.
         type: Boolean
-        default: false
+        default: true
     defaults:
+      # Ecosia: The reinstall check keeps an install history in the keychain and reports it to Mozilla through
+      # Glean, which Ecosia never uploads. Off on every channel, with release, beta and developer listed:
+      # 162.0 turned it on everywhere, and a channel left to upstream's value follows upstream (MOB-5043, MOB-5372).
+      - channel: release
+        value:
+          enabled: false
       - channel: beta
         value:
           enabled: false

@@ -1,6 +1,9 @@
 # The configuration for the searchConfigV3Feature feature
 features:
   search-config-v3-feature:
+    contacts:
+      - mreagan@mozilla.com
+      - nfurlan@mozilla.com
     description: >
       Feature flag to manage rollout of search-config-v3, the new search engine configuration with per-access-point partner codes
     variables:
@@ -10,6 +13,11 @@ features:
         type: Boolean
         default: false
     defaults:
+      # Ecosia: Search config v3 is off on every channel, with release, beta and developer listed: Ecosia's
+      # default engine depends on the current configuration, and 161.0 turned v3 on in beta (MOB-5043, MOB-5372).
+      - channel: release
+        value:
+          enabled: false
       - channel: beta
         value:
           enabled: false

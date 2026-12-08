@@ -602,7 +602,7 @@ class Tab: NSObject,
             }
 
             if let internalURL = InternalURL(url),
-               internalURL.isAboutHomeURL {
+               internalURL.isAboutHomeURL || url.isReaderModeURL {
                 webView.load(PrivilegedRequest(url: url) as URLRequest)
             } else {
                 webView.load(URLRequest(url: url))
@@ -697,6 +697,8 @@ class Tab: NSObject,
     func loadBlankPage() async {
         guard let webView, let blankURL = URL(string: "about:blank") else { return }
 
+        // The BVC's URL KVO can still overwrite `url` with about:blank (e.g. for internal:// home tabs)
+        let previousURL = url
         let previousDelegate = webView.navigationDelegate
         await withCheckedContinuation { continuation in
             let delegate = BlankPageNavigationDelegate(continuation: continuation)
@@ -709,6 +711,7 @@ class Tab: NSObject,
         }
         webView.navigationDelegate = previousDelegate
         blankLoadDelegate = nil
+        url = previousURL
     }
 
     func goBack() {

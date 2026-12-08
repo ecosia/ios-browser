@@ -56,11 +56,11 @@ public class FeatureHolder<T: FMLFeatureInterface> {
     private var getSdk: GetSdk
     private let featureId: String
 
-    private var create: (Variables, UserDefaults?) -> T
+    private var create: (Variables) -> T
 
     public init(_ getSdk: @escaping () -> FeaturesInterface?,
                 featureId: String,
-                with create: @escaping (Variables, UserDefaults?) -> T) {
+                with create: @escaping (Variables) -> T) {
         self.getSdk = getSdk
         self.featureId = featureId
         self.create = create
@@ -79,12 +79,10 @@ public class FeatureHolder<T: FMLFeatureInterface> {
             return v
         }
         var variables: Variables = NilVariables.instance
-        var defaults: UserDefaults?
         if let sdk = getSdk() {
             variables = sdk.getVariables(featureId: featureId, sendExposureEvent: false)
-            defaults = sdk.userDefaults
         }
-        let v = create(variables, defaults)
+        let v = create(variables)
         cachedValue = v
         return v
     }
@@ -111,7 +109,7 @@ public class FeatureHolder<T: FMLFeatureInterface> {
     /// This changes the mapping between a ``Variables`` and the feature configuration object.
     ///
     /// This is most likely useful during testing and other generated code.
-    public func with(initializer: @escaping (Variables, UserDefaults?) -> T) {
+    public func with(initializer: @escaping (Variables) -> T) {
         lock.lock()
         defer { self.lock.unlock() }
         cachedValue = nil
@@ -121,15 +119,11 @@ public class FeatureHolder<T: FMLFeatureInterface> {
 
 extension FeatureHolder: FeatureHolderInterface {
     public func recordExposure() {
-        if !value().isModified() {
-            getSdk()?.recordExposureEvent(featureId: featureId, experimentSlug: nil)
-        }
+        getSdk()?.recordExposureEvent(featureId: featureId, experimentSlug: nil)
     }
 
     public func recordExperimentExposure(slug: String) {
-        if !value().isModified() {
-            getSdk()?.recordExposureEvent(featureId: featureId, experimentSlug: slug)
-        }
+        getSdk()?.recordExposureEvent(featureId: featureId, experimentSlug: slug)
     }
 
     public func recordMalformedConfiguration(with partId: String = "") {
@@ -199,13 +193,6 @@ public protocol FMLObjectInterface: Encodable {}
 /// implement this interface.
 ///
 public protocol FMLFeatureInterface: FMLObjectInterface {
-    /// A test if the feature configuration has been modified somehow, invalidating any experiment
-    /// that uses it.
-    ///
-    /// This may be `true` if a `pref-key` has been set in the feature manifest and the user has
-    /// set that preference.
-    func isModified() -> Bool
-
     /// Returns a string representation of the complete feature configuration in JSON format.
     func toJSONString() -> String
 }

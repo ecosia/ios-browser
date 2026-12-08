@@ -5,24 +5,24 @@
 import Foundation
 
 /// Accessibility identifiers for Ecosia-specific UI elements
-public struct EcosiaAccessibilityIdentifiers {
+public enum EcosiaAccessibilityIdentifiers {
     public static let bannerLogo = "ecosia_logo"
 
-    public struct Account {
+    public enum Account {
         public static let navButton = "account_nav_button"
         public static let seedCountView = "seed_count_view"
         public static let userAvatar = "user_avatar"
         public static let defaultAvatar = "default_avatar"
     }
 
-    public struct NTP {
+    public enum NTP {
         public static let rotatingTitle = "ntp_rotating_title"
         public static let customizeButton = "ntp_customize_button"
         /// The homepage's search bar, which takes the address bar's place on the homepage.
         public static let searchBarTextField = "NTPSearchBarTextField"
         public static let searchBarSubmitButton = "NTPSearchBarSubmitButton"
 
-        public struct ClimateImpact {
+        public enum ClimateImpact {
             public static let totalTreesCount = "total_trees_count"
             public static let totalInvestedCount = "total_invested_count"
             public static let totalTreesImage = "total_trees_image"
@@ -30,11 +30,11 @@ public struct EcosiaAccessibilityIdentifiers {
         }
     }
 
-    public struct TabToolbar {
+    public enum TabToolbar {
         public static let circleButton = "TabToolbar.circleButton"
     }
 
-    public struct FindInPage {
+    public enum FindInPage {
         public static let searchField = "FindInPage.searchField"
         public static let matchCount = "FindInPage.matchCount"
         public static let findPrevious = "FindInPage.find_previous"
@@ -42,12 +42,12 @@ public struct EcosiaAccessibilityIdentifiers {
         public static let findClose = "FindInPage.close"
     }
 
-    public struct Search {
+    public enum Search {
         public static let suggestionCellPrefix = "searchSuggestion"
         public static let aiChatSuggestion = "searchSuggestion_aiChat"
     }
 
-    public struct Settings {
+    public enum Settings {
         public static let defaultSearchEngine = "Settings.Search.defaultSearchEngine"
         public static let aiOverviewsSwitch = "Settings.aiOverviews.switch"
         public static let aiFreeSearchingSwitch = "Settings.aiFreeSearching.switch"
@@ -63,13 +63,13 @@ public struct EcosiaAccessibilityIdentifiers {
         public static let sendFeedback = "SendFeedback"
     }
 
-    public struct Welcome {
+    public enum Welcome {
         public static let title = "Welcome.title"
         public static let signInButton = "Welcome.signInButton"
         public static let maybeLaterButton = "Welcome.maybeLaterButton"
     }
 
-    public struct SearchEnginePicker {
+    public enum SearchEnginePicker {
         private static let prefix = "SearchEnginePicker"
 
         public static func engine(_ engineID: String) -> String {
@@ -77,15 +77,15 @@ public struct EcosiaAccessibilityIdentifiers {
         }
     }
 
-    public struct Debug {
+    public enum Debug {
         public static let customSearchProviderUnleash = "Debug.Unleash.customSearchProvider"
     }
 
-    public struct AddressBar {
+    public enum AddressBar {
         public static let clearButton = "AddressBar.clearButton"
     }
 
-    public struct OmniboxUpload {
+    public enum OmniboxUpload {
         public static let signInSheetTitle = "omnibox_upload_sign_in_sheet_title"
         public static let signInSheetBody = "omnibox_upload_sign_in_sheet_body"
         public static let signInButton = "omnibox_upload_sign_in_button"
@@ -111,7 +111,7 @@ public struct EcosiaAccessibilityIdentifiers {
         public static let providerRedirectBackButton = "omnibox_upload_provider_redirect_back_button"
     }
 
-    public struct ErrorView {
+    public enum ErrorView {
         public static let image = "error_view_image"
         public static let closeButton = "error_view_close_button"
     }
@@ -120,7 +120,7 @@ public struct EcosiaAccessibilityIdentifiers {
     /// expanded layouts both exist in the view tree at all times; only the active one
     /// stays in the accessibility tree, so the presence of `expandedStack` is what
     /// distinguishes an expanded stack from a collapsed one.
-    public struct ErrorToast {
+    public enum ErrorToast {
         public static let container = "ecosia_error_toast_container"
         public static let collapsedStack = "ecosia_error_toast_collapsed_stack"
         public static let expandedStack = "ecosia_error_toast_expanded_stack"

@@ -12,7 +12,7 @@ import Shared
 // import Ecosia
 // import SiteImageView
 
-open class DefaultSuggestedSites {
+public enum DefaultSuggestedSites {
     public static let firefoxJpGuideURL = "https://blog.mozilla.org/ja/firefox-ja/ios-guide/"
 
     /* Ecosia: Remove Default Suggested Sites - Ecosia doesn't use Firefox's suggested sites

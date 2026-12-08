@@ -10,7 +10,7 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
 
     // MARK: - UX
 
-    struct UX {
+    enum UX {
         static let cellsSpacing: CGFloat = .ecosia.space._1s
         static let titleToTilesGap: CGFloat = .ecosia.space._m
         static let titleFont: UIFont = .ecosiaFamilyBrand(size: .ecosia.font._4l)

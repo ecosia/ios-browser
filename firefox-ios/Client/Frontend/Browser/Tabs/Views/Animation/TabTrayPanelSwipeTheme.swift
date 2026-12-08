@@ -7,11 +7,12 @@ import UIKit
 
 struct TabTrayPanelSwipeTheme: Theme {
     var type: ThemeType
-    /* Ecosia: Theme protocol requires colors: EcosiaThemeColourPalette
-    var colors: ThemeColourPalette
-     */
-    var colors: EcosiaThemeColourPalette
     var isNova: Bool
+    private var palette: TabTrayPanelSwipePalette
+    /* Ecosia: Theme protocol requires colors: EcosiaThemeColourPalette
+    var colors: ThemeColourPalette { palette }
+     */
+    var colors: EcosiaThemeColourPalette { palette }
 
     init(from: Theme, to: Theme, progress: CGFloat) {
         let mixColor = Self.mixColors(from: from.colors, to: to.colors, progress: progress)
@@ -39,7 +40,14 @@ struct TabTrayPanelSwipeTheme: Theme {
 
         self.type = from.type
         self.isNova = from.isNova
-        self.colors = TabTrayPanelSwipePalette(base: from.colors, overrides: overrides)
+        self.palette = TabTrayPanelSwipePalette(base: from.colors, overrides: overrides)
+    }
+
+    func withAccentGradient(from panelTheme: Theme) -> Self {
+        guard isNova, panelTheme.isNova else { return self }
+        var swipeTheme = self
+        swipeTheme.palette.accentGradientOverride = panelTheme.colors.gradientAccent
+        return swipeTheme
     }
 
     /* Ecosia: Palettes are EcosiaThemeColourPalette; KeyPath<ThemeColourPalette, UIColor> still applies (EcosiaThemeColourPalette: ThemeColourPalette)

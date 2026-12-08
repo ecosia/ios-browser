@@ -126,7 +126,6 @@ public enum EcosiaSchemes {
         // Firefox telemetry; uses Snowplow). These tests assert those disabled metrics record, so they cannot
         // pass — skipped as a disabled-feature per "evaluate relevance, otherwise disable". (MOB-4384)
         "TelemetryWrapperTests/test_error_crashedLastLaunchIsCalled()",
-        "TelemetryWrapperTests/test_error_tabLossDetectedIsCalled()",
         "TelemetryWrapperTests/test_error_cpuExceptionIsCalled()",
         "TelemetryWrapperTests/test_error_hangExceptionIsCalled()",
         "TelemetryWrapperTests/test_error_largeFileWriteIsCalled()",
@@ -175,10 +174,6 @@ public enum EcosiaSchemes {
         "OpenSearchEngineSearchConfigV3Tests/testSearchURLForQuery_v3EngineWithoutCode_omitsPartnerCodeParameter()",
         "OpenSearchEngineSearchConfigV3Tests/testSearchURLForQuery_placeholderWithoutPartners_omitsPartnerCodeParameter()",
         "OpenSearchEngineSearchConfigV3Tests/testSearchURLForQuery_v2Engine_ignoresAccessPoint()",
-        // - Firefox 160.1: the reinstall check's StoreKit provider (the feature is out). With AppAcquisition.storekit
-        //   bundled, `AppTransaction.refresh()` still hangs past the 2-minute allowance in Ecosia's test host:
-        "AppAcquisitionProviderTests/testFetchReturnsVerifiedAppInformation()",
-        "AppAcquisitionProviderTests/testFetchHandlesStoreKitFailure()",
         // - The reset is compiled only for MOZ_CHANNEL_beta / MOZ_CHANNEL_developer, neither of which Ecosia defines:
         "ResetTipsSettingTests/test_resetDatastoreIfNeeded_whenResetIsScheduled_thenClearsPref()",
         // - Ecosia never enters overlay mode for `.topSites` new tabs; main had this test disabled as faulty:

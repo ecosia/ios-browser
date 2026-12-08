@@ -19,7 +19,7 @@ protocol SearchEnginePickerDelegate: AnyObject {
 final class SearchSettingsTableViewController: ThemedTableViewController,
                                                FeatureFlaggable,
                                                UserFeaturePreferenceProvider {
-    private struct UX {
+    private enum UX {
         static let imageViewCornerRadius: CGFloat = 4
         static let textLabelMinimumScaleFactor: CGFloat = 0.5
         static let textLabelLinesLimit = 0
@@ -922,8 +922,7 @@ extension SearchSettingsTableViewController {
     @objc
     func didToggleGoogleLens(_ toggle: ThemedSwitch) {
         userPreferences.setPreferenceFor(.googleLens, to: toggle.isOn)
-        store.dispatch(ToolbarAction(windowUUID: windowUUID,
-                                     actionType: ToolbarActionType.googleLensSettingDidChange))
+        store.dispatch(SearchSettingsModernAction.googleLensSettingDidChange, forWindowUUID: windowUUID)
     }
 
     @objc

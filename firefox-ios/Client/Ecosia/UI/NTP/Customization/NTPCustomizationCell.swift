@@ -6,7 +6,7 @@ import Foundation
 import Common
 
 final class NTPCustomizationCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
-    struct UX {
+    enum UX {
         static let buttonHeight: CGFloat = 40
         static let horizontalInset: CGFloat = 16
         static let verticalInset: CGFloat = 12

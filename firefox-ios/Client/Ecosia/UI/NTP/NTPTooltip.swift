@@ -10,7 +10,7 @@ final class NTPTooltip: UICollectionReusableView, ThemeApplicable {
     enum TailPosition {
         case leading, center
     }
-    struct UX {
+    enum UX {
         static let margin: CGFloat = 16
         static let containerMargin: CGFloat = 12
     }

@@ -40,6 +40,10 @@ struct BrowserViewControllerState: ScreenState {
         case translationLanguagePicker(TranslationLanguagePickerData)
         case googleLensPhotoPicker
         case googleLensCamera
+        case vpnFailureAlert
+        case vpnDataLimitAlert(dataLimitBytes: Int64)
+        case vpnLocationUnavailableAlert
+        case vpnConnectionFailedAlert
         // Ecosia: QR code scanner display type
         case qrCode
         // Ecosia: History panel display type triggered from the NTP toolbar button
@@ -145,8 +149,20 @@ struct BrowserViewControllerState: ScreenState {
     static let reducer: Reducer<Self> = (legacyReducer, modernReducer)
 
     static let modernReducer: ReducerMethod<Self> = { state, action, actionWindowUUID in
-        // Does not handle any modern actions
-        return defaultState(from: state)
+        guard let action = action as? VPNAlertModernAction,
+              actionWindowUUID == .unavailable || actionWindowUUID == state.windowUUID
+        else { return defaultState(from: state) }
+
+        switch action {
+        case .showFailureAlert:
+            return state.resetTransientState().copy(displayView: .vpnFailureAlert)
+        case .showDataLimitAlert(let dataLimitBytes):
+            return state.resetTransientState().copy(displayView: .vpnDataLimitAlert(dataLimitBytes: dataLimitBytes))
+        case .showLocationUnavailableAlert:
+            return state.resetTransientState().copy(displayView: .vpnLocationUnavailableAlert)
+        case .showConnectionFailedAlert:
+            return state.resetTransientState().copy(displayView: .vpnConnectionFailedAlert)
+        }
     }
 
     static let legacyReducer: LegacyReducerMethod<Self> = { state, action in
@@ -193,6 +209,7 @@ struct BrowserViewControllerState: ScreenState {
             NavigationBrowserActionType.tapOnHomepageSearchBar,
             NavigationBrowserActionType.tapOnShortcutsShowAllButton,
             NavigationBrowserActionType.tapOnQuickAnswersButton,
+            NavigationBrowserActionType.longPressOnHomepageLogo,
             NavigationBrowserActionType.tapOnPrivacyNoticeLink,
             NavigationBrowserActionType.tapOnShowCertificatesFromErrorPage,
             NavigationBrowserActionType.tapOnNativeErrorPageLearnMore,
@@ -265,13 +282,13 @@ struct BrowserViewControllerState: ScreenState {
     ) -> BrowserViewControllerState {
         switch action.actionType {
         case ToolbarMiddlewareActionType.didTapButton:
-            let shouldShowSearchBar = store.state.componentState(
+            let isShowingCenterSearchBar = store.state.componentState(
                 HomepageState.self,
                 for: .homepage,
                 window: action.windowUUID
-            )?.searchBarState.shouldShowSearchBar ?? false
+            )?.searchBarState.isShowingCenterSearchBar ?? false
 
-            guard shouldShowSearchBar, action.buttonType == .search else {
+            guard isShowingCenterSearchBar, action.buttonType == .search else {
                 return passthroughState(from: state, action: action)
             }
 
@@ -294,9 +311,6 @@ struct BrowserViewControllerState: ScreenState {
         state: BrowserViewControllerState
     ) -> BrowserViewControllerState {
         switch action.actionType {
-        case ToolbarActionType.didDeleteSearchTerm:
-            guard case .webview = state.browserViewType else { return passthroughState(from: state, action: action) }
-            return stateForToolbarAction(action, state)
         case ToolbarActionType.didStartEditingUrl:
             return stateForToolbarAction(action, state)
         default:
@@ -699,6 +713,8 @@ struct BrowserViewControllerState: ScreenState {
 
     static func defaultState(from state: BrowserViewControllerState) -> BrowserViewControllerState {
         let microsurveyState = MicrosurveyPromptState.defaultState(from: state.microsurveyState)
+        let autoTranslatePromptState = AutoTranslatePromptState.defaultState(from: state.autoTranslatePromptState)
+
         return BrowserViewControllerState(
             windowUUID: state.windowUUID,
             searchScreenState: state.searchScreenState,
@@ -713,7 +729,7 @@ struct BrowserViewControllerState: ScreenState {
             buttonTapped: nil,
             frameContext: nil,
             microsurveyState: microsurveyState,
-            autoTranslatePromptState: AutoTranslatePromptState.defaultState(from: state.autoTranslatePromptState),
+            autoTranslatePromptState: autoTranslatePromptState,
             navigationDestination: nil
         )
     }

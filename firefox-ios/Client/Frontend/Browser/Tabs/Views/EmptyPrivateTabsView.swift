@@ -17,7 +17,7 @@ protocol EmptyPrivateTabsViewDelegate: AnyObject {
 // View we display when there are no private tabs created
 class EmptyPrivateTabsView: UIView,
                             EmptyPrivateTabView {
-    struct UX {
+    enum UX {
         /* Ecosia: Spacings mirror PrivateMessageCardCell.UX so the icon stays at the
            same screen position during the tab-tray → private-NTP transition.
         static let paddingInBetweenItems: CGFloat = 15

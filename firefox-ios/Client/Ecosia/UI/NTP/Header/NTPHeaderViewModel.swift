@@ -11,7 +11,7 @@ import Combine
 
 @MainActor
 final class NTPHeaderViewModel: ObservableObject {
-    struct UX {
+    enum UX {
         static let topInset: CGFloat = 24
     }
 

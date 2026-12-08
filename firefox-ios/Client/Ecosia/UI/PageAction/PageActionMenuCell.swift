@@ -7,7 +7,7 @@ import Common
 
 final class PageActionMenuCell: UITableViewCell, ThemeApplicable {
 
-    struct UX {
+    enum UX {
 
         static let cellIdentifier = String(describing: PageActionMenuCell.self)
 

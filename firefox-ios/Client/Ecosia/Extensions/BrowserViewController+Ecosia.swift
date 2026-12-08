@@ -148,7 +148,7 @@ extension BrowserViewController {
     /// Pushes text appended from a suggestion's "append" arrow into the address bar.
     ///
     /// The Redux round-trip cannot do this. Ecosia's reducer deliberately preserves
-    /// `didStartTyping` on `didSetTextInLocationView` (upstream clears it) so a suggestion
+    /// `didStartTyping` on `searchTermDidSet` (upstream clears it) so a suggestion
     /// highlight can't overwrite the field mid-keystroke — and
     /// `LocationView.configureURLTextField` bails on that same flag before writing the text
     /// field. By the time the append arrow is reachable the user has necessarily typed, so
@@ -405,7 +405,7 @@ extension BrowserViewController {
 }
 
 // MARK: AI-free searching
-private struct AIFreeSearchingAssociatedKeys {
+private enum AIFreeSearchingAssociatedKeys {
     nonisolated(unsafe) static var observer: UInt8 = 0
 }
 
@@ -442,6 +442,24 @@ extension BrowserViewController {
     /// any other page; the omnibox keeps working alongside it.
     var ecosiaNTPSearchBarReplacesAddressToolbar: Bool {
         !toolbarHelper.shouldShowTabStrip(for: traitCollection)
+    }
+
+    /// Hides the address toolbar while Ecosia's NTP search bar stands in for it, and shows it again once the NTP
+    /// is gone. Firefox 162.0 (FXIOS-17391) replaced `shouldHideAddressToolbar()`, which carried this rule, with
+    /// `addressToolbarContainer.isHidden = isShowingCenterSearchBar` in `newState(state:)`. Firefox's centre search
+    /// bar still hides the toolbar; Ecosia's NTP search bar hides it too, even while editing, because the NTP
+    /// search bar takes the input there.
+    /// - Parameter isShowingCenterSearchBar: Firefox's condition; read from the current lens when `nil`.
+    func ecosiaUpdateAddressToolbarVisibility(isShowingCenterSearchBar: Bool? = nil) {
+        let isShowingCenterSearchBar = isShowingCenterSearchBar
+            ?? browserViewControllerLens?.homepageSearchBarState.isShowingCenterSearchBar
+            ?? false
+        let hasEcosiaNTPSearchBar = contentContainer.hasHomepage &&
+            (contentContainer.contentController as? HomepageViewController)?.ntpSearchBar != nil &&
+            ecosiaNTPSearchBarReplacesAddressToolbar
+        let shouldHide = isShowingCenterSearchBar || hasEcosiaNTPSearchBar
+        guard addressToolbarContainer.isHidden != shouldHide else { return }
+        addressToolbarContainer.isHidden = shouldHide
     }
 
     func updateEcosiaHomepageChrome() {

@@ -15,7 +15,7 @@ public struct EcosiaAccountProgressBar: View {
     private let windowUUID: WindowUUID
     @State private var theme = EcosiaAccountProgressBarTheme()
 
-    private struct UX {
+    private enum UX {
         static let minimumVisibleProgress: Double = 0.1 // 10% minimum display
     }
 

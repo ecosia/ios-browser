@@ -143,17 +143,6 @@ public class NimbusBuilder {
     var featureManifest: FeatureManifestInterface?
 
     /**
-     * Main user defaults for the app.
-     */
-    @discardableResult
-    public func with(userDefaults: UserDefaults) -> NimbusBuilder {
-        self.userDefaults = userDefaults
-        return self
-    }
-
-    var userDefaults = UserDefaults.standard
-
-    /**
      * The command line arguments for the app. This is useful for QA, and can be safely left in the app in production.
      */
     @discardableResult
@@ -223,9 +212,7 @@ public class NimbusBuilder {
                 nimbus.isFetchEnabled()
             }
 
-            if let args = ArgumentProcessor.createCommandLineArgs(args: commandLineArgs) {
-                ArgumentProcessor.initializeTooling(nimbus: nimbus, args: args)
-            } else if let file = initialExperiments, isFirstRun || isLocalBuild() {
+            if let file = initialExperiments, isFirstRun || isLocalBuild() {
                 let job = nimbus.applyLocalExperiments(fileURL: file)
                 _ = job.joinOrTimeout(timeout: timeoutLoadingExperiment)
             } else {
@@ -262,7 +249,6 @@ public class NimbusBuilder {
                           coenrollingFeatureIds: getCoenrollingFeatureIds(),
                           dbPath: dbFilePath,
                           resourceBundles: resourceBundles,
-                          userDefaults: userDefaults,
                           errorReporter: errorReporter,
                           recordedContext: recordedContext)
     }

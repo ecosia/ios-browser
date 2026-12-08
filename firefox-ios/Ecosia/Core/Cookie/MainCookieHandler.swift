@@ -39,7 +39,7 @@ final class MainCookieHandler: BaseCookieHandler {
 
     // MARK: - Private helpers
 
-    private struct Properties {
+    private enum Properties {
         static let userId = "cid"
         static let suggestions = "as"
         static let personalized = "pz"

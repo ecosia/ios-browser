@@ -264,13 +264,8 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
             windowUUID: windowUUID,
             actionType: TopSitesActionType.updatedNumberOfRows
         ))
-        // Ecosia: Remove the navigation toolbar separator on NTP — the wallpaper itself
-        // acts as a visual separator; the border is only needed on SERP.
-        store.dispatch(ToolbarAction(
-            displayNavBorder: false,
-            windowUUID: windowUUID,
-            actionType: ToolbarActionType.borderPositionChanged
-        ))
+        // The navigation toolbar has no border on the NTP: `AddressToolbarContainerLens` hides it while
+        // the address toolbar has no URL (Firefox 162.0 derives the border there).
 
         ntpSearchBar?.refreshUploadControl()
 

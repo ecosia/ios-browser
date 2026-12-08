@@ -27,7 +27,7 @@ public struct EcosiaSeedView: View {
     @State private var previousSeedCount: Int = 0
     @State private var theme = EcosiaSeedViewTheme()
 
-    private struct UX {
+    private enum UX {
         static let springResponse: Double = 0.6
         static let springDampingFraction: Double = 0.5
         static let squeezeScale: CGFloat = 0.5

@@ -6,7 +6,7 @@ import Foundation
 
 /// Growth Points levelling system based on API data
 /// Provides convenient access to level information and progress calculations
-public struct GrowthPointsLevelSystem {
+public enum GrowthPointsLevelSystem {
 
     // MARK: - Level Information
 

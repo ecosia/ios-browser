@@ -22,7 +22,7 @@ class TopSiteItemCell: UICollectionViewCell, ReusableCell {
 
     private var homeTopSite: TopSite?
 
-    struct UX {
+    enum UX {
         static let titleOffset: CGFloat = 4
         static let iconSize = CGSize(width: 32, height: 32)
         static let imageBackgroundSize = CGSize(width: 52, height: 52)

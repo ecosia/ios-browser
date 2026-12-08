@@ -19,6 +19,9 @@ private class EcosiaDarkColourPalette: EcosiaLightColourPalette {
     override var fallbackTheme: Theme {
         DarkTheme()
     }
+
+    // The AI gradient's green, lighter so it stands out on dark backgrounds (see EcosiaLightColourPalette).
+    override var gradientAIStrongStop1: UIColor { EcosiaColor.Green30 }
 }
 
 private struct EcosiaDarkSemanticColors: EcosiaSemanticColors {

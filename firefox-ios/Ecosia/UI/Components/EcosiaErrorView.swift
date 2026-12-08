@@ -18,7 +18,7 @@ public struct EcosiaErrorView: View {
 
     @State private var theme = EcosiaErrorViewTheme()
 
-    private struct UX {
+    private enum UX {
         static let borderWidth: CGFloat = 1
         static let closeButtonSize: CGFloat = 16
     }

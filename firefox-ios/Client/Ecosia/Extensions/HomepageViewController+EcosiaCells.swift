@@ -148,7 +148,7 @@ extension HomepageViewController {
 
 // MARK: - Associated Keys
 
-private struct AssociatedKeys {
+private enum AssociatedKeys {
     /// Used only as opaque key for objc_getAssociatedObject; no shared mutable state.
     nonisolated(unsafe) static var ecosiaAdapter: UInt8 = 0
     nonisolated(unsafe) static var ntpSearchBar: UInt8 = 0

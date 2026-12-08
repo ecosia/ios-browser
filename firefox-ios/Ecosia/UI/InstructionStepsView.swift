@@ -6,7 +6,7 @@ import SwiftUI
 import Lottie
 // swiftlint:disable closure_body_length
 
-private struct InstructionStepsViewLayout {
+private enum InstructionStepsViewLayout {
     static let stepNumberWidthHeight: CGFloat = 24
     static let stepsContainerCornerRadius: CGFloat = 10
     static let wavesHeight: CGFloat = 11

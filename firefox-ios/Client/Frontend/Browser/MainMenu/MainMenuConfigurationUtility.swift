@@ -9,7 +9,7 @@ import MenuKit
 import Shared
 
 struct MainMenuConfigurationUtility: Equatable, FeatureFlaggable {
-    private struct Icons {
+    private enum Icons {
         static let findInPage = StandardImageIdentifiers.Large.search
         /* Ecosia: Use Ecosia bookmarksEmpty asset instead of Firefox bookmarkTray
         static let bookmarksTray = StandardImageIdentifiers.Large.bookmarkTray

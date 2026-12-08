@@ -13,7 +13,7 @@ import Foundation
 
 @MainActor
 struct SimpleToast: ThemeApplicable {
-    struct UX {
+    enum UX {
         static let labelPadding: CGFloat = 16
     }
 

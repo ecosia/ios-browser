@@ -39,6 +39,9 @@ protocol MainMenuCoordinatorDelegate: AnyObject {
     func presentAdBlockerSettings()
 
     @MainActor
+    func presentVPNSettings()
+
+    @MainActor
     func showPrintSheet()
 
     /// Open the share sheet to share the currently selected `Tab`.
@@ -117,6 +120,8 @@ class MainMenuCoordinator: BaseCoordinator {
         })
     }
 
+    // Ecosia: 99 lines with Ecosia's Reading List, Help and Report Issue cases and 162.0's VPN case
+    // swiftlint:disable:next function_body_length
     private func handleDestination(_ destination: MenuNavigationDestination) {
         switch destination.destination {
         case .bookmarks:
@@ -179,6 +184,9 @@ class MainMenuCoordinator: BaseCoordinator {
 
         case .adBlocker:
             navigationHandler?.presentAdBlockerSettings()
+
+        case .vpn:
+            navigationHandler?.presentVPNSettings()
 
         case .defaultBrowser:
             DefaultApplicationHelper().openSettings()
