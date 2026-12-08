@@ -720,6 +720,37 @@ final class AuthTests: XCTestCase {
         XCTAssertEqual(mockProvider.clearSessionCallCount, 0)
     }
 
+    func testRetrieveStoredCredentials_whenRefreshTokenIsRejected_clearsStoredCredentials() async {
+        await waitForInitCredentialRetrieval()
+        mockProvider.clearCredentialsCallCount = 0
+        mockProvider.shouldFailRetrieveCredentials = true
+        mockProvider.mockError = CredentialsManagerError.renewFailed
+
+        await auth.retrieveStoredCredentials()
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 0, "Only an invalid_grant cause clears")
+
+        mockProvider.mockError = AuthenticationError(
+            info: ["error": "invalid_grant", "error_description": "Unknown or invalid refresh token."],
+            statusCode: 403
+        )
+        await auth.retrieveStoredCredentials()
+
+        XCTAssertFalse(auth.isLoggedIn)
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 1)
+        XCTAssertEqual(mockProvider.clearSessionCallCount, 0)
+    }
+
+    func testRetrieveStoredCredentials_whenNetworkFails_keepsStoredCredentials() async {
+        await waitForInitCredentialRetrieval()
+        mockProvider.clearCredentialsCallCount = 0
+        mockProvider.shouldFailRetrieveCredentials = true
+        mockProvider.mockError = URLError(.notConnectedToInternet)
+
+        await auth.retrieveStoredCredentials()
+
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 0)
+    }
+
     func testRenewCredentials_whenNetworkFails_staysLoggedIn() async {
         await setupLoggedInState()
         mockProvider.shouldFailRenewCredentials = true
