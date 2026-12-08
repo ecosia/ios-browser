@@ -56,7 +56,10 @@ class MainMenuViewController: UIViewController,
     }
 
     private var bannerShown: Bool {
+        /* Ecosia: We ship our own default-browser prompts (MOB-3998); never show the Firefox menu banner.
         profile.prefs.boolForKey(PrefsKeys.defaultBrowserBannerShown) ?? false
+         */
+        return true
     }
 
     private var hasBeenExpanded = false
@@ -542,7 +545,10 @@ class MainMenuViewController: UIViewController,
     }
 
     private func updateSiteProtectionsHeaderWith(siteProtectionsData: SiteProtectionsData) {
+        /* Ecosia: Keep the state wording ("Protections are ON/OFF") Ecosia shipped before v153.
         let state = String.MainMenu.SiteProtection.Protections
+         */
+        let state = siteProtectionsData.state.ecosiaMenuTitle
         var stateImage = StandardImageIdentifiers.Small.shieldCheckmarkFill
         var shouldUseRenderMode = false
         var isProtectionsOn = false
