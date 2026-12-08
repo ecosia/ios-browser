@@ -8,7 +8,7 @@
 
 **Summary:** 56 agent flows run: 48 pass · 4 fail · 4 blocked. Fixed since the baseline: MOB-5373, MOB-5374, MOB-5376, MOB-5377, MOB-5380, MOB-5381, MOB-5382; MOB-5375 and MOB-5379 partly. New from 162.0: the summary loading screen showed Firefox's fox logo (fixed in ec5f26d73c, rechecked); integrations.no-mozilla-telemetry fails because the app now syncs Mozilla's vpn-serverlist from Remote Settings at startup (VPNManager is always registered), reported to MOB-5372. tabs.private-anonymous: the private tray's bar is dark now, but the disabled + vanishes into it (MOB-5375 follow-up). Fails also on main: MOB-5383 (AI-free searching web → app), MOB-5384 (start at home). Seen, not judged: no home indicator and a cut-off text line at the bottom of the settings sheet; a blank panel over the page while editing its address (not covered by the MOB-5374 fix); Lizenzen is upstream's Acknowledgements list, not main's Licenses page. Blocked as in the baseline: offline page, passwords (iOS passcode), iPhone Duo.
 
-118 flows: 94 agent · 21 automated · 3 human. Results: pass, fail, blocked, not run.
+118 flows: 92 agent · 23 automated · 3 human. Results: pass, fail, blocked, not run.
 
 | Flow | Priority | Runner | Result | Note | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -77,8 +77,8 @@
 | `removed-features.search-config-v3-off` | p1 | automated | not run | Not run here; CI runs it on the PR. |  |
 | `removed-features.reinstall-check-off` | p2 | automated | not run | Not run here; CI runs it on the PR. |  |
 | `removed-features.wallpaper-sheet-off` | p2 | automated | not run | Not run here; CI runs it on the PR. |  |
-| `removed-features.fox-dash-off` | p2 | agent | not run |  |  |
-| `removed-features.terms-of-use-off` | p1 | agent | not run |  |  |
+| `removed-features.fox-dash-off` | p2 | automated | not run | Not run here; CI runs it on the PR. |  |
+| `removed-features.terms-of-use-off` | p1 | automated | not run | Not run here; CI runs it on the PR. |  |
 | `search.default-engine` | p1 | agent | pass | Settings → Suchen: Standardsuchmaschine is Ecosia on both builds; picker lists Bing, Ecosia (checked), Google, Perplexity, same as main; Abbrechen returns to Suchen with Ecosia unchanged. As in the baseline. Also seen: the app menu after onboarding has no 'Ecosia als Standard festlegen' card on either build now (MOB-5376 fixed); Settings → SUCHEN on the upgrade lists Seitenzusammenfassungen and Übersetzung (Ein) right after Suche ohne KI (baseline had them at the end of ALLGEMEIN). | search.default-engine-search-upgrade.png, search.default-engine-search-main.png, search.default-engine-picker-upgrade.png, search.default-engine-picker-main.png |
 | `search.from-address-bar` | p1 | agent | pass | Homepage search bar 'bäume pflanzen' opened Ecosia results in German (Suchgebiet Deutschland, 'Shoppen nach Bäume pflanzen') in the same tab (count 1); from example.com's address bar 'trees' opened Ecosia results in that tab (count stays 2). Same on main, as in the baseline. Also seen: the toolbar share icon is upstream's thinner Acorn glyph on upgrade (intended). | search.from-address-bar-homepage-upgrade.png, search.from-address-bar-homepage-main.png, search.from-address-bar-website-upgrade.png, search.from-address-bar-website-main.png |
 | `search.suggestions` | p2 | agent | not run |  |  |
