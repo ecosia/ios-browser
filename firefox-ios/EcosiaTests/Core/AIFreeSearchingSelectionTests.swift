@@ -151,12 +151,13 @@ final class AIFreeSearchingSelectionTests: XCTestCase {
         XCTAssertFalse(AIFreeSearchingSelection.isAvailable)
     }
 
-    func testShowsBrowserAISettingsRequiresAvailableAndToggleOn() {
+    /// The rows stay under the toggle whether it is on or off, so they do not move when it changes.
+    func testShowsBrowserAISettingsWhereverTheToggleIsOffered() {
         setFlagEnabled(true)
-        XCTAssertFalse(AIFreeSearchingSelection.showsBrowserAISettings, "Never set")
+        XCTAssertTrue(AIFreeSearchingSelection.showsBrowserAISettings, "Never set")
 
         AIFreeSearchingSelection.setEnabled(false)
-        XCTAssertFalse(AIFreeSearchingSelection.showsBrowserAISettings)
+        XCTAssertTrue(AIFreeSearchingSelection.showsBrowserAISettings)
 
         AIFreeSearchingSelection.setEnabled(true)
         XCTAssertTrue(AIFreeSearchingSelection.showsBrowserAISettings)
@@ -165,8 +166,8 @@ final class AIFreeSearchingSelectionTests: XCTestCase {
         XCTAssertFalse(AIFreeSearchingSelection.showsBrowserAISettings, "Flag off hides the toggle")
     }
 
-    /// A user who turned AI-free on, then picked another provider, can no longer see the
-    /// toggle, so page summaries and translations go back to General settings.
+    /// A user who picked another provider can no longer see the toggle, so page summaries
+    /// and translations go back to General settings.
     func testShowsBrowserAISettingsIsFalseOnceTheToggleIsHidden() {
         setFlags(aiFreeSearching: true, customSearchProvider: true)
         AIFreeSearchingSelection.setEnabled(true)

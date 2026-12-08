@@ -511,7 +511,7 @@ class AppSettingsTableViewController: SettingsTableViewController,
 
         // Ecosia: The AI-free searching toggle takes the place of Firefox's AI controls hub. Page
         // summaries (on devices that can summarize) and translations get Firefox's rows here, or
-        // under the toggle while AI-free searching is on.
+        // under the toggle wherever AI-free searching is offered.
         if !AIFreeSearchingSelection.showsBrowserAISettings {
             generalSettings += getBrowserAISettings()
         }

@@ -77,16 +77,18 @@ final class AppSettingsTableViewControllerEcosiaTests: XCTestCase {
         XCTAssertFalse(generalSettingsContain(TranslationSetting.self, in: subject))
     }
 
+    /// The rows stay where they are when the toggle changes (QA feedback in MOB-5282).
     @MainActor
-    func testAIFeatureRows_whenAIFreeSearchingIsOff_areInGeneral() {
+    func testAIFeatureRows_whenAIFreeSearchingIsOff_stillSitUnderItsToggle() {
         setUnleash(aiFreeSearching: true)
         User.shared.aiFreeSearching = false
         let subject = createSubject(appleIntelligenceAvailable: true)
 
-        XCTAssertTrue(generalSettingsContain(SummarizeSetting.self, in: subject))
-        XCTAssertTrue(generalSettingsContain(TranslationSetting.self, in: subject))
-        XCTAssertFalse(searchRowTypes(in: subject).contains("SummarizeSetting"))
-        XCTAssertFalse(searchRowTypes(in: subject).contains("TranslationSetting"))
+        XCTAssertEqual(searchRowTypes(in: subject).suffix(4), [
+            "AIFreeSearchingSearchSettings", "SummarizeSetting", "TranslationSetting", "AIOverviewsSearchSettings"
+        ])
+        XCTAssertFalse(generalSettingsContain(SummarizeSetting.self, in: subject))
+        XCTAssertFalse(generalSettingsContain(TranslationSetting.self, in: subject))
     }
 
     /// Covers every reason the toggle is not offered, including a non-Ecosia search provider

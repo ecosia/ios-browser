@@ -56,7 +56,7 @@ extension AppSettingsTableViewController {
     }
 
     /// Firefox's Page Summaries (on devices that can summarize) and Translation rows. They sit
-    /// under AI-free searching while it is on, and in General settings otherwise.
+    /// under AI-free searching wherever it is offered, and in General settings otherwise.
     func getBrowserAISettings() -> [Setting] {
         var settings: [Setting] = []
         if summarizerNimbusUtils.isSummarizeFeatureEnabled {

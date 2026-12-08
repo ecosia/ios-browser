@@ -212,7 +212,7 @@ final class AIFreeSearchingSearchSettings: BoolSetting {
             // AI-free searching changes on the web.
             AIFreeSearchingSelection.setEnabled(value)
             guard let settings else { return }
-            // Page summaries and translations move between this section and General settings.
+            // The Page Summaries and Translation rows under the toggle show their new values.
             settings.settings = settings.generateSettings()
             settings.tableView.reloadData()
         })
