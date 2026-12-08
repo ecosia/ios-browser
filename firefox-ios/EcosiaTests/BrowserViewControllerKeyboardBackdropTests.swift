@@ -111,6 +111,14 @@ final class BrowserViewControllerKeyboardBackdropTests: XCTestCase {
         subject.isBottomSearchBar = isBottomSearchBar
         subject.view.frame = CGRect(x: 0, y: 0, width: 375, height: 812)
         subject.loadViewIfNeeded()
+        // A BVC that outlives its test keeps observing AI-free searching and crashes later tests
+        addTeardownBlock { [weak subject] in
+            XCTAssertNil(subject, "BrowserViewController should be released after the test")
+        }
+        addTeardownBlock { [weak subject] in
+            subject?.searchController?.searchDelegate = nil
+            subject?.destroySearchController()
+        }
         return subject
     }
 }
