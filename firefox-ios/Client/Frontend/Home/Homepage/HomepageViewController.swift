@@ -1833,6 +1833,7 @@ final class HomepageViewController: UIViewController,
         // file. See `isTouchOnOmniboxSessionChrome` in that extension.
         guard !isTouchOnOmniboxSessionChrome(touch) else { return false }
 
+        /* Ecosia: Ecosia's homepage is cells edge to edge, so skipping cells meant no tap closed the keyboard
         guard gestureRecognizer.view === view,
               let collectionView else {
             return true
@@ -1840,6 +1841,8 @@ final class HomepageViewController: UIViewController,
 
         let location = touch.location(in: collectionView)
         return collectionView.indexPathForItem(at: location) == nil
+         */
+        return true
     }
 }
 
