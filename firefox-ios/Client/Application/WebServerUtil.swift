@@ -43,7 +43,13 @@ final class WebServerUtil {
         // so this is better anyway.
         do {
             try webServer.start()
-        } catch {}
+        } catch {
+            // Ecosia: surface start failures, e.g. the port is held by another Firefox or Ecosia build
+            DefaultLogger.shared.log("Web server failed to start",
+                                     level: .warning,
+                                     category: .lifecycle,
+                                     description: error.localizedDescription)
+        }
     }
 
     private func registerHandlersForTestMethods(server: GCDWebServer) {
