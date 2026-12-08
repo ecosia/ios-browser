@@ -5,3 +5,6 @@ firefox-ios/Client/Coordinators/Launch/TermsOfServiceManager.swift	155.1 experim
 firefox-ios/Client/DispatchQueueHelper.swift	155.1 experiment 19 §9: byte-identical duplicate of BrowserKit's
 firefox-ios/Client/TabManagement/TabManagerImplementation.swift.firefox	155.1 experiment 19 §10: backup of the Firefox file, deleted after re-verification
 firefox-ios/firefox-ios-tests/Tests/ClientTests/NativeErrorPage/Mock/NativeErrorPageMockModel.swift	155.1 experiment 19 §13: dead Ecosia mock
+firefox-ios/Client/Ecosia/Settings/NTPCustomizationSettingsViewController.swift	MOB-5282 (c2da5e87b3): one homepage settings screen everywhere replaced it (diary 162.md, 2026-12-08 MOB-5372)
+firefox-ios/Client/Ecosia/UI/NTP/Customization/CustomizableNTPSettingConfig.swift	MOB-5282 (c2da5e87b3): only NTPCustomizationSettingsViewController used it (diary 162.md, 2026-12-08 MOB-5372)
+firefox-ios/EcosiaTests/Mocks/MockToolbarHelper.swift	BRANCH-1471 (1a40307abf): redeclared ClientTests/Mocks/MockToolbarHelper.swift, which EcosiaTests compiles (diary 162.md, 2026-12-08 MOB-5372)
