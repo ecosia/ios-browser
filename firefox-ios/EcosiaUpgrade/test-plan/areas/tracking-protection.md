@@ -3,6 +3,7 @@
 Covers:
 - `firefox-ios/Client/Frontend/TrackingProtection/`
 - `firefox-ios/Client/Frontend/Browser/FirefoxTabContentBlocker.swift`
+- `firefox-ios/Client/Ecosia/Extensions/SiteProtectionsState+Ecosia.swift`
 
 ```mermaid
 flowchart LR

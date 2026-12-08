@@ -5,6 +5,7 @@ Covers:
 - `firefox-ios/Client/TabManagement/`
 - `firefox-ios/Client/Ecosia/Extensions/Tab+Ecosia.swift`
 - `firefox-ios/Client/Ecosia/Extensions/SimpleToast+Ecosia.swift`
+- `firefox-ios/Client/Ecosia/Extensions/TabTrayViewController+Ecosia.swift`
 
 ```mermaid
 flowchart LR
