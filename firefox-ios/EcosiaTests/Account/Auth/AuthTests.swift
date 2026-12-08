@@ -701,6 +701,39 @@ final class AuthTests: XCTestCase {
         XCTAssertEqual(auth.accessToken, originalAccessToken)
     }
 
+    func testRenewCredentials_whenRefreshTokenIsRejected_logsOut() async {
+        await setupLoggedInState()
+        mockProvider.shouldFailRenewCredentials = true
+        mockProvider.mockError = AuthenticationError(
+            info: ["error": "invalid_grant", "error_description": "Unknown or invalid refresh token."],
+            statusCode: 403
+        )
+
+        do {
+            try await auth.renewCredentials()
+            XCTFail("Expected renewal to fail")
+        } catch {}
+
+        XCTAssertFalse(auth.isLoggedIn)
+        XCTAssertNil(auth.accessToken)
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 1)
+        XCTAssertEqual(mockProvider.clearSessionCallCount, 0)
+    }
+
+    func testRenewCredentials_whenNetworkFails_staysLoggedIn() async {
+        await setupLoggedInState()
+        mockProvider.shouldFailRenewCredentials = true
+        mockProvider.mockError = URLError(.notConnectedToInternet)
+
+        do {
+            try await auth.renewCredentials()
+            XCTFail("Expected renewal to fail")
+        } catch {}
+
+        XCTAssertTrue(auth.isLoggedIn)
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 0)
+    }
+
     // MARK: - SSO Methods Tests
 
     func testGetSessionTransferToken_withLoggedInUser_retrievesSSOCredentials() async {
@@ -929,7 +962,8 @@ final class AuthTests: XCTestCase {
         line: UInt = #line
     ) async {
         let deadline = Date().addingTimeInterval(1)
-        while mockProvider.retrieveCredentialsCallCount < 1 && Date() < deadline {
+        // Wait for the retrieval to resolve, not just start: its failure path still reads and resets `wasLoggedIn`
+        while !auth.hasResolvedAuthState && Date() < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
 

@@ -33,7 +33,7 @@ public final class AccountsService: AccountsServiceProtocol {
         } catch Error.unauthorized {
             EcosiaLogger.auth.info("Access token expired, attempting to renew credentials")
             do {
-                try await authenticationService.renewCredentials()
+                try await authenticationService.renewCredentials(trigger: "accountsVisit401")
             } catch {
                 EcosiaLogger.auth.error("Failed to renew credentials: \(error)")
                 throw Error.authenticationRequired
