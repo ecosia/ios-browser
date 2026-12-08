@@ -8,6 +8,7 @@ Covers:
 - `firefox-ios/Ecosia/FeatureManagement/`
 - `firefox-ios/Client/Ecosia/Telemetry/`
 - `firefox-ios/Client/Ecosia/Extensions/TelemetryWrapper+Ecosia.swift`
+- `firefox-ios/Client/Ecosia/Extensions/VPNManager+Ecosia.swift`
 - `firefox-ios/Client/Ecosia/Extensions/GleanUsageReportingMetricsService+Ecosia.swift`
 - `firefox-ios/Ecosia/Extensions/DeviceInfo+Ecosia.swift`
 
