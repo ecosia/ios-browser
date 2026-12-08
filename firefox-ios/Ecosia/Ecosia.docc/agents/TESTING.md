@@ -39,6 +39,14 @@ SNAPSHOT_TESTING_RECORD=all ./perform_snapshot_tests.sh \
 
 After adding a new snapshot test file, run `sh tuist-setup.sh` from the repo root, then commit both the parent repo and the `SnapshotArtifacts` submodule.
 
+## UI Tests
+
+- Target `EcosiaUITests` (`firefox-ios/EcosiaUITests/`), scheme **EcosiaUITests**. CI runs it after the unit tests in the merge tests (`.github/actions/perform_ui_tests`).
+- They are the upgrade test-plan flows marked `automated: <Class>/<testMethod>` in `firefox-ios/EcosiaUpgrade/test-plan/areas/`. Convert a flow when it's stable and needs no visual judgment; keep the flow, and change its runner.
+- Subclass `EcosiaUITestCase`: it launches a fresh install (`launch(language:showsWelcome:)`) and finds elements by accessibility identifier. Add a missing identifier to `EcosiaAccessibilityIdentifiers` rather than matching on text, which changes with the locale.
+- Load pages from the app's local web server (`testPageURL("<file in test-fixtures/>")`), not the network. Its port is random per test, since simulators share the Mac's ports.
+- Run: `xcodebuild -scheme EcosiaUITests -project firefox-ios/Client.xcodeproj -configuration Testing -destination 'platform=iOS Simulator,name=iPhone 17' test`
+
 ## Analytics Testing
 
 - `Analytics.shared` must not be reassigned outside tests (SwiftLint custom rule)

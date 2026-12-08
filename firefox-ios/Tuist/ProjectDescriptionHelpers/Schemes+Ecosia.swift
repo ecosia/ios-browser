@@ -341,6 +341,22 @@ public enum EcosiaSchemes {
                 ])
             )
         ),
+        // Ecosia UI tests: the upgrade test-plan flows that run in CI (`automated:` in
+        // EcosiaUpgrade/test-plan). Its own scheme so Cmd+U on Ecosia stays unit tests only. Same
+        // configuration as the unit tests, so CI reuses their build of the app.
+        .scheme(
+            name: "EcosiaUITests",
+            buildAction: .buildAction(targets: ["Client", "EcosiaUITests"]),
+            testAction: .targets(
+                ["EcosiaUITests"],
+                configuration: "Testing",
+                attachDebugger: false
+            ),
+            runAction: .runAction(
+                configuration: "Testing",
+                executable: "Client"
+            )
+        ),
         .scheme(
             name: "EcosiaSnapshotTests",
             buildAction: .buildAction(targets: ["Client", "EcosiaSnapshotTests"]),

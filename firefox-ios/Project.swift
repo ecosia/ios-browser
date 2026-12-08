@@ -11,7 +11,7 @@ import ProjectDescriptionHelpers
    Targets+Extensions.swift     — ShareTo, WidgetKitExtension
    Targets+Frameworks.swift     — Account, Storage, Sync, Localizations, Ecosia, RustMozillaAppServices
    Targets+Tests.swift           — all test targets
-   Schemes+Ecosia.swift         — Ecosia, EcosiaBeta, EcosiaSnapshotTests schemes
+   Schemes+Ecosia.swift         — Ecosia, EcosiaBeta, EcosiaUITests, EcosiaSnapshotTests schemes
  */
 
 // MARK: - Targets (order: extensions & frameworks first, then app, then tests)

@@ -32,6 +32,7 @@ final class EcosiaDefaultBrowserNudgeCardPlaceholder: Setting {
 }
 
 final class EcosiaDefaultBrowserSettings: Setting {
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.defaultBrowser }
 
     override var accessoryView: UIImageView? {
         guard let theme else { return nil }
@@ -69,7 +70,7 @@ final class SearchAreaSetting: Setting {
 
     override var status: NSAttributedString { return NSAttributedString(string: Markets.current ?? "") }
 
-    override var accessibilityIdentifier: String? { return .localized(.searchRegion) }
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.searchRegion }
 
     let windowUUID: UUID
     init(settings: SettingsTableViewController) {
@@ -109,7 +110,7 @@ final class SafeSearchSettings: Setting {
 
     override var status: NSAttributedString { return NSAttributedString(string: FilterController.current ?? "") }
 
-    override var accessibilityIdentifier: String? { return .localized(.searchRegion) }
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.safeSearch }
 
     let windowUUID: UUID
     init(settings: SettingsTableViewController) {
@@ -129,6 +130,8 @@ final class SafeSearchSettings: Setting {
 }
 
 final class AutoCompleteSettings: BoolSetting {
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.autoComplete }
+
     override var hidden: Bool {
         !SearchProviderSelection.showsEcosiaSearchSettings
     }
@@ -228,6 +231,8 @@ final class AIFreeSearchingSearchSettings: BoolSetting {
 }
 
 final class EcosiaPrivacyPolicySetting: Setting {
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.privacyPolicy }
+
     override var title: NSAttributedString? {
         return NSAttributedString(string: .localized(.privacy), attributes: [:])
     }
@@ -249,6 +254,8 @@ final class EcosiaPrivacyPolicySetting: Setting {
 }
 
 final class EcosiaTermsSetting: Setting {
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.terms }
+
     override var title: NSAttributedString? {
         return NSAttributedString(string: .localized(.terms), attributes: [:])
     }
@@ -270,6 +277,8 @@ final class EcosiaTermsSetting: Setting {
 }
 
 final class EcosiaSendAnonymousUsageDataSetting: BoolSetting {
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.sendAnonymousUsageData }
+
     convenience init(prefs: Prefs, theme: Theme) {
         self.init(prefs: prefs,
                   theme: theme,
@@ -293,6 +302,8 @@ final class EcosiaSendAnonymousUsageDataSetting: BoolSetting {
 }
 
 final class HomepageSettings: Setting {
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.homepage }
+
     private var profile: Profile?
     private weak var settings: SettingsTableViewController?
 
@@ -327,7 +338,7 @@ final class HomepageSettings: Setting {
 class HelpCenterSetting: Setting {
     override var accessoryType: UITableViewCell.AccessoryType { return .disclosureIndicator }
 
-    override var accessibilityIdentifier: String? { return "HelpCenter" }
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.helpCenter }
 
     override var url: URL? {
         return EcosiaEnvironment.current.urlProvider.faq
@@ -350,7 +361,7 @@ class HelpCenterSetting: Setting {
 class EcosiaSendFeedbackSetting: Setting {
     override var accessoryType: UITableViewCell.AccessoryType { return .disclosureIndicator }
 
-    override var accessibilityIdentifier: String? { return "SendFeedback" }
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.sendFeedback }
 
     let windowUUID: WindowUUID
 

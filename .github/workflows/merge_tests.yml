@@ -143,3 +143,11 @@ jobs:
         uses: ./.github/actions/perform_unit_tests
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Ecosia's XCUITests reuse the app the unit tests built, so they run in this job, and also when
+      # unit tests failed.
+      - name: Perform UI Tests and Publish Test reports
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/perform_ui_tests
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}

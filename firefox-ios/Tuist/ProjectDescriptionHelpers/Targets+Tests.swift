@@ -15,6 +15,7 @@ public enum TestTargets {
             l10nSnapshotTests(),
             ecosiaSnapshotTests(),
             ecosiaTests(),
+            ecosiaUITests(),
         ]
     }
 
@@ -348,6 +349,29 @@ public enum TestTargets {
                 .package(product: "ViewInspector"),
             ],
             settings: .settings(base: appHostedTestSettings)
+        )
+    }
+
+    /// Ecosia's XCUITests: stable upgrade test-plan flows (`EcosiaUpgrade/test-plan`) that need no visual
+    /// judgment. They drive the `Client` app from a separate process, so nothing is linked: the identifier
+    /// and launch-argument constants are compiled in from their source files, which import only Foundation.
+    static func ecosiaUITests() -> Target {
+        .target(
+            name: "EcosiaUITests",
+            destinations: .iOS,
+            product: .uiTests,
+            bundleId: "com.ecosia.ecosiaapp.EcosiaUITests",
+            infoPlist: .default,
+            sources: [
+                "EcosiaUITests/**/*.swift",
+                "Client/Application/AccessibilityIdentifiers.swift",
+                "Ecosia/UI/EcosiaAccessibilityIdentifiers.swift",
+                "../BrowserKit/Sources/Common/Constants/LaunchArguments.swift",
+            ],
+            dependencies: [
+                .target(name: "Client"),
+            ],
+            settings: .settings(base: BuildConfigurations.testBaseSettings)
         )
     }
 }
