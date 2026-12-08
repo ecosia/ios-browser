@@ -2399,6 +2399,16 @@ class BrowserViewController: UIViewController,
         guard let searchController = self.searchController else { return }
         searchController.searchAccessPoint = pendingSearchAccessPoint ?? .default
 
+        // Ecosia: Restore the backdrop so the page doesn't show through the translucent bars while editing
+        if isBottomSearchBar, keyboardBackdrop == nil {
+            let backdrop = UIView()
+            backdrop.backgroundColor = currentTheme().colors.layer1
+            view.insertSubview(backdrop, belowSubview: overKeyboardContainer)
+            setupKeyboardBackdropConstraints(for: backdrop)
+            keyboardBackdrop = backdrop
+            view.bringSubviewToFront(bottomContainer)
+        }
+
         // If searchController is already presented only update the bottom anchor
         // based in `bottomSearchBar` position
         guard searchController.view.superview == nil else {
@@ -2460,6 +2470,10 @@ class BrowserViewController: UIViewController,
         searchController.view.removeFromSuperview()
         searchController.removeFromParent()
         searchControllerBottomConstraint = nil
+
+        // Ecosia: Remove the backdrop added in showSearchController
+        keyboardBackdrop?.removeFromSuperview()
+        keyboardBackdrop = nil
 
         contentContainer.accessibilityElementsHidden = false
     }
@@ -4168,6 +4182,9 @@ class BrowserViewController: UIViewController,
         }
 
         setNeedsStatusBarAppearanceUpdate()
+
+        // Ecosia: Keep the search backdrop in step with the theme
+        keyboardBackdrop?.backgroundColor = currentTheme.colors.layer1
 
         tabManager.selectedTab?.applyTheme(theme: currentTheme)
 
