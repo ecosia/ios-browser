@@ -406,7 +406,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, FeatureFlaggable {
         // <500ms is expected on newer devices.
         singleShotTimer.schedule(deadline: .now() + 2.0, repeating: .never)
         singleShotTimer.setEventHandler {
+            /* Ecosia: GCDWebServer aborts on stop() when the server failed to start, e.g. port held by another build
             WebServer.sharedInstance.server.stop()
+             */
+            if WebServer.sharedInstance.server.isRunning {
+                WebServer.sharedInstance.server.stop()
+            }
             self.shutdownWebServer = nil
         }
         singleShotTimer.resume()
