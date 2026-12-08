@@ -56,7 +56,10 @@ class MainMenuViewController: UIViewController,
     }
 
     private var bannerShown: Bool {
+        /* Ecosia: We ship our own default-browser prompts (MOB-3998); never show the Firefox menu banner.
         profile.prefs.boolForKey(PrefsKeys.defaultBrowserBannerShown) ?? false
+         */
+        return true
     }
 
     private var hasBeenExpanded = false
