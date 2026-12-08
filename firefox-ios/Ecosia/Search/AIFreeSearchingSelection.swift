@@ -21,7 +21,8 @@ extension Notification.Name {
 ///
 /// It also takes the place of Firefox's AI controls hub: turning it on switches
 /// page summaries and translations off, and `showsBrowserAISettings` lists their
-/// settings under the toggle so the user can turn either back on.
+/// settings under the toggle, on or off, so the user can turn either back on and
+/// always finds them in the same place.
 public enum AIFreeSearchingSelection {
 
     /// Flag on AND user toggle on (`User.shared.aiFreeSearching == true`).
@@ -40,10 +41,11 @@ public enum AIFreeSearchingSelection {
             && !(CustomSearchProviderFeatureFlag.isEnabled && !User.shared.isEcosiaSearchProvider)
     }
 
-    /// Whether Settings lists page summaries and translations under the toggle
-    /// (offered and on). Otherwise they are in General settings, as in Firefox.
+    /// Whether Settings lists page summaries and translations under the toggle: wherever
+    /// the toggle is offered, whether it is on or off, so the rows do not move when it
+    /// changes. Otherwise they are in General settings, as in Firefox.
     public static var showsBrowserAISettings: Bool {
-        isAvailable && User.shared.aiFreeSearching == true
+        isAvailable
     }
 
     /// Writes the preference (`true` / `false` from Settings or the `ECNOAI` cookie, or `nil` to
