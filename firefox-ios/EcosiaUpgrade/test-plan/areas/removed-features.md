@@ -160,24 +160,23 @@ Firefox's wallpaper engagement sheet (160.1) is off.
 **Expect:** it passes.
 
 ## removed-features.fox-dash-off
-p2 · origin inventory 162.0 (FXIOS-17395)
+p2 · automated: FeatureConfigurationTests/testFoxDashIsOff
 
-Firefox's Fox Dash game (162.0, on in Firefox's developer channel) has no entry point. An agent flow until MOB-5372 locks the flag with a `FeatureConfigurationTests` test; then it becomes `automated:`.
+Firefox's Fox Dash game (162.0, on in Firefox's developer channel) is off on every channel, so it has no entry point.
 
-**Setup:** fresh install · en
+**Setup:** existing · en
 
-1. On the homepage, long-press the Ecosia logo in the header for two seconds. Screenshot.
+1. CI runs the test.
 
-**Expect:** no game opens; the homepage is unchanged.
+**Expect:** it passes.
 
 ## removed-features.terms-of-use-off
-p1 · origin inventory 162.0 (FXIOS-17345, 17252)
+p1 · automated: FeatureConfigurationTests/testTermsOfUsePromptIsOff
 
-Mozilla's Terms of Use sheet (on in Firefox's developer channel since 161.1) never shows. An agent flow until MOB-5372 locks the flag with a `FeatureConfigurationTests` test; then it becomes `automated:`.
+Mozilla's Terms of Use sheet (on in Firefox's developer channel since 161.1) is off on every channel, so it never shows.
 
-**Setup:** fresh install · en
+**Setup:** existing · en
 
-1. Complete onboarding. Screenshot the homepage.
-2. Send the app to the background, open it again after 10 seconds. Screenshot.
+1. CI runs the test.
 
-**Expect:** no Terms of Use sheet or Mozilla terms link at either point.
+**Expect:** it passes.
