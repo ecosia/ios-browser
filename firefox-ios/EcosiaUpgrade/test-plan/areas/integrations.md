@@ -85,6 +85,6 @@ The app sends nothing to Mozilla: no Glean upload, no Nimbus experiments downloa
 
 **Setup:** fresh install · en
 
-1. Run with a proxy or watch the simulator's network log (diary 160.md, 2026-10-27 for how without a proxy) during launch, a search and five minutes idle.
+1. Run with a proxy or watch the simulator's network log (diary 162.md, 2026-10-27 for how without a proxy) during launch, a search and five minutes idle.
 
 **Expect:** no requests to `*.mozilla.org`, `*.mozilla.com`, `*.services.mozilla.com` or `firefox.settings.services.mozilla.com` beyond what main makes.

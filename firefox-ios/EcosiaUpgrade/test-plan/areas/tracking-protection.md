@@ -37,12 +37,12 @@ Standard and strict protection settings persist.
 **Expect:** the same options as main; the choice persists.
 
 ## tracking-protection.ecosia-ads
-p1 · origin diary 160.md (ad blocker out)
+p1 · origin diary 162.md (ad blocker out)
 
 Ecosia's search ads are not blocked.
 
 **Setup:** fresh install · en
 
-1. Search "running shoes". Screenshot the top of the results. Don't tap an ad (diary 160.md, 2026-11-01 traps).
+1. Search "running shoes". Screenshot the top of the results. Don't tap an ad (diary 162.md, 2026-11-01 traps).
 
 **Expect:** ads show on the results, as on main, in both standard and strict protection.

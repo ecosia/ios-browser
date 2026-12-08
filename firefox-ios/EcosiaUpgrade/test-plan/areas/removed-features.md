@@ -1,6 +1,6 @@
 # Removed Firefox features
 
-Firefox features Ecosia turns off must have no entry point anywhere in the app (diary 160.md, "Product decisions now in force"; inventory 160.1 for the wallpaper sheet and the reinstall check; inventory 162.0 for Fox Dash and the Terms of Use sheet).
+Firefox features Ecosia turns off must have no entry point anywhere in the app (diary 162.md, "Product decisions now in force"; inventory 160.1 for the wallpaper sheet and the reinstall check; inventory 162.0 for Fox Dash and the Terms of Use sheet).
 
 Covers:
 - `firefox-ios/Client/FeatureFlags/`
