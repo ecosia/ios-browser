@@ -63,8 +63,15 @@ public final class SummarizeController: UIViewController, Themeable {
         $0.textAlignment = .center
         $0.adjustsFontForContentSizeCategory = true
     }
+    // Ecosia: The app's Ecosia logo ball replaces Firefox's fox on the loading screen (MOB-5372)
+    static let ecosiaLoadingLogoName = "ecosiaHomeHeaderLogoBall"
+
     private let loadingLogoView: UIImageView = .build {
+        /* Ecosia: Ecosia's logo in its own colours. Firefox's fox is a template tinted `textOnDark`;
+           Ecosia's logo ball is a filled disc, which a tint would turn into a plain circle.
         $0.image = UIImage(named: StandardImageIdentifiers.Large.logoFirefox)?.withRenderingMode(.alwaysTemplate)
+         */
+        $0.image = UIImage(named: SummarizeController.ecosiaLoadingLogoName)?.withRenderingMode(.alwaysOriginal)
         $0.contentMode = .scaleAspectFit
     }
     private lazy var loadingStackView: UIStackView = .build {

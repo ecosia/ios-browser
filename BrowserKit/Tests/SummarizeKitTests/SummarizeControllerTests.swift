@@ -190,6 +190,12 @@ final class SummarizeControllerTests: XCTestCase {
         XCTAssertEqual(viewModel.logTosStatusCalled, 1)
     }
 
+    // Ecosia: The loading screen shows Ecosia's logo ball, not Firefox's fox (MOB-5372)
+    func test_loadingLogo_isEcosiaLogo() {
+        XCTAssertEqual(SummarizeController.ecosiaLoadingLogoName, "ecosiaHomeHeaderLogoBall")
+        XCTAssertNotEqual(SummarizeController.ecosiaLoadingLogoName, StandardImageIdentifiers.Large.logoFirefox)
+    }
+
     private func createSubject(
         isTosAccepted: Bool = false,
         onSummaryDisplayed: @escaping () -> Void = {}

@@ -42,6 +42,11 @@ final class SummaryAIGradientThemeTests: XCTestCase {
         }
     }
 
+    /// The summary's loading screen shows this asset from the app bundle instead of Firefox's fox (MOB-5372).
+    func testLoadingLogoIsInTheAppBundle() {
+        XCTAssertNotNil(UIImage(named: "ecosiaHomeHeaderLogoBall"))
+    }
+
     private func aiStops(of theme: Theme) -> [UIColor] {
         let colors = theme.colors
         return [colors.gradientAIStrongStop1, colors.gradientAIStrongStop2, colors.gradientAIStrongStop3]
