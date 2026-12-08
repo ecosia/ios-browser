@@ -687,6 +687,8 @@ class BrowserViewController: UIViewController,
         updateAutoTranslatePromptConstraints()
         updateToolbarDisplay()
         addOrUpdateMaskViewIfNeeded()
+        // Ecosia: Add or remove the search backdrop if the bar moves while editing
+        updateKeyboardBackdrop(isSearchActive: searchController?.viewIfLoaded?.superview != nil)
 
         let action = GeneralBrowserMiddlewareAction(
             scrollOffset: scrollController.contentOffset,
@@ -2400,14 +2402,7 @@ class BrowserViewController: UIViewController,
         searchController.searchAccessPoint = pendingSearchAccessPoint ?? .default
 
         // Ecosia: Restore the backdrop so the page doesn't show through the translucent bars while editing
-        if isBottomSearchBar, keyboardBackdrop == nil {
-            let backdrop = UIView()
-            backdrop.backgroundColor = currentTheme().colors.layer1
-            view.insertSubview(backdrop, belowSubview: overKeyboardContainer)
-            setupKeyboardBackdropConstraints(for: backdrop)
-            keyboardBackdrop = backdrop
-            view.bringSubviewToFront(bottomContainer)
-        }
+        updateKeyboardBackdrop(isSearchActive: true)
 
         // If searchController is already presented only update the bottom anchor
         // based in `bottomSearchBar` position
@@ -2452,6 +2447,22 @@ class BrowserViewController: UIViewController,
         searchControllerBottomConstraint?.isActive = true
     }
 
+    // Ecosia: The backdrop is only there while editing with the bottom search bar
+    private func updateKeyboardBackdrop(isSearchActive: Bool) {
+        guard isSearchActive, isBottomSearchBar else {
+            keyboardBackdrop?.removeFromSuperview()
+            keyboardBackdrop = nil
+            return
+        }
+        guard keyboardBackdrop == nil else { return }
+        let backdrop = UIView()
+        backdrop.backgroundColor = currentTheme().colors.layer1
+        view.insertSubview(backdrop, belowSubview: overKeyboardContainer)
+        setupKeyboardBackdropConstraints(for: backdrop)
+        keyboardBackdrop = backdrop
+        view.bringSubviewToFront(bottomContainer)
+    }
+
     private func setupKeyboardBackdropConstraints(for backdrop: UIView?) {
         guard let backdrop else { return }
         backdrop.translatesAutoresizingMaskIntoConstraints = false
@@ -2472,8 +2483,7 @@ class BrowserViewController: UIViewController,
         searchControllerBottomConstraint = nil
 
         // Ecosia: Remove the backdrop added in showSearchController
-        keyboardBackdrop?.removeFromSuperview()
-        keyboardBackdrop = nil
+        updateKeyboardBackdrop(isSearchActive: false)
 
         contentContainer.accessibilityElementsHidden = false
     }

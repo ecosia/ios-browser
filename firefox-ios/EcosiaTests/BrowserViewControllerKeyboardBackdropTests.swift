@@ -74,6 +74,35 @@ final class BrowserViewControllerKeyboardBackdropTests: XCTestCase {
         XCTAssertNil(backdrop.superview)
     }
 
+    func testSearchBarMovesToTop_whileEditing_removesBackdrop() throws {
+        let subject = createSubject(isBottomSearchBar: true)
+        subject.showSearchController()
+        let backdrop = try XCTUnwrap(subject.keyboardBackdrop)
+
+        subject.searchBarPositionDidChange(newSearchBarPosition: .top)
+
+        XCTAssertNil(subject.keyboardBackdrop)
+        XCTAssertNil(backdrop.superview)
+    }
+
+    func testSearchBarMovesToBottom_whileEditing_addsBackdrop() {
+        let subject = createSubject(isBottomSearchBar: false)
+        subject.showSearchController()
+        XCTAssertNil(subject.keyboardBackdrop)
+
+        subject.searchBarPositionDidChange(newSearchBarPosition: .bottom)
+
+        XCTAssertNotNil(subject.keyboardBackdrop?.superview)
+    }
+
+    func testSearchBarMovesToBottom_notEditing_addsNoBackdrop() {
+        let subject = createSubject(isBottomSearchBar: false)
+
+        subject.searchBarPositionDidChange(newSearchBarPosition: .bottom)
+
+        XCTAssertNil(subject.keyboardBackdrop)
+    }
+
     private func createSubject(isBottomSearchBar: Bool) -> BrowserViewController {
         // A mock centre keeps the BVC's own search bar position post from reaching handlers after tearDown
         let subject = BrowserViewController(profile: profile,
