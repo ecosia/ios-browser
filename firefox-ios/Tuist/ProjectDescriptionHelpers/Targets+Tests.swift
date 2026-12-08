@@ -348,6 +348,8 @@ public enum TestTargets {
                 .package(product: "SnowplowTracker"),
                 .package(product: "TabDataStore"),
                 .package(product: "ToolbarKit"),
+                // Ecosia: VPNServerListTests stubs a VPN server manager, whose API uses VPNKit's types
+                .package(product: "VPNKit"),
                 .package(product: "ViewInspector"),
             ],
             settings: .settings(base: appHostedTestSettings)
