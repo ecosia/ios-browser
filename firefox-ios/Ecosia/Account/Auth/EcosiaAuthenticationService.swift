@@ -272,7 +272,9 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
      */
     public func retrieveStoredCredentials() async {
         do {
-            let credentials = try await auth0Provider.retrieveCredentials()
+            let credentials = try await TokenSpendTracker.$trigger.withValue("launch") {
+                try await auth0Provider.retrieveCredentials()
+            }
             setupTokensWithCredentials(credentials, settingLoggedInStateTo: true, source: .stored)
             if !skipUserInfoFetch {
                 await fetchUserInfoFromAuth0(accessToken: credentials.accessToken)
@@ -298,20 +300,39 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
      Does nothing if there is no refresh token to renew with.
 
      - Note: This method will update the credential properties with the new tokens upon successful renewal.
+       If Auth0 rejects the refresh token, it logs out natively, since the session can't be recovered.
+     - Parameter trigger: What requested the renewal, reported if Auth0 rejects the refresh token.
      */
-    public func renewCredentials() async throws {
+    public func renewCredentials(trigger: String = "forcedRenew") async throws {
         guard auth0Provider.canRenewCredentials() else {
             EcosiaLogger.auth.info("No renewable credentials available")
             return
         }
 
         do {
-            let credentials = try await auth0Provider.renewCredentials()
+            let credentials = try await TokenSpendTracker.$trigger.withValue(trigger) {
+                try await auth0Provider.renewCredentials()
+            }
             setupTokensWithCredentials(credentials, settingLoggedInStateTo: true, source: .renew)
             EcosiaLogger.auth.info("Renewed credentials successfully")
         } catch {
-            EcosiaLogger.auth.error("Failed to renew credentials: \(error)")
+            // Expected once the refresh token is revoked or gone, or the user is deleted, so not a Sentry error
+            if error.isRefreshTokenRejection {
+                EcosiaLogger.auth.notice("Refresh token rejected by the renewal, logging out: \(error)")
+                await logOutAfterRefreshTokenRejection()
+            } else {
+                EcosiaLogger.auth.error("Failed to renew credentials: \(error)")
+            }
             throw AuthError.credentialsRenewalFailed(error)
+        }
+    }
+
+    private func logOutAfterRefreshTokenRejection() async {
+        guard isLoggedIn, !isLoggingOut else { return }
+        do {
+            try await logout(triggerWebLogout: false)
+        } catch {
+            EcosiaLogger.auth.error("Logout after refresh token rejection failed: \(error)")
         }
     }
 
@@ -410,9 +431,11 @@ extension EcosiaAuthenticationService {
      
      - User must be logged in (`isLoggedIn` must be `true`)
      - The auth provider must support SSO credential retrieval
+
+     - Parameter trigger: What requested the transfer, reported if Auth0 rejects the refresh token.
      */
     @discardableResult
-    public func getSessionTransferToken() async -> SessionTransferTokenResult {
+    public func getSessionTransferToken(trigger: String = "sso") async -> SessionTransferTokenResult {
         guard isLoggedIn else {
             EcosiaLogger.auth.notice("Cannot get session transfer token - user not logged in")
             return .unavailable
@@ -422,7 +445,9 @@ extension EcosiaAuthenticationService {
             return .unavailable
         }
         do {
-            ssoCredentials = try await authProvider.getSSOCredentials()
+            ssoCredentials = try await TokenSpendTracker.$trigger.withValue(trigger) {
+                try await authProvider.getSSOCredentials()
+            }
             EcosiaLogger.session.info("Retrieved session transfer token for SSO")
             return .retrieved
         } catch {
@@ -510,8 +535,6 @@ extension EcosiaAuthenticationService {
      -   fromCredentialRetrieval: Whether this is from credential retrieval (for state loaded)
      */
     private func dispatchAuthStateChange(isLoggedIn: Bool, fromCredentialRetrieval: Bool, accountOrigin: AccountOrigin? = nil) async {
-        hasResolvedAuthState = true
-
         // Determine the correct action type
         let actionType: EcosiaAuthActionType
         if fromCredentialRetrieval {
@@ -525,6 +548,7 @@ extension EcosiaAuthenticationService {
         if !isLoggedIn {
             clearLoggedInImpactCacheIfNeeded(actionType: actionType)
         }
+        hasResolvedAuthState = true
 
         // Dispatch to the new state management system
         EcosiaBrowserWindowAuthManager.shared.dispatchAuthState(isLoggedIn: isLoggedIn, actionType: actionType, accountOrigin: accountOrigin)
