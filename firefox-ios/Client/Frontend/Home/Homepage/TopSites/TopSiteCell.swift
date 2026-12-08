@@ -102,6 +102,7 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
     // Ecosia: Firefox's tile + label layout vs. the label-less NTP tile
     private var ecosiaDefaultLayoutConstraints: [NSLayoutConstraint] = []
     private var ecosiaGlassLayoutConstraints: [NSLayoutConstraint] = []
+    private var ecosiaPinConstraints: [NSLayoutConstraint] = []
     // Ecosia: When true, always use the NTP glass style regardless of Firefox wallpaper state.
     // Set by Ecosia cell configuration since Ecosia always shows an NTP background image.
     var ecosiaGlassStyleEnabled: Bool = false {
@@ -285,8 +286,10 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
             addShortcutImageView.widthAnchor.constraint(equalToConstant: UX.addShortcutIconSize.width),
             addShortcutImageView.heightAnchor.constraint(equalToConstant: UX.addShortcutIconSize.height),
 
+            /* Ecosia: Pin position moved to ecosiaPinConstraints so the glass tile can inset it
             pinImageView.topAnchor.constraint(equalTo: rootContainer.topAnchor),
             pinImageView.leadingAnchor.constraint(equalTo: rootContainer.leadingAnchor),
+            */
             pinImageView.widthAnchor.constraint(equalToConstant: UX.pinIconSize.width),
             pinImageView.heightAnchor.constraint(equalToConstant: UX.pinIconSize.height),
         ])
@@ -298,6 +301,13 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
             imageView.bottomAnchor.constraint(equalTo: rootContainer.bottomAnchor),
         ]
         NSLayoutConstraint.activate(imageViewConstraints)
+
+        // Ecosia: Pin position, inset by adjustBlur on the glass tile
+        ecosiaPinConstraints = [
+            pinImageView.topAnchor.constraint(equalTo: rootContainer.topAnchor),
+            pinImageView.leadingAnchor.constraint(equalTo: rootContainer.leadingAnchor),
+        ]
+        NSLayoutConstraint.activate(ecosiaPinConstraints)
 
         // Ecosia: Build both layouts and activate the one matching the current style
         ecosiaDefaultLayoutConstraints = [
@@ -391,7 +401,10 @@ extension TopSiteCell: ThemeApplicable {
         } else {
             selectedOverlay.backgroundColor = theme.colors.layer5Hover.withAlphaComponent(0.25)
         }
+        /* Ecosia: The secondary icon colour disappears on the dark glass tile
         pinImageView.tintColor = theme.colors.iconSecondary
+        */
+        pinImageView.tintColor = ecosiaGlassStyleEnabled ? .white : theme.colors.iconSecondary
         addShortcutImageView.tintColor = theme.colors.iconPrimary
 
         adjustBlur(theme: theme)
@@ -447,6 +460,8 @@ extension TopSiteCell: Blurrable {
                 }
             }
             imageView.layer.cornerRadius = isTablet ? EcosiaUX.tabletIconCornerRadius : EcosiaUX.glassIconCornerRadius
+            // Ecosia: Keep the pin inside the tile's clipped rounded corner
+            ecosiaPinConstraints.forEach { $0.constant = EcosiaUX.glassPinInset }
             if isTablet {
                 // Ecosia: White plate between the tint and the favicon, as in the tablet design
                 let plateView = UIView()
@@ -470,6 +485,7 @@ extension TopSiteCell: Blurrable {
             rootContainer.layer.borderWidth = 0
             rootContainer.clipsToBounds = false
             imageViewConstraints.forEach { $0.constant = 0 }
+            ecosiaPinConstraints.forEach { $0.constant = 0 }
             imageView.layer.cornerRadius = 0
             setupShadow(theme: theme)
         }
