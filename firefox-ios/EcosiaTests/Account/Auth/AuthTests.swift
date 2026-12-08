@@ -740,6 +740,23 @@ final class AuthTests: XCTestCase {
         XCTAssertEqual(mockProvider.clearSessionCallCount, 0)
     }
 
+    func testRetrieveStoredCredentials_whenRejectedAndClearFails_stillResolvesLoggedOut() async {
+        await waitForInitCredentialRetrieval()
+        mockProvider.clearCredentialsCallCount = 0
+        mockProvider.clearCredentialsResult = false
+        mockProvider.shouldFailRetrieveCredentials = true
+        mockProvider.mockError = AuthenticationError(
+            info: ["error": "invalid_grant", "error_description": "Unknown or invalid refresh token."],
+            statusCode: 403
+        )
+
+        await auth.retrieveStoredCredentials()
+
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 1)
+        XCTAssertFalse(auth.isLoggedIn)
+        XCTAssertTrue(auth.hasResolvedAuthState)
+    }
+
     func testRetrieveStoredCredentials_whenNetworkFails_keepsStoredCredentials() async {
         await waitForInitCredentialRetrieval()
         mockProvider.clearCredentialsCallCount = 0
