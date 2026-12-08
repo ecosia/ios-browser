@@ -93,7 +93,7 @@ public final class FileUploadService: Sendable {
             } catch Error.unexpectedResponse(let response) where response.step == .presign && response.statusCode == 401 {
                 // The token can expire while the picker is open: renew once and retry, like `AccountsService` does.
                 log(.info, "Presign rejected the access token, renewing credentials and retrying once")
-                try await authenticationService.renewCredentials()
+                try await authenticationService.renewCredentials(trigger: "fileUpload401")
                 fileId = try await uploadWithCurrentAccessToken(file, authSessionCookie: authSessionCookie)
             }
             log(.info, "Upload succeeded fileId=\(fileId)")
