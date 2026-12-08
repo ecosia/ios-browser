@@ -28,11 +28,27 @@ final class AboutLicenseHandler: InternalSchemeResponse {
     func response(forRequest request: URLRequest, useOldErrorPage: Bool = false) -> (URLResponse, Data)? {
         guard let url = request.url else { return nil }
         let response = InternalSchemeHandler.response(forUrl: url)
+        /* Ecosia: Style the generated acknowledgements page, which has no viewport or CSS
         guard let path = Bundle.main.path(forResource: "Licenses", ofType: "html"),
               let html = try? String(contentsOfFile: path, encoding: .utf8),
               let data = html.data(using: .utf8)
         else { return nil }
+         */
+        guard let path = Bundle.main.path(forResource: "Licenses", ofType: "html"),
+              let html = try? String(contentsOfFile: path, encoding: .utf8),
+              let data = html.replacingOccurrences(of: "</head>", with: "\(Self.ecosiaStyle)</head>").data(using: .utf8)
+        else { return nil }
 
         return (response, data)
     }
+
+    // Ecosia: Readable text on a phone, in the spirit of main's hand-written Licenses page
+    private static let ecosiaStyle = """
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+        body { font-family: -apple-system, sans-serif; margin: 16px; overflow-wrap: break-word; }
+        h2 { margin: 24px 0 8px; }
+        pre { font-size: 12px; white-space: pre-wrap; }
+        </style>
+        """
 }
