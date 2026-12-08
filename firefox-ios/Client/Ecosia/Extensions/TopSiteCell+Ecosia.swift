@@ -11,6 +11,8 @@ extension TopSiteCell {
         static let glassIconSize: CGFloat = 36
         static let glassIconInset: CGFloat = (UX.imageBackgroundSize.width - glassIconSize) / 2
         static let glassIconCornerRadius: CGFloat = 8
+        /// Pin offset from the tile's top-left, clear of the rounded corner
+        static let glassPinInset: CGFloat = 5
         /// Identifies the dark-tint overlay added by the glass style
         static let glassTintTag: Int = 9953
 
