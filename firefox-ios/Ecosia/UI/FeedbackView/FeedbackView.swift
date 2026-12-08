@@ -23,7 +23,7 @@ public struct FeedbackView: View {
     var onFeedbackSubmitted: (() -> Void)?
 
     // Layout constants
-    struct UX {
+    enum UX {
         static let cornerRadius: CGFloat = .ecosia.borderRadius._l
         static let buttonCornerRadius: CGFloat = 25
         static let textEditorHeight: CGFloat = 200

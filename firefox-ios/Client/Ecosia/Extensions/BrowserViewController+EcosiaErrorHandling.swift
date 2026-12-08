@@ -12,7 +12,7 @@ private enum EcosiaErrorToastContainerUX {
     static let displayDuration: TimeInterval = 4.5
 }
 
-private struct EcosiaErrorToastAssociatedKeys {
+private enum EcosiaErrorToastAssociatedKeys {
     nonisolated(unsafe) static var container: UInt8 = 0
 }
 

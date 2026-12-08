@@ -69,10 +69,25 @@ final class FeatureConfigurationTests: XCTestCase {
 
     func testQuickAnswersAreOff() {
         XCTAssertFalse(isEnabled(.quickAnswers), "Quick Answers are not part of Ecosia")
+        XCTAssertFalse(isEnabled(.quickAnswersReturnToAnswer), "No pill back to a Quick Answers session")
     }
 
+    /// 162.0 turned VPN, its onboarding sheet and its leak-guard toast on in beta.
     func testVPNIsOff() {
         XCTAssertFalse(isEnabled(.vpnFeature), "VPN is not part of Ecosia")
+        XCTAssertFalse(isEnabled(.vpnOnboardingSheet), "No VPN onboarding sheet on websites")
+        XCTAssertFalse(isEnabled(.vpnLeakGuardToast), "No VPN leak-guard toast")
+    }
+
+    /// A Firefox-branded game behind a long press on the homepage logo, on in developer upstream (162.0).
+    func testFoxDashIsOff() {
+        XCTAssertFalse(isEnabled(.foxDash), "Fox Dash is a Firefox game, not part of Ecosia")
+    }
+
+    /// Mozilla's Terms of Use sheet at launch, on in developer upstream since 161.1.
+    func testTermsOfUsePromptIsOff() {
+        XCTAssertFalse(isEnabled(.touFeature), "No Mozilla Terms of Use prompt")
+        XCTAssertFalse(isEnabled(.touNotificationRedesign), "No Mozilla Terms of Use prompt")
     }
 
     /// The ad blocker's list hides the ads on Ecosia's own search results, which fund tree planting.

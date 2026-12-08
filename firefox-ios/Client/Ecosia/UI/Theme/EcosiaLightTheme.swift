@@ -117,9 +117,12 @@ class EcosiaLightColourPalette: EcosiaThemeColourPalette {
     var gradientOnboardingStop2: UIColor { fallbackTheme.colors.gradientOnboardingStop2 }
     var gradientOnboardingStop3: UIColor { fallbackTheme.colors.gradientOnboardingStop3 }
     var gradientOnboardingStop4: UIColor { fallbackTheme.colors.gradientOnboardingStop4 }
-    var gradientAIStrongStop1: UIColor { fallbackTheme.colors.gradientAIStrongStop1 }
-    var gradientAIStrongStop2: UIColor { fallbackTheme.colors.gradientAIStrongStop2 }
-    var gradientAIStrongStop3: UIColor { fallbackTheme.colors.gradientAIStrongStop3 }
+    // The AI gradient of the page summary (loading screen, answer card and border, Firefox 161.0's restyle) in
+    // Ecosia's colours instead of Firefox violet, pink and yellow (Dario, 2026-12-07, MOB-5371). Quick Answers, the
+    // VPN sheet and Firefox's onboarding read it too, and none of them is shown.
+    var gradientAIStrongStop1: UIColor { EcosiaColor.Green50 }
+    var gradientAIStrongStop2: UIColor { ecosia.brandFeatured }
+    var gradientAIStrongStop3: UIColor { ecosia.brandImpact }
 
     var faviconLetterColorSet: FaviconLetterColorSet { fallbackTheme.colors.faviconLetterColorSet }
 
@@ -141,13 +144,40 @@ class EcosiaLightColourPalette: EcosiaThemeColourPalette {
     var gradient: Gradient { fallbackTheme.colors.gradient }
     var gradientAccent: Gradient { fallbackTheme.colors.gradientAccent }
     var gradientAccentSubtle: Gradient { fallbackTheme.colors.gradientAccentSubtle }
-    var gradientAIStrong: Gradient { fallbackTheme.colors.gradientAIStrong }
+    var gradientAIStrong: Gradient {
+        Gradient(colors: [gradientAIStrongStop1, gradientAIStrongStop2, gradientAIStrongStop3])
+    }
     var gradientBorder: Gradient { fallbackTheme.colors.gradientBorder }
     var gradientPrivacy: Gradient { fallbackTheme.colors.gradientPrivacy }
     var gradientPrivacyMask: Gradient { fallbackTheme.colors.gradientPrivacyMask }
     var gradientWidgetSurface: Gradient { fallbackTheme.colors.gradientWidgetSurface }
     var gradientWidgetSurfaceStandard: Gradient { fallbackTheme.colors.gradientWidgetSurfaceStandard }
     var gradientWidgetSurfacePrivate: Gradient { fallbackTheme.colors.gradientWidgetSurfacePrivate }
+
+    // MARK: - Tab Groups
+    // Tab groups (Firefox 161.0) have no UI yet and their flag is off on every channel. Like the Nova tokens,
+    // these delegate to the Firefox fallback theme until Ecosia decides on tab groups.
+    var layerTabGroupGlassTint: UIColor { fallbackTheme.colors.layerTabGroupGlassTint }
+    var gradientTabBorderYellow: Gradient { fallbackTheme.colors.gradientTabBorderYellow }
+    var gradientTabBorderOrange: Gradient { fallbackTheme.colors.gradientTabBorderOrange }
+    var gradientTabBorderRed: Gradient { fallbackTheme.colors.gradientTabBorderRed }
+    var gradientTabBorderPink: Gradient { fallbackTheme.colors.gradientTabBorderPink }
+    var gradientTabBorderPurple: Gradient { fallbackTheme.colors.gradientTabBorderPurple }
+    var gradientTabBorderBlue: Gradient { fallbackTheme.colors.gradientTabBorderBlue }
+    var gradientTabBorderCyan: Gradient { fallbackTheme.colors.gradientTabBorderCyan }
+    var gradientTabBorderGreen: Gradient { fallbackTheme.colors.gradientTabBorderGreen }
+    var gradientTabBorderGrey: Gradient { fallbackTheme.colors.gradientTabBorderGrey }
+    var gradientTabBorderNoColor: Gradient { fallbackTheme.colors.gradientTabBorderNoColor }
+    var tabGroupYellow: UIColor { fallbackTheme.colors.tabGroupYellow }
+    var tabGroupOrange: UIColor { fallbackTheme.colors.tabGroupOrange }
+    var tabGroupRed: UIColor { fallbackTheme.colors.tabGroupRed }
+    var tabGroupPink: UIColor { fallbackTheme.colors.tabGroupPink }
+    var tabGroupPurple: UIColor { fallbackTheme.colors.tabGroupPurple }
+    var tabGroupBlue: UIColor { fallbackTheme.colors.tabGroupBlue }
+    var tabGroupCyan: UIColor { fallbackTheme.colors.tabGroupCyan }
+    var tabGroupGreen: UIColor { fallbackTheme.colors.tabGroupGreen }
+    var tabGroupGrey: UIColor { fallbackTheme.colors.tabGroupGrey }
+    var tabGroupNoColor: UIColor { fallbackTheme.colors.tabGroupNoColor }
 }
 
 private struct EcosiaLightSemanticColors: EcosiaSemanticColors {

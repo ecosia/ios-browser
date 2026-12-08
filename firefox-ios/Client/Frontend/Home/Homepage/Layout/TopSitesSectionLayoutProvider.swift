@@ -5,8 +5,8 @@
 import Foundation
 
 @MainActor
-struct TopSitesSectionLayoutProvider {
-    struct UX {
+enum TopSitesSectionLayoutProvider {
+    enum UX {
         static let estimatedCellSize = CGSize(width: 85, height: 94)
         /* Ecosia: Always show exactly 5 shortcuts in a single row (MOB-5080)
         static let minCards = 4

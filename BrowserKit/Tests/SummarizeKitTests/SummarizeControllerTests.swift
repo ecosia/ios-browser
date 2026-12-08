@@ -58,9 +58,7 @@ final class SummarizeControllerTests: XCTestCase {
         ),
         brandView: BrandViewConfiguration(
             brandLabel: "",
-            brandLabelA11yId: "",
-            brandImage: nil,
-            brandImageA11yId: ""
+            brandLabelA11yId: ""
         ),
         closeButton: CloseButtonViewModel(a11yLabel: "", a11yIdentifier: ""),
         errorMessages: LocalizedErrorsViewConfiguration(
@@ -143,6 +141,15 @@ final class SummarizeControllerTests: XCTestCase {
         XCTAssertTrue(onSummarizeDisplayCalled)
     }
 
+    func test_viewDidLoad_closeButtonIsOnTheLeading() {
+        let subject = createSubject()
+
+        _ = subject.view
+
+        XCTAssertNotNil(subject.navigationItem.leftBarButtonItem)
+        XCTAssertNil(subject.navigationItem.rightBarButtonItem)
+    }
+
     func test_viewDidAppear() {
         let subject = createSubject()
 
@@ -181,6 +188,12 @@ final class SummarizeControllerTests: XCTestCase {
         XCTAssertEqual(navigationHandler.dismissSummaryCalled, 1)
         XCTAssertEqual(viewModel.closeSummariationCalled, 1)
         XCTAssertEqual(viewModel.logTosStatusCalled, 1)
+    }
+
+    // Ecosia: The loading screen shows Ecosia's logo ball, not Firefox's fox (MOB-5372)
+    func test_loadingLogo_isEcosiaLogo() {
+        XCTAssertEqual(SummarizeController.ecosiaLoadingLogoName, "ecosiaHomeHeaderLogoBall")
+        XCTAssertNotEqual(SummarizeController.ecosiaLoadingLogoName, StandardImageIdentifiers.Large.logoFirefox)
     }
 
     private func createSubject(

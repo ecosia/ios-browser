@@ -1,6 +1,6 @@
 # AI features kept from Firefox
 
-Translations, on-device page summaries and the AI controls hub, which Ecosia keeps (diary 160.md, "Product decisions now in force"). The hub shows only translations and summaries; AI-free searching switches them off.
+Translations, on-device page summaries and the AI controls hub, which Ecosia keeps (diary 162.md, "Product decisions now in force"). The hub shows only translations and summaries; AI-free searching switches them off.
 
 Covers:
 - `firefox-ios/Client/Frontend/Translations/`
@@ -45,7 +45,7 @@ Translating a page works.
 2. Choose German if asked; wait up to 60 seconds. Screenshot.
 3. Tap the translate button again and show the original.
 
-**Expect:** the article text turns German, then back to English. "Translation timed out" is a fail (diary 160.md, 2026-11-01: the engine page wasn't bundled).
+**Expect:** the article text turns German, then back to English. "Translation timed out" is a fail (diary 162.md, 2026-11-01: the engine page wasn't bundled).
 
 ## ai-features.translation-speed
 p2 · human: translation speed and model download on a real device

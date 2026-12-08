@@ -4,7 +4,7 @@
 
 import Foundation
 
-public struct EcosiaAuthRedirector {
+public enum EcosiaAuthRedirector {
 
     private static let returnToParameterName = "returnTo"
 

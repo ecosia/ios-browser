@@ -14,7 +14,7 @@ public struct BalanceIncrementAnimationView: View {
     @State private var scale: CGFloat = 0.5
     @State private var theme = BalanceIncrementAnimationViewTheme()
 
-    private struct UX {
+    private enum UX {
         static let springResponse: Double = 0.5
         static let springDampingFraction: Double = 0.6
         static let appearDelay: TimeInterval = 0.3

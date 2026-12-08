@@ -30,7 +30,7 @@ extension StoreTestUtility {
 }
 
 /// Utility class used when replacing the global store for testing purposes
-class StoreTestUtilityHelper {
+enum StoreTestUtilityHelper {
     // Ecosia: Firefox wraps every body in this file in `#if MOCKABLE_STORE`. That condition is evaluated
     // for the test target, which Ecosia's Tuist settings don't define it for, so the guards would compile
     // the bodies away and silently leave the production store in place — the bodies here are unguarded.

@@ -19,7 +19,7 @@ protocol EcosiaFindInPageBarDelegate: AnyObject {
 /// You can find the Firefox original view in Client/Frontend/Browser/FindInPageBar (removed from Target since no longer used)
 @MainActor
 final class EcosiaFindInPageBar: UIView, ThemeApplicable {
-    private struct UX {
+    private enum UX {
         static let barHeight: CGFloat = 60
         static let searchViewTopBottomSpacing: CGFloat = 8
         static let searchViewLeadingOffset = 16

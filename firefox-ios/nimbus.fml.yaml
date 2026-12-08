@@ -34,6 +34,7 @@ include:
   - nimbus-features/downloadLiveActivitiesFeature.yaml
   - nimbus-features/firefoxJpGuideDefaultSite.yaml
   - nimbus-features/firefoxSuggestFeature.yaml
+  - nimbus-features/foxDashFeature.yaml
   - nimbus-features/gleanServerKnobs.yaml
   - nimbus-features/googleLensFeature.yaml
   - nimbus-features/homepageRedesignFeature.yaml
@@ -62,6 +63,8 @@ include:
   - nimbus-features/summarizerAppAttestAuthFeature.yaml
   - nimbus-features/summarizerLanguageExpansionFeature.yaml
   - nimbus-features/summarizerPermissiveGuardrailsFeature.yaml
+  - nimbus-features/syncStringUpdatesFeature.yaml
+  - nimbus-features/tabGroupsFeature.yaml
   - nimbus-features/tabScrollRefactorFeature.yaml
   - nimbus-features/tabTrayUIExperiments.yaml
   - nimbus-features/toolbarRefactorFeature.yaml

@@ -16,7 +16,7 @@ extension Notification.Name {
 }
 
 /// Keys for notification userInfo dictionaries
-public struct EcosiaAccountNotificationKeys {
+public enum EcosiaAccountNotificationKeys {
     public static let progress = "progress"
     public static let level = "level"
     public static let newLevel = "newLevel"
@@ -24,7 +24,7 @@ public struct EcosiaAccountNotificationKeys {
 }
 
 /// Helper class for posting account progress notifications
-public final class EcosiaAccountNotificationCenter {
+public enum EcosiaAccountNotificationCenter {
 
     /// Posts a progress updated notification
     /// - Parameters:

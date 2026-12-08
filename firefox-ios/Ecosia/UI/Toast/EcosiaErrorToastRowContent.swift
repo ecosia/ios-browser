@@ -8,7 +8,7 @@ import Common
 /// One error toast row hosted in the overlapping z-stacked toast container.
 @available(iOS 16.0, *)
 public struct EcosiaErrorToastRowContent: View {
-    private struct UX {
+    private enum UX {
         static let cardMinHeight: CGFloat = 56
     }
 

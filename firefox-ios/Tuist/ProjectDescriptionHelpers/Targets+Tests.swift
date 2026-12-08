@@ -81,8 +81,6 @@ public enum TestTargets {
                 "firefox-ios-tests/Tests/ClientTests/image.png",
                 "firefox-ios-tests/Tests/ClientTests/image.gif",
                 "firefox-ios-tests/Tests/ClientTests/Frontend/Browser/SearchEngines/SearchEngineTestAssets.xcassets",
-                // Ecosia: StoreKit test configuration for AppAcquisitionProviderTests (160.1), bundled upstream
-                "firefox-ios-tests/Tests/ClientTests/Redownloads/AppAcquisition.storekit",
             ],
             dependencies: [
                 .package(product: "VPNKit"),
@@ -271,6 +269,8 @@ public enum TestTargets {
                 // Merino manager, so the mocks backing them have to be in this target too.
                 "firefox-ios-tests/Tests/ClientTests/Frontend/Browser/SearchEngines/MockSearchEngineProvider.swift",
                 "firefox-ios-tests/Tests/ClientTests/Frontend/Homepage/Mock/MockPocketManager.swift",
+                // Ecosia: 162.0's DependencyHelperMock registers a VPN manager
+                "firefox-ios-tests/Tests/ClientTests/Mocks/VPN/MockVPNManager.swift",
             ],
             resources: [
                 "EcosiaTests/SnapshotTests/environment.json",
@@ -316,6 +316,8 @@ public enum TestTargets {
                 // outside Mocks/, hence the explicit paths.
                 "firefox-ios-tests/Tests/ClientTests/Frontend/Browser/SearchEngines/MockSearchEngineProvider.swift",
                 "firefox-ios-tests/Tests/ClientTests/Frontend/Homepage/Mock/MockPocketManager.swift",
+                // Ecosia: 162.0's DependencyHelperMock registers a VPN manager
+                "firefox-ios-tests/Tests/ClientTests/Mocks/VPN/MockVPNManager.swift",
                 "firefox-ios-tests/Tests/ClientTests/Utils/StoreTestUtility.swift",
                 "firefox-ios-tests/Tests/ClientTests/Microsurvey/Mock/MockMicrosurveySurfaceManager.swift",
             ],
@@ -346,6 +348,8 @@ public enum TestTargets {
                 .package(product: "SnowplowTracker"),
                 .package(product: "TabDataStore"),
                 .package(product: "ToolbarKit"),
+                // Ecosia: VPNServerListTests stubs a VPN server manager, whose API uses VPNKit's types
+                .package(product: "VPNKit"),
                 .package(product: "ViewInspector"),
             ],
             settings: .settings(base: appHostedTestSettings)

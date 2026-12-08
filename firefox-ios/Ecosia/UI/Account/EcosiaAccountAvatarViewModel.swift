@@ -22,7 +22,7 @@ public final class EcosiaAccountAvatarViewModel: ObservableObject {
     private var levelUpObserver: NSObjectProtocol?
     private var previousSeedCount: Int = 0
 
-    private struct UX {
+    private enum UX {
         static let defaultProgress: Double = 0.25
         static let defaultLevel: Int = 1
         static let levelUpDuration: TimeInterval = 2.0

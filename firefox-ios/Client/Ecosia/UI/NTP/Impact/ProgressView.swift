@@ -4,7 +4,8 @@
 
 import Foundation
 
-final class ProgressView: UIView {
+// Named apart from SwiftUI's `ProgressView`, which it shadowed in the Client module (Firefox 162.0's VPN views).
+final class EcosiaProgressView: UIView {
     private var shapeLayer: CAShapeLayer { layer as! CAShapeLayer } // swiftlint:disable:this force_cast
 
     var value = Double(1) {

@@ -7,7 +7,7 @@ import Ecosia
 import Common
 
 /// Configuration for tab auto-close behavior
-struct TabAutoCloseConfig {
+enum TabAutoCloseConfig {
     /// Timeout for fallback closure if notification doesn't arrive
     static let fallbackTimeout: TimeInterval = 10.0
 

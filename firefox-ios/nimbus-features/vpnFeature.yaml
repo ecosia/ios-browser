@@ -1,6 +1,7 @@
 # The configuration for the vpnFeature feature
 features:
   vpn-feature:
+    no-lint: [MISSING_CONTACTS]
     description: >
       Configuration feature for VPN
     variables:
@@ -9,12 +10,32 @@ features:
           Whether or not this feature is enabled
         type: Boolean
         default: false
+      onboarding-sheet:
+        description: >
+          Shows the VPN onboarding sheet the first time a website is opened.
+        type: Boolean
+        default: false
+      leak-guard-toast:
+        description: >
+          Shows a toast when the proxy leak guard blocks content that would bypass the VPN.
+        type: Boolean
+        default: false
     defaults:
-      # Ecosia: VPN is not part of the Ecosia product; suppressed on every channel including
-      # developer, so no VPN entry point is ever reachable.
+      # Ecosia: VPN is not part of the Ecosia product. It is off on every channel, with release, beta and
+      # developer and both 162.0 variables listed, because 162.0 turned it on in beta and a channel left
+      # to upstream's value follows upstream (inventory 162.0, MOB-5372).
+      - channel: release
+        value:
+          enabled: false
+          onboarding-sheet: false
+          leak-guard-toast: false
       - channel: beta
         value:
           enabled: false
+          onboarding-sheet: false
+          leak-guard-toast: false
       - channel: developer
         value:
           enabled: false
+          onboarding-sheet: false
+          leak-guard-toast: false

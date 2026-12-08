@@ -64,7 +64,7 @@ public struct EcosiaAccountProgressAvatar: View {
         .frame(width: progressRingSize, height: progressRingSize)
     }
 
-    private struct UX {
+    private enum UX {
         static let strokeWidthRatio: CGFloat = 0.06
         static let sparkleContainerPadding: CGFloat = .ecosia.space._s
         static let sparkleSizeRatio: CGFloat = 0.2

@@ -10,7 +10,7 @@ public struct TextAnimationModifier: ViewModifier {
     let numericValue: Int
     let reduceMotionEnabled: Bool
 
-    private struct UX {
+    private enum UX {
         static let fallbackAnimationDuration: TimeInterval = 0.3
     }
 

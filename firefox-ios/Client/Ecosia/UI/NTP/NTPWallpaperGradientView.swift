@@ -12,7 +12,7 @@ import Common
 /// the toolbar area matches the toolbar and the fade never reaches past the omnibox.
 final class NTPWallpaperGradientView: UIView, ThemeApplicable {
 
-    struct UX {
+    enum UX {
         /// Figma's first stop: fully clear down to here.
         static let clearLocation: NSNumber = 0.31
         static let opaqueLocation: NSNumber = 1

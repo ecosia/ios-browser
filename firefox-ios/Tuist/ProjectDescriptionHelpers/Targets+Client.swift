@@ -82,7 +82,6 @@ public enum ClientTarget {
                 "Client/Assets/CC_Script/Helpers.ios.mjs",
                 "Client/Assets/CC_Script/HeuristicsRegExp.sys.mjs",
                 "Client/Assets/CC_Script/LabelUtils.sys.mjs",
-                "Client/Assets/CC_Script/LoginManager.shared.sys.mjs",
                 "Client/Assets/CC_Script/Overrides.ios.js",
                 "Client/Assets/CC_Script/bergamot-translator.js",
                 // Ecosia: 155.1 added `Client/Assets/reader-mode/` (fonts + Reader.css) alongside the
@@ -94,8 +93,14 @@ public enum ClientTarget {
                 // copies it there, as upstream's "Populate reader-mode script" phase does.
                 .glob(
                     pattern: "Client/Assets/**/*.{css,html,png,jpg,jpeg,pdf,otf,ttf}",
-                    excluding: ["Client/Assets/reader-mode/**"]
+                    // Ecosia: Firefox 162.0's Fox Dash has a `theme.css` in each of `themes/normal` and
+                    // `themes/christmas`, which would land flat in Client.app under one name. Upstream
+                    // copies `FoxDash` as a folder (`FoxDashViewController` loads `FoxDash/index.html`);
+                    // the folder reference below does the same.
+                    excluding: ["Client/Assets/reader-mode/**", "Client/Assets/FoxDash/**"]
                 ),
+                // Ecosia: Fox Dash as a folder, as upstream copies it (see the exclusion above).
+                .folderReference(path: "Client/Assets/FoxDash"),
                 "Client/Assets/*.js",
                 "Client/Assets/RemoteSettingsData/**/*.json",
                 "Client/ContentBlocker/TrackingProtectionStats.js",

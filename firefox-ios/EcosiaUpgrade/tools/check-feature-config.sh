@@ -68,6 +68,12 @@ decisions=(
   "CheckForReinstallsFeature enabled false Reinstall check out"
   "WallpaperEngagementSheetFeature enabled false Wallpaper engagement sheet out"
   "StartAtHomeFeature setting .afterFourHours Start screen: homepage after four hours"
+  "VpnFeature onboardingSheet false VPN out"
+  "VpnFeature leakGuardToast false VPN out"
+  "QuickAnswersFeature returnToAnswerEnabled false Quick Answers out"
+  "FoxDashFeature enabled false Fox Dash out"
+  "TouFeature status false Terms of Use prompt out"
+  "TouFeature enableNotificationRedesign false Terms of Use prompt out"
 )
 
 out=$(mktemp -d)

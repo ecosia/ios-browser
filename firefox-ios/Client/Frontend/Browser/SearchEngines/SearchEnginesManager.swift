@@ -8,7 +8,7 @@ import Foundation
 import Shared
 import Storage
 
-struct SearchEngineFlags {
+enum SearchEngineFlags {
     static var isSearchConfigV3Enabled: Bool {
         let flagProvider: FeatureFlagProviding = AppContainer.shared.resolve()
         let flag = flagProvider.isEnabled(.searchConfigV3)
@@ -34,7 +34,7 @@ protocol SearchEngineDelegate: AnyObject {
     func searchEnginesDidUpdate()
 }
 
-struct SearchEngineProviderFactory {
+enum SearchEngineProviderFactory {
     /* Ecosia: Use custom provider that ensures Ecosia is always the default. Computed rather
        than stored, since the choice depends on a flag that can change after launch.
     static let defaultSearchEngineProvider: SearchEngineProvider = ASSearchEngineProvider()

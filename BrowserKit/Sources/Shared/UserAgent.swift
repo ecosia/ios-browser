@@ -6,7 +6,7 @@ import Common
 import WebKit
 import UIKit
 
-open class UserAgent {
+public enum UserAgent {
     public static let uaBitSafari = "Safari/604.1"
     public static let uaBitMobile = "Mobile/15E148"
     public static let uaBitFx = "FxiOS/\(AppInfo.appVersion)"
@@ -160,7 +160,7 @@ private final class UserAgentConfiguration: @unchecked Sendable {
     }
 }
 
-struct CustomUserAgentConstant {
+enum CustomUserAgentConstant {
     private static let defaultMobileUA = UserAgentBuilder.defaultMobileUserAgent().userAgent()
     // Ecosia: Keep a Firefox mobile UA for domains that reject Ecosia's default UA.
     private static let defaultFirefoxMobileUA = UserAgentBuilder.defaultFirefoxMobileUserAgent().userAgent()

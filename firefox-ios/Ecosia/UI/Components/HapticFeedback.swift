@@ -6,7 +6,7 @@ import SwiftUI
 import UIKit
 
 /// Ecosia-owned wrapper for triggering impact haptic feedback.
-public struct HapticFeedback {
+public enum HapticFeedback {
     public static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
         UIImpactFeedbackGenerator(style: style).impactOccurred()
     }

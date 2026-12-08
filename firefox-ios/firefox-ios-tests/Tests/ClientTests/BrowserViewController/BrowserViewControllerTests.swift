@@ -8,6 +8,7 @@ import Storage
 import XCTest
 import Glean
 import Common
+import Redux
 import Shared
 
 @testable import Client
@@ -141,7 +142,8 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
         let actionCalled = try XCTUnwrap(mockStore.dispatchedActions[0] as? GeneralBrowserAction)
         let actionType = try XCTUnwrap(actionCalled.actionType as? GeneralBrowserActionType)
 
-        XCTAssertEqual(mockStore.dispatchedActions.count, 5)
+        XCTAssertEqual(mockStore.dispatchedActions.count, 4)
+        XCTAssertEqual(mockStore.dispatchedModernActions.count, 1)
         XCTAssertEqual(actionType, GeneralBrowserActionType.didSelectedTabChangeToHomepage)
     }
 
@@ -172,8 +174,8 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
 
         subject.searchEnginesDidUpdate()
 
-        let action = try XCTUnwrap(mockStore.dispatchedActions.first as? ToolbarAction)
-        XCTAssertEqual(action.actionType as? ToolbarActionType, ToolbarActionType.searchEngineDidChange)
+        let action = try XCTUnwrap(mockStore.dispatchedModernActions.first as? SearchSettingsModernAction)
+        XCTAssertEqual(action, .searchEngineDidChange)
     }
 
     // TODO(FXIOS-13126): Fix and uncomment this test
@@ -388,16 +390,21 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
 
     func test_tapOnHomepageSearchBarAction_withBVCState_triggersGeneralBrowserAction() throws {
         let subject = createSubject()
+        let navigationAction = NavigationBrowserAction(
+            navigationDestination: NavigationDestination(.homepageZeroSearch),
+            windowUUID: .XCTestDefaultUUID,
+            actionType: NavigationBrowserActionType.tapOnHomepageSearchBar
+        )
 
         let newState = BrowserViewControllerState.reducer.legacyReducer(
             BrowserViewControllerState(windowUUID: .XCTestDefaultUUID),
-            NavigationBrowserAction(
-                navigationDestination: NavigationDestination(.homepageZeroSearch),
-                windowUUID: .XCTestDefaultUUID,
-                actionType: NavigationBrowserActionType.tapOnHomepageSearchBar
-            )
+            navigationAction
         )
-        subject.newState(state: newState)
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: newState,
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         let actionCalled = try XCTUnwrap(
             mockStore.dispatchedActions.first(where: { $0 is GeneralBrowserAction }) as? GeneralBrowserAction
@@ -419,7 +426,11 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
                 actionType: ToolbarMiddlewareActionType.didTapButton
             )
         )
-        subject.newState(state: newState)
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: newState,
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         let actionCalled = try XCTUnwrap(
             mockStore.dispatchedActions.first(where: { $0 is GeneralBrowserAction }) as? GeneralBrowserAction
@@ -440,7 +451,11 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
                 actionType: ToolbarMiddlewareActionType.didTapButton
             )
         )
-        subject.newState(state: newState)
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: newState,
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         let didEnteredZeroSearchScreenDispatched = mockStore.dispatchedActions.contains { action in
             guard let action = action as? GeneralBrowserAction,
@@ -465,7 +480,11 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
                 actionType: ToolbarMiddlewareActionType.didTapButton
             )
         )
-        subject.newState(state: newState)
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: newState,
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         let didEnteredZeroSearchScreenDispatched = mockStore.dispatchedActions.contains { action in
             guard let action = action as? GeneralBrowserAction,
@@ -489,7 +508,11 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
                 actionType: ToolbarMiddlewareActionType.didTapButton
             )
         )
-        subject.newState(state: newState)
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: newState,
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         let didEnteredZeroSearchScreenDispatched = mockStore.dispatchedActions.contains { action in
             guard let action = action as? GeneralBrowserAction,
@@ -514,7 +537,11 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
                 actionType: GeneralBrowserActionType.showSummarizer
             )
         )
-        subject.newState(state: newState)
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: newState,
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         XCTAssertEqual(browserCoordinator.showSummarizePanelCalled, 1)
     }
@@ -610,7 +637,11 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
                                           actionType: GeneralBrowserActionType.addNewTab)
         let newState = BrowserViewControllerState.reducer.legacyReducer(
             BrowserViewControllerState(windowUUID: .XCTestDefaultUUID), action)
-        subject.newState(state: newState)
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: newState,
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         XCTAssertEqual(recordVisitManager.resetVisitCalled, 1)
         XCTAssertNil(recordVisitManager.lastVisitObservation)
@@ -682,7 +713,11 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
         setupSelectedTabWithReaderMode(url: URL(string: "https://example.com/article"), readerModeState: .active)
         subject.readerModeBar = ReaderModeBarView(frame: .zero)
 
-        subject.newState(state: BrowserViewControllerState(windowUUID: .XCTestDefaultUUID))
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: BrowserViewControllerState(windowUUID: .XCTestDefaultUUID),
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         XCTAssertNil(subject.readerModeBar)
     }
@@ -693,7 +728,11 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
             .encodeReaderModeURL(ReaderModeSchemeHandler.baseURL)
         setupSelectedTabWithReaderMode(url: readerModeURL, readerModeState: .available)
 
-        subject.newState(state: BrowserViewControllerState(windowUUID: .XCTestDefaultUUID))
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: BrowserViewControllerState(windowUUID: .XCTestDefaultUUID),
+            homepageSearchBarState: SearchBarState(windowUUID: .XCTestDefaultUUID)
+        )
+        subject.newState(state: lens)
 
         XCTAssertNotNil(subject.readerModeBar)
     }
@@ -791,24 +830,23 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
 
         subject.startNavigationButtonDoubleTapTimer()
 
-        XCTAssertNil(
-            mockStore.dispatchedActions.compactMap { $0 as? ToolbarAction }.first {
-                ($0.actionType as? ToolbarActionType) == .navigationButtonDoubleTapped
-            }
-        )
+        XCTAssertFalse(mockStore.dispatchedModernActions.contains(where: isNavigationButtonDoubleTapped))
     }
 
     @MainActor
-    func testStartNavigationButtonDoubleTapTimer_doubleTap_dispatchesDoubleTap() throws {
+    func testStartNavigationButtonDoubleTapTimer_doubleTap_dispatchesDoubleTap() {
         let subject = createSubject()
         subject.startNavigationButtonDoubleTapTimer()
         let firstScheduledTimer = subject.navigationHintDoubleTapTimer
         subject.startNavigationButtonDoubleTapTimer()
         firstScheduledTimer?.invalidate()
 
-        let action = try XCTUnwrap(mockStore.dispatchedActions.compactMap { $0 as? ToolbarAction }.last)
-        let actionType = try XCTUnwrap(action.actionType as? ToolbarActionType)
-        XCTAssertEqual(actionType, .navigationButtonDoubleTapped)
+        XCTAssertTrue(mockStore.dispatchedModernActions.contains(where: isNavigationButtonDoubleTapped))
+    }
+
+    private func isNavigationButtonDoubleTapped(_ action: ModernAction) -> Bool {
+        guard case .navigationHintAvailabilityChanged(let canShow) = action as? ToolbarModernAction else { return false }
+        return canShow
     }
 
     // MARK: - Key commands
@@ -838,6 +876,48 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
 
         XCTAssertTrue(tab1.tabDelegate === subject)
         XCTAssertTrue(tab2.tabDelegate === subject)
+    }
+
+    // MARK: - UI changes from Redux State updates
+
+    func testSearchBarState_setsCenterSearchVisibility_whenTrue() {
+        let isShowingCenterSearchBar = true
+        let homepageSearchBarState = SearchBarState(
+            windowUUID: .XCTestDefaultUUID,
+            isShowingCenterSearchBar: isShowingCenterSearchBar,
+            isHomepageVisible: true
+        )
+
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: BrowserViewControllerState(windowUUID: .XCTestDefaultUUID),
+            homepageSearchBarState: homepageSearchBarState
+        )
+
+        let subject = createSubject()
+
+        subject.newState(state: lens)
+
+        XCTAssertEqual(subject.addressToolbarContainer.isHidden, isShowingCenterSearchBar)
+    }
+
+    func testSearchBarState_setsCenterSearchVisibility_whenFalse() {
+        let isShowingCenterSearchBar = false
+        let homepageSearchBarState = SearchBarState(
+            windowUUID: .XCTestDefaultUUID,
+            isShowingCenterSearchBar: isShowingCenterSearchBar,
+            isHomepageVisible: true
+        )
+
+        let lens = BrowserViewControllerLens(
+            browserViewControllerState: BrowserViewControllerState(windowUUID: .XCTestDefaultUUID),
+            homepageSearchBarState: homepageSearchBarState
+        )
+
+        let subject = createSubject()
+
+        subject.newState(state: lens)
+
+        XCTAssertEqual(subject.addressToolbarContainer.isHidden, isShowingCenterSearchBar)
     }
 
     // MARK: - Private
@@ -872,37 +952,37 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
     }
 
     private func setupNimbusToolbarRefactorTesting(isEnabled: Bool) {
-        FxNimbus.shared.features.toolbarRefactorFeature.with { _, _ in
+        FxNimbus.shared.features.toolbarRefactorFeature.with { _ in
             return ToolbarRefactorFeature()
         }
     }
 
     private func setIsSwipingTabsEnabled(_ isEnabled: Bool) {
-        FxNimbus.shared.features.toolbarRefactorFeature.with { _, _ in
+        FxNimbus.shared.features.toolbarRefactorFeature.with { _ in
             return ToolbarRefactorFeature()
         }
     }
 
     private func setIsHostedSummarizerEnabled(_ isEnabled: Bool) {
-        FxNimbus.shared.features.hostedSummarizerFeature.with { _, _ in
+        FxNimbus.shared.features.hostedSummarizerFeature.with { _ in
             return HostedSummarizerFeature()
         }
     }
 
     private func setIsDeeplinkOptimizationRefactorEnabled(_ isEnabled: Bool) {
-        FxNimbus.shared.features.deeplinkOptimizationRefactorFeature.with { _, _ in
+        FxNimbus.shared.features.deeplinkOptimizationRefactorFeature.with { _ in
             return DeeplinkOptimizationRefactorFeature(enabled: isEnabled)
         }
     }
 
     private func setupSummarizedShakeGestureForTesting(isEnabled: Bool) {
-        FxNimbus.shared.features.hostedSummarizerFeature.with { _, _ in
+        FxNimbus.shared.features.hostedSummarizerFeature.with { _ in
             return HostedSummarizerFeature(enabled: isEnabled, shakeGesture: isEnabled)
         }
     }
 
     private func setupNimbusNativeErrorPageTesting(isEnabled: Bool) {
-        FxNimbus.shared.features.nativeErrorPageFeature.with { _, _ in
+        FxNimbus.shared.features.nativeErrorPageFeature.with { _ in
             return NativeErrorPageFeature(enabled: isEnabled)
         }
     }
@@ -914,14 +994,14 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
                 HomepageState(windowUUID: .XCTestDefaultUUID),
                 HomepageAction(
                     windowUUID: .XCTestDefaultUUID,
-                    actionType: HomepageActionType.initialize
+                    actionType: HomepageActionType.viewWillAppear
                 )
             )
         let newHomepageState = HomepageState
             .reducer.legacyReducer(
                 initialHomepageState,
                 HomepageAction(
-                    isSearchBarEnabled: true,
+                    isCenterSearchEnabled: true,
                     windowUUID: .XCTestDefaultUUID,
                     actionType: HomepageMiddlewareActionType.configuredSearchBar
                 )

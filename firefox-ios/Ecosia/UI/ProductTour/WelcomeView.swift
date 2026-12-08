@@ -9,7 +9,7 @@ import Common
 public struct WelcomeView: View {
 
     // MARK: - UX Constants
-    private struct UX {
+    private enum UX {
         static let logoWidth: CGFloat = 112
         static let logoHeight: CGFloat = 28
         static let logoContainerSpacing: CGFloat = 12

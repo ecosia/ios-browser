@@ -14,6 +14,7 @@ final class HomepageViewControllerTests: XCTestCase, StoreTestUtility, @unchecke
     var mockThemeManager: MockThemeManager?
     var mockStore: MockStoreForMiddleware<AppState>!
     var mockThrottler: MockThrottler!
+    var mockOverlayManager: MockOverlayModeManager!
     var homepageTabStateStore: HomepageTabStateStore!
 
     override func setUp() async throws {
@@ -25,6 +26,7 @@ final class HomepageViewControllerTests: XCTestCase, StoreTestUtility, @unchecke
 
     override func tearDown() async throws {
         homepageTabStateStore = nil
+        mockOverlayManager = nil
         mockThrottler = nil
         mockNotificationCenter = nil
         mockThemeManager = nil
@@ -157,7 +159,27 @@ final class HomepageViewControllerTests: XCTestCase, StoreTestUtility, @unchecke
                 $0 is ToolbarModernAction
             }) as? ToolbarModernAction
         )
-        XCTAssertEqual(actionCalled.description, ToolbarModernAction.cancelEditOnHomepage.description)
+        XCTAssertEqual(actionCalled.description, ToolbarModernAction.cancelEdit(url: nil).description)
+    }
+
+    func test_dismissKeyboard_whenInOverlayMode_cancelsEditing() {
+        let homepageVC = createSubject()
+        mockOverlayManager.stubbedInOverlayMode = true
+
+        homepageVC.dismissKeyboard()
+
+        XCTAssertEqual(mockOverlayManager.cancelEditingCallCount, 1)
+    }
+
+    func test_dismissKeyboard_whenNotInOverlayMode_doesNothing() {
+        let homepageVC = createSubject()
+        mockOverlayManager.stubbedInOverlayMode = false
+        mockStore.dispatchedModernActions.removeAll()
+
+        homepageVC.dismissKeyboard()
+
+        XCTAssertEqual(mockOverlayManager.cancelEditingCallCount, 0)
+        XCTAssertTrue(mockStore.dispatchedModernActions.isEmpty)
     }
 
     func test_traitCollectionDidChange_triggersHomepageAction() throws {
@@ -639,8 +661,9 @@ final class HomepageViewControllerTests: XCTestCase, StoreTestUtility, @unchecke
     ) -> HomepageViewController {
         let notificationCenter = MockNotificationCenter()
         let themeManager = MockThemeManager()
-        let mockOverlayManager = MockOverlayModeManager()
+        let overlayManager = MockOverlayModeManager()
         let throttler = MockThrottler()
+        mockOverlayManager = overlayManager
         mockNotificationCenter = notificationCenter
         mockThemeManager = themeManager
         mockThrottler = throttler
@@ -649,7 +672,7 @@ final class HomepageViewControllerTests: XCTestCase, StoreTestUtility, @unchecke
             themeManager: themeManager,
             tabManager: tabManager,
             homepageTabStateStore: homepageTabStateStore,
-            overlayManager: mockOverlayManager,
+            overlayManager: overlayManager,
             statusBarScrollDelegate: statusBarScrollDelegate,
             toastContainer: UIView(),
             notificationCenter: notificationCenter,
@@ -664,7 +687,7 @@ final class HomepageViewControllerTests: XCTestCase, StoreTestUtility, @unchecke
     }
 
     private func setupNimbusToolbarRefactorTesting(isEnabled: Bool) {
-        FxNimbus.shared.features.toolbarRefactorFeature.with { _, _ in
+        FxNimbus.shared.features.toolbarRefactorFeature.with { _ in
             return ToolbarRefactorFeature()
         }
     }
@@ -704,16 +727,16 @@ final class HomepageViewControllerTests: XCTestCase, StoreTestUtility, @unchecke
         XCTAssertNotNil(embeddedAddressBar)
     }
 
-    func test_viewDidLoad_withFlagEnabledAndBottomPosition_doesNotAddEmbeddedAddressBar() {
+    func test_viewDidLoad_withFlagEnabled_embeddedAddressBarStartsHidden() {
         let embeddedAddressBar = loadEmbeddedAddressBar(isFlagEnabled: true, position: .bottom)
 
-        XCTAssertNil(embeddedAddressBar)
+        XCTAssertEqual(embeddedAddressBar?.isHidden, true)
     }
 
-    func test_viewDidLoad_withFlagDisabledAndTopPosition_doesNotAddEmbeddedAddressBar() {
+    func test_viewDidLoad_withFlagDisabled_embeddedAddressBarStartsHidden() {
         let embeddedAddressBar = loadEmbeddedAddressBar(isFlagEnabled: false, position: .top)
 
-        XCTAssertNil(embeddedAddressBar)
+        XCTAssertEqual(embeddedAddressBar?.isHidden, true)
     }
 
     private func loadEmbeddedAddressBar(isFlagEnabled: Bool, position: SearchBarPosition) -> UIView? {

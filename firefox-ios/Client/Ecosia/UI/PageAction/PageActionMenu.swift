@@ -10,7 +10,7 @@ final class PageActionMenu: UIViewController, UIGestureRecognizerDelegate, Theme
 
     // MARK: - UX
 
-    struct UX {
+    enum UX {
         static let estimatedSectionHeaderHeight: CGFloat = 16
         static let shortcuts = "Shortcuts"
         static let rowHeight: CGFloat = 50

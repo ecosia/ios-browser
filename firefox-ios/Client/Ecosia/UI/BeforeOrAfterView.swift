@@ -115,7 +115,7 @@ final class BeforeOrAfterView: UIView, ThemeApplicable {
 }
 
 private final class Dot: UIVisualEffectView, ThemeApplicable {
-    struct UX {
+    enum UX {
         static let size: CGFloat = 20
         static let centerSize: CGFloat = 8
     }

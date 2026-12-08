@@ -666,8 +666,6 @@ extension TelemetryWrapper {
         case crashedLastLaunch = "crashed_last_launch"
         case cpuException = "cpu_exception"
         case hangException = "hang-exception"
-        case tabLossDetected = "tab_loss_detected"
-        case tabCountDiscrepancy = "tab_count_discrepancy"
         case webviewFail = "webview-fail"
         case webviewFailProvisional = "webview-fail-provisional"
         case webviewShowErrorPage = "webview-show-error-page"
@@ -1556,14 +1554,6 @@ extension TelemetryWrapper {
             break
         case(.information, .error, .app, .crashedLastLaunch, _):
             // GleanMetrics.AppErrors.crashedLastLaunch.record()
-            break
-        case(.information, .error, .app, .tabLossDetected, _):
-            // GleanMetrics.AppErrors.tabLossDetected.record()
-            break
-        // Ecosia: new upstream case, silenced to match its siblings in this block. Handling it
-        // explicitly keeps it out of the `default:` branch, which reports uninstrumented metrics.
-        case(.information, .error, .app, .tabCountDiscrepancy, _):
-            // GleanMetrics.AppErrors.tabCountDiscrepancy.record()
             break
         case(.information, .error, .app, .cpuException, let extras):
             /*

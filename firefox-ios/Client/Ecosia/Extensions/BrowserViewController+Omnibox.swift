@@ -614,7 +614,7 @@ extension BrowserViewController {
 
 // MARK: - Omnibox upload drawer & pickers
 
-private struct OmniboxUploadAssociatedKeys {
+private enum OmniboxUploadAssociatedKeys {
     /// Used only as opaque key for objc_getAssociatedObject; no shared mutable state.
     nonisolated(unsafe) static var pickerCoordinator: UInt8 = 0
     nonisolated(unsafe) static var attachmentCoordinator: UInt8 = 0

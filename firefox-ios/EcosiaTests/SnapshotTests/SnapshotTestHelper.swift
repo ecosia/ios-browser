@@ -19,7 +19,7 @@ struct ThemeConfiguration {
 
 /// A utility class to facilitate snapshot testing across different UI themes and device configurations
 /// for both UIViews and UIViewControllers.
-final class SnapshotTestHelper {
+enum SnapshotTestHelper {
 
     private static let snapshotReferencePointerPath = "/tmp/ecosia_snapshot_reference_dir"
     private static let snapshotRecordingPointerPath = "/tmp/ecosia_snapshot_testing_record"

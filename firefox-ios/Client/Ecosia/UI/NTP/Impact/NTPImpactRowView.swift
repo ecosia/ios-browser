@@ -13,7 +13,7 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
 
     // MARK: - UX Constants
 
-    struct UX {
+    enum UX {
         static let iconTitleSpacing: CGFloat = .ecosia.space._2s
         static let padding: CGFloat = .ecosia.space._s
         static let titleSubtitleGap: CGFloat = .ecosia.space._2s

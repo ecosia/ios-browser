@@ -61,6 +61,14 @@ class DependencyHelper {
         let userFeaturePreferenceManager = UserFeaturePreferenceManager(prefs: profile.prefs)
         AppContainer.shared.register(service: userFeaturePreferenceManager as UserFeaturePreferring)
 
+        if #available(iOS 17.0, *) {
+            /* Ecosia: Make the VPN server list's Remote Settings client on first use, not at launch (MOB-5372)
+            let vpnManager = VPNManager(profile: profile, windowManager: windowManager)
+             */
+            let vpnManager = VPNManager.ecosiaManager(profile: profile, windowManager: windowManager)
+            AppContainer.shared.register(service: vpnManager as VPNRunnable)
+        }
+
         // Tell the container we are done registering
         AppContainer.shared.bootstrap()
     }

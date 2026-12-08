@@ -6,7 +6,7 @@ import Foundation
 import Common
 
 final class NTPImpactDividerFooter: UICollectionReusableView, ReusableCell, ThemeApplicable {
-    struct UX {
+    enum UX {
         static let dividerHeight: CGFloat = 1
         static let dividerTop: CGFloat = 8
         static let dividerBottom: CGFloat = 8
