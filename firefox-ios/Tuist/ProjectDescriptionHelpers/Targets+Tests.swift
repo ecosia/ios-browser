@@ -338,6 +338,7 @@ public enum TestTargets {
                 .package(product: "Common"),
                 .package(product: "Fuzi"),
                 .package(product: "GCDWebServers"),
+                .package(product: "MenuKit"),
                 .package(product: "Shared"),
                 .package(product: "TestKit"),
                 .package(product: "SiteImageView"),
