@@ -213,7 +213,7 @@ extension BrowserViewController: NTPSearchBarDelegate {
 
         Task { @MainActor in
             if ecosiaAuth?.isLoggedIn == true {
-                try? await ecosiaAuth?.renewCredentials()
+                try? await ecosiaAuth?.renewCredentials(trigger: "omniboxUpload")
             }
             guard !presentChatHistoryOptOutUploadErrorIfBlocked() else { return }
             presentOmniboxUploadForCurrentProvider()

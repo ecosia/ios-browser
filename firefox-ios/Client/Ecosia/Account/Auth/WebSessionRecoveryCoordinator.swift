@@ -139,7 +139,7 @@ final class WebSessionRecoveryCoordinator {
         let flow = EcosiaAuthFlow(type: .webSessionRetransfer,
                                   authService: authService,
                                   browserViewController: browserViewController)
-        return await flow.startWebSessionRetransfer()
+        return await flow.startWebSessionRetransfer(context: "retransfer(\(trigger))")
     }
 
     private func scheduleRetry(after delay: TimeInterval, trigger: Trigger) {
