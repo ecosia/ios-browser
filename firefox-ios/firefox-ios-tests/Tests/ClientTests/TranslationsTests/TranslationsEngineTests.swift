@@ -53,10 +53,12 @@ final class TranslationsEngineTests: XCTestCase {
         XCTAssertEqual(logger.savedCategory, .translations)
     }
 
-    // Ecosia: A page that translates again after another page created its bridge still gets its own bridge.
-    func test_bridgeTo_reusesBridgeAfterAnotherWebViewBridged() {
+    // Ecosia: A page that translates again after another page created its bridge gets its own
+    // bridge back, and the bridge registers its message handlers again.
+    func test_bridgeTo_reusedBridgeRegistersHandlersAgainAfterAnotherWebViewBridged() {
         let subject = createSubject()
-        let firstWebView = WKWebView()
+        let firstController = SpyScriptHandlerUserContentController()
+        let firstWebView = makeWebView(userContentController: firstController)
         let secondWebView = WKWebView()
 
         let firstBridge = subject.bridge(to: firstWebView)
@@ -64,13 +66,33 @@ final class TranslationsEngineTests: XCTestCase {
         let firstBridgeAgain = subject.bridge(to: firstWebView)
 
         XCTAssertTrue(firstBridge === firstBridgeAgain)
+        XCTAssertEqual(firstController.addedHandlers.count, 2)
+        XCTAssertTrue(firstController.addedHandlers.allSatisfy { $0 === firstBridge })
+    }
+
+    // Ecosia: Reusing the bridge of the page that translated last registers its handlers again too.
+    func test_bridgeTo_reusedBridgeRegistersHandlersAgainForSameWebView() {
+        let subject = createSubject()
+        let controller = SpyScriptHandlerUserContentController()
+        let webView = makeWebView(userContentController: controller)
+
+        _ = subject.bridge(to: webView)
+        _ = subject.bridge(to: webView)
+
+        XCTAssertEqual(controller.addedHandlers.count, 2)
     }
 
     private func createSubject() -> TranslationsEngine {
         return TranslationsEngine(schemeHandler: MockSchemeHandler())
     }
 
-    // Ecosia: Helpers for the engine page reload test
+    // Ecosia: Helpers for the engine page reload and handler registration tests
+    private func makeWebView(userContentController: WKUserContentController) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController = userContentController
+        return WKWebView(frame: .zero, configuration: configuration)
+    }
+
     private func entrypointLoads(in schemeHandler: MockSchemeHandler) -> Int {
         return schemeHandler.startedURLs.filter { $0.lastPathComponent == "TranslationsEngine.html" }.count
     }
@@ -79,5 +101,15 @@ final class TranslationsEngineTests: XCTestCase {
         for _ in 0..<100 where entrypointLoads(in: schemeHandler) < count {
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
+    }
+}
+
+// Ecosia: Records the script message handlers a bridge adds to a page web view
+private final class SpyScriptHandlerUserContentController: WKUserContentController {
+    var addedHandlers: [WKScriptMessageHandler] = []
+
+    override func add(_ scriptMessageHandler: WKScriptMessageHandler, contentWorld world: WKContentWorld, name: String) {
+        addedHandlers.append(scriptMessageHandler)
+        super.add(scriptMessageHandler, contentWorld: world, name: name)
     }
 }
