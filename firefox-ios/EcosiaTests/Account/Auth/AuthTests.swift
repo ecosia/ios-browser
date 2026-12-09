@@ -720,6 +720,64 @@ final class AuthTests: XCTestCase {
         XCTAssertEqual(mockProvider.clearSessionCallCount, 0)
     }
 
+    func testRetrieveStoredCredentials_whenRefreshTokenIsRejected_clearsStoredCredentials() async {
+        await waitForInitCredentialRetrieval()
+        mockProvider.clearCredentialsCallCount = 0
+        mockProvider.shouldFailRetrieveCredentials = true
+        mockProvider.mockError = CredentialsManagerError.renewFailed
+
+        await auth.retrieveStoredCredentials()
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 0, "Only an invalid_grant cause clears")
+
+        let storage = HTTPCookieStorage.shared
+        let easc = makeCookie(name: Cookie.authSession.rawValue, value: "rejected-session", domain: ".ecosia.org")
+        storage.setCookie(easc)
+        defer { storage.deleteCookie(easc) }
+        mockProvider.mockError = AuthenticationError(
+            info: ["error": "invalid_grant", "error_description": "Unknown or invalid refresh token."],
+            statusCode: 403
+        )
+        await auth.retrieveStoredCredentials()
+
+        XCTAssertFalse(auth.isLoggedIn)
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 1)
+        XCTAssertEqual(mockProvider.clearSessionCallCount, 0)
+        XCTAssertFalse((storage.cookies ?? []).contains { $0.name == Cookie.authSession.rawValue })
+    }
+
+    func testRetrieveStoredCredentials_whenRejectedAndClearFails_stillResolvesLoggedOut() async {
+        await waitForInitCredentialRetrieval()
+        mockProvider.clearCredentialsCallCount = 0
+        mockProvider.clearCredentialsResult = false
+        mockProvider.shouldFailRetrieveCredentials = true
+        mockProvider.mockError = AuthenticationError(
+            info: ["error": "invalid_grant", "error_description": "Unknown or invalid refresh token."],
+            statusCode: 403
+        )
+
+        await auth.retrieveStoredCredentials()
+
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 1)
+        XCTAssertFalse(auth.isLoggedIn)
+        XCTAssertTrue(auth.hasResolvedAuthState)
+    }
+
+    func testRetrieveStoredCredentials_whenNetworkFails_keepsStoredCredentials() async {
+        await waitForInitCredentialRetrieval()
+        mockProvider.clearCredentialsCallCount = 0
+        mockProvider.shouldFailRetrieveCredentials = true
+        mockProvider.mockError = URLError(.notConnectedToInternet)
+        let storage = HTTPCookieStorage.shared
+        let easc = makeCookie(name: Cookie.authSession.rawValue, value: "active-session", domain: ".ecosia.org")
+        storage.setCookie(easc)
+        defer { storage.deleteCookie(easc) }
+
+        await auth.retrieveStoredCredentials()
+
+        XCTAssertEqual(mockProvider.clearCredentialsCallCount, 0)
+        XCTAssertTrue((storage.cookies ?? []).contains { $0.name == Cookie.authSession.rawValue })
+    }
+
     func testRenewCredentials_whenNetworkFails_staysLoggedIn() async {
         await setupLoggedInState()
         mockProvider.shouldFailRenewCredentials = true
