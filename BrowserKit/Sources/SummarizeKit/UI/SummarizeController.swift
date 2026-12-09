@@ -149,6 +149,9 @@ public final class SummarizeController: UIViewController, Themeable {
     }
 
     private var isShowingSummary = false
+    // Ecosia: The formatter bakes theme colours into the summary, so keep what's needed to format it again
+    private var summaryMarkdown: String?
+    private var summaryThemeType: ThemeType?
     private var isInitialLandscape = false
 
     public init(
@@ -373,7 +376,13 @@ public final class SummarizeController: UIViewController, Themeable {
     }
 
     private func configureSummaryView(summary: String) {
+        /* Ecosia: Remember the theme the summary was formatted with
         let formatter = SummaryFormatter(theme: themeManager.getCurrentTheme(for: currentWindowUUID))
+         */
+        let theme = themeManager.getCurrentTheme(for: currentWindowUUID)
+        summaryMarkdown = summary
+        summaryThemeType = theme.type
+        let formatter = SummaryFormatter(theme: theme)
         summaryView.configure(
             model: SummaryViewModel(
                 title: webView.title,
@@ -517,6 +526,10 @@ public final class SummarizeController: UIViewController, Themeable {
         view.backgroundColor = theme.colors.layer1
         summaryView.backgroundColor = .clear
         summaryView.applyTheme(theme: theme)
+        // Ecosia: Format the summary again when the theme changed since it was shown
+        if let summaryMarkdown, summaryThemeType != theme.type {
+            configureSummaryView(summary: summaryMarkdown)
+        }
         titleLabel.textColor = theme.colors.textPrimary
         loadingLabel.textColor = theme.colors.textOnDark
         loadingLogoView.tintColor = theme.colors.textOnDark

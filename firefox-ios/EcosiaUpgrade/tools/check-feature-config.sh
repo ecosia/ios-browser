@@ -74,6 +74,8 @@ decisions=(
   "FoxDashFeature enabled false Fox Dash out"
   "TouFeature status false Terms of Use prompt out"
   "TouFeature enableNotificationRedesign false Terms of Use prompt out"
+  "TrendingSearchesFeature enabled false Zero search out: the page stays in view while editing its address"
+  "RecentSearchesFeature enabled false Zero search out: the page stays in view while editing its address"
 )
 
 out=$(mktemp -d)
