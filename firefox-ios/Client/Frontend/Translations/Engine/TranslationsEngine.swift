@@ -3,11 +3,18 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import WebKit
+// Ecosia: Logs when the engine page has to be reloaded
+import Common
 
 @MainActor
+/* Ecosia: The engine is its web view's navigation delegate, to reload its page after a crash
 final class TranslationsEngine {
+*/
+final class TranslationsEngine: NSObject, WKNavigationDelegate {
     /// A single WKWebView managed by the engine.
     private let webView: WKWebView
+    // Ecosia: Logs when the engine page has to be reloaded
+    private let logger: Logger
     /// Keep bridges alive as long as their webviews exist.
     private let bridges = NSMapTable<WKWebView, Bridge>(
         keyOptions: [.weakMemory],
@@ -24,7 +31,11 @@ final class TranslationsEngine {
         static let receiveFunction   = "window.receive"
     }
 
+    /* Ecosia: Takes a logger for the engine page reloads
     init(schemeHandler: WKURLSchemeHandler = TranslationsSchemeHandler()) {
+    */
+    init(schemeHandler: WKURLSchemeHandler = TranslationsSchemeHandler(),
+         logger: Logger = DefaultLogger.shared) {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(
             schemeHandler,
@@ -32,6 +43,10 @@ final class TranslationsEngine {
         )
 
         self.webView = WKWebView(frame: .zero, configuration: config)
+        // Ecosia: The engine is its web view's navigation delegate, to reload its page after a crash
+        self.logger = logger
+        super.init()
+        self.webView.navigationDelegate = self
         self.webView.isHidden = true
 
         #if targetEnvironment(simulator)
@@ -54,6 +69,10 @@ final class TranslationsEngine {
     /// Creates or reuses a bridge between the engine's webview and a page webview.
     func bridge(to pageWebView: WKWebView) -> Bridge {
         if let existing = bridges.object(forKey: pageWebView) {
+            // Ecosia: The engine has one message handler for every page, held by the page's
+            // bridge that was created last. Take it back, or the engine answers that page and
+            // this translation times out (translate in a tab, then another, then the first again).
+            existing.registerScriptHandlers()
             return existing
         }
 
@@ -82,5 +101,18 @@ final class TranslationsEngine {
     private func loadEntrypointHTML() {
         let appURL = URL(string: "translations://app/TranslationsEngine.html")!
         webView.load(URLRequest(url: appURL))
+    }
+
+    // Ecosia: iOS ends the engine's web content process, often while the app is in the
+    // background. WebKit reloads a crashed page only once it is visible, and on a device the
+    // engine web view is never in a window, so every later translation timed out until the
+    // app was restarted. Reload the engine page ourselves.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        logger.log(
+            "Translations engine web content process ended; reloading the engine page",
+            level: .warning,
+            category: .translations
+        )
+        loadEntrypointHTML()
     }
 }

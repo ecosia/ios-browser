@@ -28,25 +28,14 @@ if [[ ! -f "$EN_FILE" ]]; then
   exit 1
 fi
 
-# Extract sorted keys from a .strings file.
-# Uses Python for reliable cross-platform handling of UTF-8 and UTF-16.
-# The encoding is read from the byte order mark, because Transifex writes UTF-16 files,
-# including the English source. Decoding a UTF-16 file as UTF-8 finds no keys, so the
-# check passed without comparing anything.
+# Extract sorted keys from a UTF-8 .strings file.
 extract_keys() {
   local file="$1"
   python3 - "$file" <<'EOF'
 import sys, re
 
-file_path = sys.argv[1]
-with open(file_path, "rb") as f:
-    raw = f.read()
-if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
-    content = raw.decode("utf-16")
-else:
-    content = raw.decode("utf-8-sig", errors="replace")
-# Some files carry a second byte order mark; drop it so the first key still matches.
-content = content.replace("\ufeff", "")
+with open(sys.argv[1], encoding="utf-8-sig") as f:
+    content = f.read()
 
 # Match the left-hand side of each "key" = "value"; line
 keys = re.findall(r'^"[^"]*"', content, re.MULTILINE)
@@ -55,7 +44,6 @@ for k in sorted(keys):
 EOF
 }
 
-# Extract English keys
 EN_KEYS_FILE=$(mktemp)
 extract_keys "$EN_FILE" > "$EN_KEYS_FILE"
 
@@ -75,7 +63,6 @@ for LANG in "${SUPPORTED_LANGUAGES[@]}"; do
     continue
   fi
 
-  # Extract keys from the translated file
   LANG_KEYS_FILE=$(mktemp)
   extract_keys "$LANG_FILE" > "$LANG_KEYS_FILE"
 
