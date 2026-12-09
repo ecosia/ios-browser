@@ -127,6 +127,13 @@ final class FeatureConfigurationTests: XCTestCase {
         XCTAssertFalse(isEnabled(.wallpaperEngagementSheet), "Ecosia has its own wallpapers and homepage")
     }
 
+    /// On in developer upstream since 162.0: focusing the address bar on a web page then opened an
+    /// empty search panel over the page, as Ecosia offers no trending suggestions (MOB-5396).
+    func testTrendingAndRecentSearchesAreOff() {
+        XCTAssertFalse(isEnabled(.trendingSearches), "Editing a page's address keeps the page in view")
+        XCTAssertFalse(isEnabled(.recentSearches), "Editing a page's address keeps the page in view")
+    }
+
     // MARK: - Helpers
 
     private func isEnabled(_ featureID: FeatureFlagID) -> Bool {

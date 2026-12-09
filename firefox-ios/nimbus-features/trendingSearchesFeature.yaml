@@ -16,11 +16,18 @@ features:
         type: Int
         default: 5
     defaults:
+      # Ecosia: Trending searches are off on every channel, with release, beta and developer listed, as on main.
+      # 162.0 turned them on in developer, so Debug and Testing builds opened an empty search panel over
+      # the page while editing its address: Ecosia offers no trending suggestions (MOB-5396).
+      - channel: release
+        value:
+          enabled: false
+          max-suggestions: 5
       - channel: beta
         value:
           enabled: false
           max-suggestions: 5
       - channel: developer
         value:
-          enabled: true
+          enabled: false
           max-suggestions: 5
