@@ -38,6 +38,7 @@ final class EcosiaFaviconColorSetTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testWindowNonspecificTheme_usesEcosiaColorSet() {
         for themeType in [ThemeType.light, .dark] {
             let userDefaults = MockUserDefaults()
