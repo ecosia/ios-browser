@@ -167,10 +167,8 @@ public final class EcosiaThemeManager: ThemeManager, Notifiable {
 
     // MARK: - Window specific functions
     public func windowNonspecificTheme() -> Theme {
-        switch getUserManualTheme() {
-        case .dark, .nightMode, .privateMode: return DarkTheme()
-        case .light: return LightTheme()
-        }
+        // Ecosia themes, so letter favicons get Ecosia's colour set
+        getThemeFrom(type: getUserManualTheme())
     }
 
     public func windowDidClose(uuid: WindowUUID) {
