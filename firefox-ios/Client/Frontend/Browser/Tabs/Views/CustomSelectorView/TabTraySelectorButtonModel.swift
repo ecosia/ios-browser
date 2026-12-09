@@ -87,7 +87,10 @@ final class TabTraySelectorButton: UIButton, ThemeApplicable {
 
     func applyTheme(theme: Theme) {
         foregroundColorNormal = theme.colors.textPrimary
+        /* Ecosia: Use Ecosia's secondary text for the pressed label
         foregroundColorHighlighted = theme.colors.actionSecondaryHover
+         */
+        foregroundColorHighlighted = theme.colors.ecosia.textSecondary
         backgroundColorNormal = .clear
         setNeedsUpdateConfiguration()
     }
