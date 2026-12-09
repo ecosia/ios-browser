@@ -276,6 +276,8 @@ class DownloadsPanel: UIViewController,
             label.textColor = theme.colors.textSecondary
             label.numberOfLines = 0
             label.adjustsFontSizeToFitWidth = true
+            // Ecosia: Keep the label at its text height so the low-priority bottom pin can't stretch it and centre the text
+            label.setContentHuggingPriority(.defaultHigh, for: .vertical)
         }
 
         overlayView.addSubview(contentView)
