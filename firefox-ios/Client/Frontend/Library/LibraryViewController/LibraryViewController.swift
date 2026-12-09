@@ -456,7 +456,10 @@ class LibraryViewController: UIViewController, Themeable {
     func setNavigationBarHidden(_ value: Bool) {
         navigationController?.setToolbarHidden(value, animated: true)
         navigationController?.setNavigationBarHidden(value, animated: false)
+        /* Ecosia: Also lift the panel by the padding below the control, or edit screens sit 12 pt lower than on main
         let controlbarHeight = UX.NavigationMenu.height
+         */
+        let controlbarHeight = UX.NavigationMenu.height + UX.NavigationMenu.bottomPadding
         librarySegmentControl.transform = value ? .init(translationX: 0, y: -controlbarHeight) : .identity
         controllerContainerView.transform = value ? .init(translationX: 0, y: -controlbarHeight) : .identity
 
