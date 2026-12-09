@@ -117,7 +117,7 @@ class EcosiaLightColourPalette: EcosiaThemeColourPalette {
     var gradientOnboardingStop2: UIColor { fallbackTheme.colors.gradientOnboardingStop2 }
     var gradientOnboardingStop3: UIColor { fallbackTheme.colors.gradientOnboardingStop3 }
     var gradientOnboardingStop4: UIColor { fallbackTheme.colors.gradientOnboardingStop4 }
-    // The AI gradient of the page summary (loading screen, answer card and border, Firefox 161.0's restyle) in
+    // The AI gradient of the page summary (loading screen and border, Firefox 161.0's restyle) in
     // Ecosia's colours instead of Firefox violet, pink and yellow (Dario, 2026-12-07, MOB-5371). Quick Answers, the
     // VPN sheet and Firefox's onboarding read it too, and none of them is shown.
     var gradientAIStrongStop1: UIColor { EcosiaColor.Green50 }

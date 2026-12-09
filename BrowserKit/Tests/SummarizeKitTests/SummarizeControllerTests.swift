@@ -196,16 +196,51 @@ final class SummarizeControllerTests: XCTestCase {
         XCTAssertNotEqual(SummarizeController.ecosiaLoadingLogoName, StandardImageIdentifiers.Large.logoFirefox)
     }
 
+    // Ecosia: The summary text takes the new theme's colours after a light/dark switch (MOB-5399)
+    func test_applyTheme_afterThemeSwitch_formatsSummaryInNewTheme() throws {
+        let themeManager = MockThemeManager()
+        let subject = createSubject(themeManager: themeManager)
+        viewModel.injectedSummarizeResult = .success("Test")
+        subject.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        subject.view.layoutIfNeeded()
+
+        themeManager.setManualTheme(to: .dark)
+        subject.applyTheme()
+        subject.view.layoutIfNeeded()
+
+        let label = try XCTUnwrap(label(withText: "Test", in: subject.view))
+        let color = label.attributedText?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor
+        XCTAssertEqual(color, DarkTheme().colors.textPrimary)
+    }
+
+    private func label(withText text: String, in view: UIView) -> UILabel? {
+        if let label = view as? UILabel, label.attributedText?.string == text { return label }
+        return view.subviews.lazy.compactMap { self.label(withText: text, in: $0) }.first
+    }
+
     private func createSubject(
         isTosAccepted: Bool = false,
+        // Ecosia: Lets a test switch the theme (MOB-5399)
+        themeManager: ThemeManager = AppContainer.shared.resolve(),
         onSummaryDisplayed: @escaping () -> Void = {}
     ) -> SummarizeController {
+        /* Ecosia: Pass the test's theme manager
         let controller = SummarizeController(
             windowUUID: .XCTestDefaultUUID,
             configuration: configuration,
             viewModel: viewModel,
             navigationHandler: navigationHandler,
             webView: webView,
+            onSummaryDisplayed: onSummaryDisplayed
+        )
+         */
+        let controller = SummarizeController(
+            windowUUID: .XCTestDefaultUUID,
+            configuration: configuration,
+            viewModel: viewModel,
+            navigationHandler: navigationHandler,
+            webView: webView,
+            themeManager: themeManager,
             onSummaryDisplayed: onSummaryDisplayed
         )
         controller.animationController = animationController
