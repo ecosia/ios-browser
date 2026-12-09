@@ -22,6 +22,12 @@ enum WallpaperFixtures {
         }
     }
 
+    /// The mock manifest with every occurrence of `old` replaced, e.g. to bump an image version.
+    static func mockManifestData(replacing old: String, with new: String) throws -> Data {
+        let text = try XCTUnwrap(String(data: mockManifestData, encoding: .utf8))
+        return Data(text.replacingOccurrences(of: old, with: new).utf8)
+    }
+
     static var imageData: Data {
         UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { context in
             UIColor.green.setFill()

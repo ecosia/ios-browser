@@ -91,6 +91,16 @@ public struct WallpaperManifestImage: Equatable, Sendable {
         self.logoTextColor = logoTextColor
     }
 
+    public func replacingID(_ id: String) -> WallpaperManifestImage {
+        WallpaperManifestImage(id: id,
+                               title: title,
+                               available: available,
+                               thumbnail: thumbnail,
+                               phone: phone,
+                               tablet: tablet,
+                               logoTextColor: logoTextColor)
+    }
+
     public func files(for device: WallpaperDevice) -> WallpaperImageFiles {
         switch device {
         case .phone: return phone

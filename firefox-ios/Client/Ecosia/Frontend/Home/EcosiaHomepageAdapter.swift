@@ -178,6 +178,10 @@ final class EcosiaHomepageAdapter {
         let wallpaperManager = WallpaperManager()
         let currentWallpaper = wallpaperManager.currentWallpaper
 
+        if currentWallpaper.id == EcosiaSolidWallpaper.ID {
+            return Self.solidConfiguration
+        }
+
         var portraitImage: UIImage?
         var landscapeImage: UIImage?
 
@@ -191,7 +195,12 @@ final class EcosiaHomepageAdapter {
         if portraitImage == nil || landscapeImage == nil {
             let storageUtility = WallpaperStorageUtility()
             portraitImage = try? storageUtility.fetchImageNamed(currentWallpaper.portraitID)
-            landscapeImage = try? storageUtility.fetchImageNamed(currentWallpaper.landscapeID)
+            landscapeImage = portraitImage
+            // Phones never use a landscape image; tablets fall back to portrait when the wallpaper has none.
+            if UIDevice.current.userInterfaceIdiom == .pad,
+               let storedLandscape = try? storageUtility.fetchImageNamed(currentWallpaper.landscapeID) {
+                landscapeImage = storedLandscape
+            }
         }
 
         // Fallback to default bundled background if nothing loaded
@@ -209,6 +218,16 @@ final class EcosiaHomepageAdapter {
             cardColor: currentWallpaper.cardColor,
             logoTextColor: currentWallpaper.logoTextColor,
             hasImage: portraitImage != nil || landscapeImage != nil
+        )
+    }
+
+    /// Solid fills the background with its colour but keeps the plain-background header and no fade.
+    static var solidConfiguration: WallpaperConfiguration {
+        WallpaperConfiguration(
+            id: EcosiaSolidWallpaper.ID,
+            landscapeImage: EcosiaSolidWallpaper.image,
+            portraitImage: EcosiaSolidWallpaper.image,
+            hasImage: false
         )
     }
 
