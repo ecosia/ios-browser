@@ -65,7 +65,7 @@
 "%@ wants to open this application." = "%@ quiere abrir esta aplicación.";
 "Send usage data" = "Enviar datos de uso";
 "To improve our browser apps, we collect usage statistics from your device. These are anonymous and protect your privacy." = "Para mejorar nuestras aplicaciones de navegación, recopilamos estadísticas de uso en tu dispositivo. Son anónimas y protegen tu privacidad.";
-"Climate Impact" = "Repercusión en el cambio climático";
+"Climate Impact" = "Impacto climático";
 "Customize homepage" = "Personalizar página de inicio";
 "Homepage"= "Página de inicio";
 "Show on homepage" = "Mostrar en página de inicio";
@@ -330,3 +330,11 @@
 "Wood" = "Madera";
 "Sea" = "Mar";
 "Mountain" = "Montaña";
+"Wallpaper" = "Fondo de pantalla";
+"Browse images from our tree planting projects" = "Explora imágenes de nuestros proyectos de reforestación";
+"The collective impact you are having with the Ecosia community" = "El impacto colectivo que ejerces junto con la comunidad de Ecosia";
+"Rotating titles" = "Títulos dinámicos";
+"Shortcuts" = "Atajos";
+"Your most visited and favorites websites" = "Tus sitios web favoritos y más visitados";
+"Most visited" = "Más visitados";
+"Favorites" = "Favoritos";
