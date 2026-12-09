@@ -259,6 +259,16 @@ public enum URLProvider {
         }
     }
 
+    // Debug uses staging because `cdn.ecosia-dev.xyz` is behind Cloudflare Access, so the app can't load from it.
+    public var wallpaperManifest: URL {
+        switch self {
+        case .production:
+            return URL(string: "https://cdn.ecosia.org/wallpapers/v1/ios.v1.json")!
+        case .staging, .debug:
+            return URL(string: "https://cdn.ecosia-staging.xyz/wallpapers/v1/ios.v1.json")!
+        }
+    }
+
     public var profileURL: URL {
         root.appendingPathComponent("accounts/profile")
     }
