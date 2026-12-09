@@ -4,7 +4,7 @@ name: Strings Encoding Check
 
 on:
   pull_request:
-    branches: [main, 'patch/**']
+    branches: [main, 'patch/**', 'upgrade/firefox']
     paths:
       - 'firefox-ios/Ecosia/L10N/**/*.strings'
       - 'firefox-ios/Ecosia/L10N/**/*.stringsdict'
