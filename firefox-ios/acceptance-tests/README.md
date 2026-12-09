@@ -1,0 +1,70 @@
+# Acceptance tests
+
+The specs of our MobileBoost Platform tests, one file per test. These files are the source of truth: `sync.py` pushes them to MobileBoost, where an agent writes and runs the test code. Change a spec here, in a PR, and not in the MobileBoost dashboard. The next push would overwrite a dashboard edit.
+
+```
+acceptance-tests/
+  README.md
+  sync.py               check, diff, push, pull
+  sync.test.py          python3 -I firefox-ios/acceptance-tests/sync.test.py
+  <area>/<title>.md     one spec per test
+```
+
+## Spec files
+
+```markdown
+---
+id: A6tcC8YSwVjkUCJS2sZO
+title: search.from-address-bar
+folder: Upgrade test plan / Search
+tags: upgrade-plan, search, smoke
+priority: P1
+platforms: ios
+---
+Source: … (the spec MobileBoost writes the test from, in Markdown)
+```
+
+- **`id`:** the MobileBoost test id. Leave it empty for a new test: `push` creates it and writes the id back to the file. A file without an id that matches an existing test by title takes that test's id instead of creating a second one.
+- **`title`:** the test's name on MobileBoost, and also the file's name. A test in the `Upgrade test plan` folder is named after its flow in `EcosiaUpgrade/test-plan/areas/`, and `check` fails if no flow has that name.
+- **`folder`:** the folder path on MobileBoost. `push` creates any folder that's missing.
+- **`tags`:** what runs select on. The smoke set is every test tagged `smoke`.
+- **`priority`:** P0 to P3, optional.
+- **`platforms`:** restricts the test to these platforms. Leave it empty to run on every platform.
+- **Body:** the spec. Changing it makes MobileBoost write the test code again, unless you push with `--no-generate`. Changing the title, tags or folder doesn't.
+
+## Commands
+
+```bash
+python3 -I firefox-ios/acceptance-tests/sync.py check
+```
+
+Validates the files offline, with no key needed.
+
+```bash
+MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/acceptance-tests/sync.py diff
+```
+
+Shows where MobileBoost differs from the files. Add `--exit-code` to make it fail when something differs.
+
+```bash
+MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/acceptance-tests/sync.py push
+```
+
+Creates and updates tests to match the files. It never deletes a test: `diff` lists any test that exists only on MobileBoost, so you can bring it into the repo with `pull` or delete it by hand.
+
+```bash
+MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/acceptance-tests/sync.py pull
+```
+
+Writes every test under `Upgrade test plan` to files, overwriting the local copies. Use it to import tests created in the dashboard, then review the diff before committing.
+
+## CI
+
+[`.github/workflows/acceptance_tests.yml`](../../.github/workflows/acceptance_tests.yml):
+
+- **Pull requests** that touch this folder or the test plan's areas run `check` and `sync.test.py`.
+- **A merge into `main`** that touches this folder runs `push` with the `MOBILEBOOST_API_KEY` repository secret. Only `main` pushes, so other branches never overwrite its specs on MobileBoost. Tests the push creates get their ids on the runner only, and the job warns with the ids to commit.
+
+## Caveats
+
+MobileBoost's REST docs don't list `description`, `priority` or `onlyPlatforms` as fields for `POST /tests` or `PATCH /tests`. Their MCP tools accept all three. `sync.py` sends them anyway. If MobileBoost ignores them, `diff` keeps reporting the same change after a push.

@@ -1,0 +1,72 @@
+name: Acceptance Tests
+
+# Keeps MobileBoost's Platform tests in step with the specs in firefox-ios/acceptance-tests.
+# Pull requests validate the spec files offline. A merge into main pushes them to MobileBoost,
+# which creates new tests and updates changed ones (a changed spec regenerates its test code).
+# Only main pushes, so two branches never overwrite each other's specs on MobileBoost.
+
+on:
+  pull_request:
+    paths:
+      - 'firefox-ios/acceptance-tests/**'
+      - 'firefox-ios/EcosiaUpgrade/test-plan/areas/**'
+      - '.github/workflows/acceptance_tests.yml'
+  push:
+    branches: ['main']
+    paths:
+      - 'firefox-ios/acceptance-tests/**'
+
+permissions: {}
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    name: Check acceptance test specs
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # Standard library only, so the runner's python3 is enough.
+      - name: Spec files
+        run: python3 -I firefox-ios/acceptance-tests/sync.py check
+
+      - name: Sync tests
+        if: ${{ !cancelled() }}
+        run: python3 -I firefox-ios/acceptance-tests/sync.test.py
+
+  push:
+    if: github.event_name == 'push' && github.repository == 'ecosia/ios-browser'
+    runs-on: ubuntu-latest
+    name: Push specs to MobileBoost
+    # One push at a time, in merge order; a queued push is never cancelled.
+    concurrency:
+      group: ${{ github.workflow }}-push
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # push validates the files first and changes nothing when one is invalid.
+      - name: Push
+        env:
+          MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
+        run: python3 -I firefox-ios/acceptance-tests/sync.py push
+
+      # A test push creates gets its id written to the file on this runner only. The next push
+      # finds the test by its title, so nothing is duplicated, but the id belongs in the repo.
+      - name: Report ids to commit
+        run: |
+          if ! git diff --quiet -- firefox-ios/acceptance-tests; then
+            echo "::warning::push created tests; commit their ids (from this diff) to firefox-ios/acceptance-tests"
+            git diff -- firefox-ios/acceptance-tests
+          fi
