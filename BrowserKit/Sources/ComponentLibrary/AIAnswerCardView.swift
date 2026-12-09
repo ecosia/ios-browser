@@ -146,6 +146,7 @@ public final class AIAnswerCardView: UIView, ThemeApplicable {
     // MARK: - ThemeApplicable
     public func applyTheme(theme: any Theme) {
         layer.borderColor = theme.colors.borderPrimary.cgColor
+        /* Ecosia: A solid header like Ecosia's other AI labels; the AI gradient's pale end is unreadable in light
         headerGradientColors = [
             theme.colors.gradientAIStrongStop1,
             theme.colors.gradientAIStrongStop2,
@@ -153,6 +154,10 @@ public final class AIAnswerCardView: UIView, ThemeApplicable {
         ]
         applyHeaderGradient()
         applyHeaderIconGradient()
+         */
+        headerLabel.textColor = theme.colors.textPrimary
+        headerIconView.image = headerIcon?.withRenderingMode(.alwaysTemplate)
+        headerIconView.tintColor = theme.colors.textPrimary
         if !usesAttributedBody {
             bodyLabel.textColor = theme.colors.textPrimary
         }
