@@ -388,6 +388,7 @@ class TabTraySelectorView: UIView, ThemeApplicable {
             visualEffectView.effect = glass
         }
 
+        /* Ecosia: Firefox's layerEmphasis (DarkGrey80) barely shows the selected pill in dark mode
         if #available(iOS 26, *) {
             selectionBackgroundView.backgroundColor = theme.isNova
                 ? theme.colors.layerGlassSelectedFill
@@ -397,6 +398,8 @@ class TabTraySelectorView: UIView, ThemeApplicable {
                 ? theme.colors.layer2
                 : theme.colors.layerEmphasis
         }
+         */
+        selectionBackgroundView.backgroundColor = theme.colors.ecosia.buttonBackgroundSecondary
 
         for button in buttons {
             button.applyTheme(theme: theme)

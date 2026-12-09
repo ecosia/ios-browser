@@ -545,11 +545,7 @@ final class TabTrayViewController: UIViewController,
         }
 
         let theme = retrieveTheme()
-        /* Ecosia: The empty private panel needs a dark tray behind it (see EcosiaTabTrayBackground)
         view.backgroundColor = theme.colors.layer1
-         */
-        let ecosiaBackground = ecosiaTrayBackground(theme: theme)
-        view.backgroundColor = ecosiaBackground.view
         navigationToolbar.barTintColor = theme.colors.layer1
         deleteButton.tintColor = theme.colors.iconPrimary
         newTabButton.tintColor = theme.colors.iconPrimary
@@ -559,10 +555,7 @@ final class TabTrayViewController: UIViewController,
             doneButton.tintColor = theme.colors.iconPrimary
         }
         syncTabButton.tintColor = theme.colors.iconPrimary
-        /* Ecosia: The empty private panel needs a dark tray behind it (see EcosiaTabTrayBackground)
         panelContainer.backgroundColor = theme.isNova ? theme.colors.layer1 : theme.colors.layer3
-         */
-        panelContainer.backgroundColor = ecosiaBackground.panelContainer
         if #available(iOS 26.0, *) {
             applyToolbarGlassButtonTints(theme: theme)
         }
@@ -585,11 +578,14 @@ final class TabTrayViewController: UIViewController,
     private func updateInterfaceStyle(isPrivateMode: Bool) {
         guard shouldUsePrivateOverride else { return }
 
+        /* Ecosia: Keep the theme's style in private mode, as on main, so iOS 26 dims under the bottom bar
         let style: UIUserInterfaceStyle = if isPrivateMode {
             .dark
         } else {
             themeManager.resolvedTheme(with: false).type.getInterfaceStyle()
         }
+         */
+        let style = themeManager.resolvedTheme(with: false).type.getInterfaceStyle()
         navigationController?.overrideUserInterfaceStyle = style
     }
 
@@ -617,11 +613,6 @@ final class TabTrayViewController: UIViewController,
         }
         syncTabButton.tintColor = swipeTheme.colors.iconPrimary
         panelContainer.backgroundColor = swipeTheme.isNova ? swipeTheme.colors.layer1 : swipeTheme.colors.layer3
-        // Ecosia: Blend the tray towards or away from the empty private panel's dark background
-        if let ecosiaBackground = ecosiaTrayBackground(fromIndex: fromIndex, toIndex: toIndex, progress: progress) {
-            view.backgroundColor = ecosiaBackground.view
-            panelContainer.backgroundColor = ecosiaBackground.panelContainer
-        }
 
         activeExperimentSegmentControl.applyTheme(theme: swipeTheme)
         if progress >= 1.0, let toTheme = childPanelThemes?[safe: toIndex] {
