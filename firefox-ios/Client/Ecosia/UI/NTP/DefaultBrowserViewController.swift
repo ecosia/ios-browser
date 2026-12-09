@@ -109,7 +109,6 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
         view.translatesAutoresizingMaskIntoConstraints = false
         return view
     }()
-    var screenWidth: CGFloat { UIScreen.main.bounds.width }
 
     // MARK: Themeable Properties
     var themeListenerCancellable: Any?
@@ -128,7 +127,22 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
             modalPresentationStyle = .formSheet
         } else {
             modalPresentationCapturesStatusBarAppearance = true
+            modalPresentationStyle = .pageSheet
+            if #available(iOS 16.0, *) {
+                sheetPresentationController?.detents = [.custom { [weak self] context in
+                    self?.contentFittingHeight(maximum: context.maximumDetentValue) ?? context.maximumDetentValue
+                }]
+            }
         }
+    }
+
+    private func contentFittingHeight(maximum: CGFloat) -> CGFloat {
+        let fittingSize = CGSize(width: view.bounds.width, height: UIView.layoutFittingCompressedSize.height)
+        let contentHeight = view.systemLayoutSizeFitting(fittingSize,
+                                                         withHorizontalFittingPriority: .required,
+                                                         verticalFittingPriority: .fittingSizeLevel).height
+        // Detent heights exclude the bottom safe area, which the fitted height includes via skipButton's constraint.
+        return min(contentHeight - view.safeAreaInsets.bottom, maximum)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -226,8 +240,10 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
 
             beforeView.centerYAnchor.constraint(equalTo: imageView.centerYAnchor),
             afterView.centerYAnchor.constraint(equalTo: beforeView.centerYAnchor),
-            beforeView.centerXAnchor.constraint(equalTo: imageView.centerXAnchor, constant: -screenWidth/4),
-            afterView.centerXAnchor.constraint(equalTo: imageView.centerXAnchor, constant: screenWidth/4)
+            imageView.leadingAnchor.anchorWithOffset(to: beforeView.centerXAnchor)
+                .constraint(equalTo: imageView.widthAnchor, multiplier: 0.25),
+            imageView.leadingAnchor.anchorWithOffset(to: afterView.centerXAnchor)
+                .constraint(equalTo: imageView.widthAnchor, multiplier: 0.75)
         ])
     }
 
