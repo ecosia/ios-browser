@@ -338,3 +338,37 @@
 "Your most visited and favorites websites" = "Your most visited and favorites websites";
 "Most visited" = "Most visited";
 "Favorites" = "Favorites";
+
+// Wallpapers
+"Solid" = "Solid";
+"This wallpaper couldn’t be downloaded. Please try again." = "This wallpaper couldn’t be downloaded. Please try again.";
+
+// Wallpaper manifest titles
+"ecosia_projects" = "Ecosia projects";
+"abstract_nature" = "Abstract nature";
+"africa" = "Africa";
+"asia" = "Asia";
+"europe" = "Europe";
+"north_america" = "North America";
+"oceania" = "Oceania";
+"south_america" = "South America";
+"ethiopia" = "Ethiopia";
+"kenya" = "Kenya";
+"madagascar" = "Madagascar";
+"morocco" = "Morocco";
+"tanzania" = "Tanzania";
+"uganda" = "Uganda";
+"india" = "India";
+"indonesia" = "Indonesia";
+"spain" = "Spain";
+"australia" = "Australia";
+"brazil" = "Brazil";
+"colombia" = "Colombia";
+"peru" = "Peru";
+"flower" = "Flower";
+"forest" = "Forest";
+"leaf" = "Leaf";
+"mountain" = "Mountain";
+"mushroom" = "Mushroom";
+"soil" = "Soil";
+"wood" = "Wood";

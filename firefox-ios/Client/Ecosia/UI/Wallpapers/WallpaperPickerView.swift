@@ -1,0 +1,139 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Common
+import Ecosia
+import SwiftUI
+
+/// Reads Ecosia's colours; starts on the light theme until `applyTheme` gives it the window's theme.
+struct WallpaperPickerTheme: EcosiaThemeable {
+    private var colors: EcosiaSemanticColors = EcosiaLightTheme().colors.ecosia
+
+    var background: Color { Color(colors.backgroundPrimary) }
+    var tileBackground: Color { Color(colors.backgroundSecondary) }
+    var solid: Color { Color(colors.backgroundPrimaryDecorative) }
+    var textPrimary: Color { Color(colors.textPrimary) }
+    var selection: Color { Color(colors.textPrimary) }
+    var selectionContent: Color { Color(colors.backgroundPrimary) }
+    var error: Color { Color(colors.stateError) }
+    var headerButtonBackground: Color { Color(colors.buttonBackgroundTransparentActive) }
+    var headerButtonContent: Color { Color(colors.buttonContentSecondary) }
+
+    mutating func applyTheme(theme: Theme) {
+        colors = theme.colors.ecosia
+    }
+}
+
+/// The wallpaper sheet: collections first, then their folders and photos. Selecting never dismisses it.
+struct WallpaperPickerView: View {
+    @StateObject private var viewModel: WallpaperPickerViewModel
+    private let onClose: () -> Void
+
+    init(viewModel: @autoclosure @escaping () -> WallpaperPickerViewModel, onClose: @escaping () -> Void) {
+        _viewModel = StateObject(wrappedValue: viewModel())
+        self.onClose = onClose
+    }
+
+    var body: some View {
+        NavigationView {
+            WallpaperGridScreen(title: .localized(.wallpaper), entries: viewModel.rootEntries, isRoot: true, onClose: onClose)
+        }
+        .navigationViewStyle(.stack)
+        .environmentObject(viewModel)
+    }
+}
+
+private struct WallpaperGridScreen: View {
+    static let HeaderButtonSize: CGFloat = 44
+    static let HeaderGlyphSize: CGFloat = 17
+
+    let title: String
+    let entries: [WallpaperPickerViewModel.Entry]
+    let isRoot: Bool
+    let onClose: () -> Void
+    @EnvironmentObject private var viewModel: WallpaperPickerViewModel
+    @SwiftUI.Environment(\.dismiss) private var dismiss
+    @State private var theme = WallpaperPickerTheme()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            grid
+        }
+        .background(theme.background.ignoresSafeArea())
+        .navigationBarHidden(true)
+        .ecosiaThemed(viewModel.windowUUID, $theme)
+    }
+
+    private var header: some View {
+        ZStack {
+            Text(title)
+                .font(.headline.weight(.semibold))
+                .foregroundColor(theme.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, Self.HeaderButtonSize + .ecosia.space._m)
+            HStack {
+                headerButton(systemName: "chevron.left", label: .localized(.back)) {
+                    // The first screen has nowhere to go back to, so back closes the sheet.
+                    if isRoot { onClose() } else { dismiss() }
+                }
+                Spacer(minLength: 0)
+                headerButton(systemName: "checkmark", label: .localized(.done), action: onClose)
+            }
+        }
+        .padding(.horizontal, .ecosia.space._m)
+        .padding(.top, .ecosia.space._l)
+        .padding(.bottom, .ecosia.space._1s)
+    }
+
+    private func headerButton(systemName: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: Self.HeaderGlyphSize, weight: .medium))
+                .foregroundColor(theme.headerButtonContent)
+                .frame(width: Self.HeaderButtonSize, height: Self.HeaderButtonSize)
+                .background(Circle().fill(theme.headerButtonBackground))
+        }
+        .accessibilityLabel(label)
+    }
+
+    private var grid: some View {
+        ScrollView {
+            LazyVGrid(columns: WallpaperTile.Columns, spacing: .ecosia.space._m) {
+                ForEach(entries) { entry in
+                    tile(for: entry)
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.ecosia.space._m)
+            if viewModel.failedImageID != nil {
+                Text(String.localized(.wallpaperDownloadFailed))
+                    .font(.ecosia(size: .ecosia.font._s))
+                    .foregroundColor(theme.error)
+                    .padding(.horizontal, .ecosia.space._m)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tile(for entry: WallpaperPickerViewModel.Entry) -> some View {
+        if case .folder(let folder) = entry.kind {
+            NavigationLink {
+                WallpaperGridScreen(title: entry.title, entries: viewModel.entries(in: folder), isRoot: false, onClose: onClose)
+            } label: {
+                WallpaperTile(entry: entry, theme: theme)
+            }
+        } else {
+            Button {
+                viewModel.select(entry)
+            } label: {
+                WallpaperTile(entry: entry, theme: theme)
+            }
+        }
+    }
+}
+
+#Preview {
+    WallpaperPickerView(viewModel: WallpaperPickerViewModel(windowUUID: WindowUUID()), onClose: {})
+}

@@ -1,0 +1,150 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Common
+import XCTest
+@testable import Client
+@testable import Ecosia
+
+@MainActor
+final class WallpaperPickerViewModelTests: XCTestCase {
+
+    private let session = MockWallpaperSession()
+    private let store = MockEcosiaWallpaperStore()
+    private let suiteName = "WallpaperPickerViewModelTests-\(UUID().uuidString)"
+    private lazy var manifestFileURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent(suiteName, isDirectory: true)
+        .appendingPathComponent("ios.v1.json")
+    private var mockManifestData = Data()
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        mockManifestData = try WallpaperFixtures.mockManifestData
+    }
+
+    override func tearDown() {
+        UserDefaults().removePersistentDomain(forName: suiteName)
+        try? FileManager.default.removeItem(at: manifestFileURL.deletingLastPathComponent())
+        super.tearDown()
+    }
+
+    private func makeManager() -> EcosiaWallpaperManager {
+        let userDefaults = UserDefaults(suiteName: suiteName)!
+        let remoteSource = WallpaperRemoteSource(manifestURL: WallpaperFixtures.manifestURL,
+                                                 session: session,
+                                                 userDefaults: userDefaults,
+                                                 manifestFileURL: manifestFileURL,
+                                                 now: { WallpaperFixtures.date() })
+        return EcosiaWallpaperManager(remoteSource: remoteSource,
+                                      store: store,
+                                      userDefaults: userDefaults,
+                                      device: .phone,
+                                      now: { WallpaperFixtures.date() })
+    }
+
+    private func makeLoadedViewModel() async -> (WallpaperPickerViewModel, EcosiaWallpaperManager) {
+        session.respond(to: WallpaperFixtures.manifestURL, with: mockManifestData)
+        let manager = makeManager()
+        await manager.checkForUpdates()
+        return (WallpaperPickerViewModel(windowUUID: .XCTestDefaultUUID, manager: manager), manager)
+    }
+
+    private func folder(_ id: String, in entries: [WallpaperPickerViewModel.Entry]) -> WallpaperManifestFolder? {
+        for entry in entries {
+            if case .folder(let folder) = entry.kind, folder.id == id { return folder }
+        }
+        return nil
+    }
+
+    private func solidEntry(in viewModel: WallpaperPickerViewModel) throws -> WallpaperPickerViewModel.Entry {
+        try XCTUnwrap(viewModel.rootEntries.first { $0.kind == .solid })
+    }
+
+    func test_rootEntries_listsTheCollectionsThenSolid_withSinglePhotoFoldersSelectedDirectly() async {
+        let (viewModel, _) = await makeLoadedViewModel()
+
+        XCTAssertEqual(viewModel.rootEntries.map(\.id),
+                       ["folder-ecosia-projects", "folder-abstract-nature", "image-snowy-forest", "image-top-level-image", "solid"])
+        XCTAssertEqual(viewModel.rootEntries.map(\.photoCount), [nil, nil, nil, nil, nil])
+    }
+
+    func test_rootEntries_withoutAManifestShowOnlyTheBundledPhotoAndSolid() {
+        let viewModel = WallpaperPickerViewModel(windowUUID: .XCTestDefaultUUID, manager: makeManager())
+
+        XCTAssertEqual(viewModel.rootEntries.map(\.id), ["image-forest", "solid"])
+    }
+
+    func test_entries_singlePhotoFoldersAreSelectedDirectlyUnderTheFolderTitle() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+        let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
+
+        let entries = viewModel.entries(in: projects)
+
+        XCTAssertEqual(entries.map(\.id), ["folder-africa", "image-spain", "image-north-america-photo"])
+        XCTAssertEqual(entries.map(\.title), ["africa", "europe", "north_america"].map(WallpaperPickerViewModel.localizedTitle))
+    }
+
+    func test_entries_foldersInsideACollectionShowTheirPhotoCount() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+        let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
+
+        XCTAssertEqual(viewModel.entries(in: projects).map(\.photoCount), [2, nil, nil])
+    }
+
+    func test_isSelected_marksThePhotoAndEveryFolderAboveIt() async throws {
+        let (viewModel, manager) = await makeLoadedViewModel()
+        session.respondWithImage(to: "ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v2.webp")
+        try await manager.select(manager.catalog.image(withID: "kenya")!)
+
+        let projectsEntry = try XCTUnwrap(viewModel.rootEntries.first)
+        let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
+        let africaEntry = try XCTUnwrap(viewModel.entries(in: projects).first)
+        let africa = try XCTUnwrap(folder("africa", in: viewModel.entries(in: projects)))
+        let africaEntries = viewModel.entries(in: africa)
+
+        XCTAssertTrue(viewModel.isSelected(projectsEntry))
+        XCTAssertTrue(viewModel.isSelected(africaEntry))
+        XCTAssertTrue(viewModel.isSelected(africaEntries[0]))
+        XCTAssertFalse(viewModel.isSelected(africaEntries[1]))
+        XCTAssertFalse(viewModel.isSelected(try solidEntry(in: viewModel)))
+    }
+
+    func test_selectSolid_marksSolidAndNoPhoto() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+        let solid = try solidEntry(in: viewModel)
+
+        viewModel.select(solid)
+
+        XCTAssertTrue(viewModel.isSelected(solid))
+        XCTAssertFalse(viewModel.rootEntries.dropLast().contains { viewModel.isSelected($0) })
+    }
+
+    func test_localizedTitle_fallsBackToTheRawKey() {
+        XCTAssertEqual(WallpaperPickerViewModel.localizedTitle("not_a_real_key"), "not_a_real_key")
+    }
+
+    func test_wallpaperTitleKeys_haveAnEnglishTranslation() throws {
+        let path = try XCTUnwrap(Bundle.ecosia.path(forResource: "Ecosia", ofType: "strings", inDirectory: nil, forLocalization: "en"))
+        let english = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
+        let titleKeys = String.Key.allCases.filter { "\($0)".hasPrefix("wallpaperTitle") }
+
+        XCTAssertFalse(titleKeys.isEmpty)
+        for key in titleKeys {
+            XCTAssertNotNil(english[key.rawValue], "Missing English translation for \(key.rawValue)")
+        }
+        XCTAssertEqual(english[String.Key.wallpaperTitleNorthAmerica.rawValue], "North America")
+    }
+
+    func test_thumbnail_isBundledForForestAndResolvedAgainstTheManifestURLOtherwise() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+        let abstractNature = try XCTUnwrap(folder("abstract-nature", in: viewModel.rootEntries))
+        let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
+
+        let forest = viewModel.entries(in: abstractNature)[0]
+        let spain = viewModel.entries(in: projects)[1]
+
+        XCTAssertEqual(forest.thumbnail, .bundled(assetName: try XCTUnwrap(Wallpaper.ecosiaForest.bundledAssetName)))
+        XCTAssertEqual(spain.thumbnail, .remote(WallpaperFixtures.url("ecosia-projects/europe/spain/mobile/spain_thumbnail.v1.webp")))
+    }
+}

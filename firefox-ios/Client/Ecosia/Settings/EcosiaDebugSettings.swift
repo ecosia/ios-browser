@@ -118,6 +118,22 @@ final class ToggleWallpaperRotation: HiddenSetting {
     }
 }
 
+final class ToggleWallpaperAvailabilityFolders: HiddenSetting {
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Toggle - Wallpaper picker availability test folders", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        let isOn = EcosiaWallpaperManager.shared.showsDebugAvailabilityFolders
+        return NSAttributedString(string: isOn ? "True" : "False", attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        EcosiaWallpaperManager.shared.showsDebugAvailabilityFolders.toggle()
+        settings.tableView.reloadData()
+    }
+}
+
 final class ResetSearchCount: HiddenSetting {
     override var title: NSAttributedString? {
         return NSAttributedString(string: "Debug: Set search count to 0", attributes: [:])
