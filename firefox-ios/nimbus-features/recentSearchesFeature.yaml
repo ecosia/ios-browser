@@ -15,11 +15,18 @@ features:
         type: Int
         default: 5
     defaults:
+      # Ecosia: Recent searches are off on every channel, with release, beta and developer listed.
+      # 162.0 turned them on in developer, so Debug and Testing builds opened a search panel over the page
+      # while editing its address, blank until a search was made (MOB-5396).
+      - channel: release
+        value:
+          enabled: false
+          max-suggestions: 5
       - channel: beta
         value:
           enabled: false
           max-suggestions: 5
       - channel: developer
         value:
-          enabled: true
+          enabled: false
           max-suggestions: 5
