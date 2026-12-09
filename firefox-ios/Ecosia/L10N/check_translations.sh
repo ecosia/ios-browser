@@ -28,24 +28,14 @@ if [[ ! -f "$EN_FILE" ]]; then
   exit 1
 fi
 
-# Extract sorted keys from a .strings file.
-# Uses Python for reliable cross-platform handling of UTF-8 and UTF-16 (with BOM).
-# The 'utf-8-sig' codec strips a UTF-8 BOM if present; 'utf-16' auto-detects endianness from BOM.
+# Extract sorted keys from a UTF-8 .strings file.
 extract_keys() {
   local file="$1"
-  local encoding="${2:-utf-8-sig}"
-  python3 - "$file" "$encoding" <<'EOF'
+  python3 - "$file" <<'EOF'
 import sys, re
 
-file_path = sys.argv[1]
-encoding  = sys.argv[2]
-try:
-    with open(file_path, encoding=encoding) as f:
-        content = f.read()
-except (UnicodeDecodeError, LookupError):
-    # Fallback: try plain utf-8
-    with open(file_path, encoding="utf-8", errors="replace") as f:
-        content = f.read()
+with open(sys.argv[1], encoding="utf-8-sig") as f:
+    content = f.read()
 
 # Match the left-hand side of each "key" = "value"; line
 keys = re.findall(r'^"[^"]*"', content, re.MULTILINE)
@@ -54,9 +44,8 @@ for k in sorted(keys):
 EOF
 }
 
-# Extract English keys (UTF-8 with optional BOM)
 EN_KEYS_FILE=$(mktemp)
-extract_keys "$EN_FILE" "utf-8-sig" > "$EN_KEYS_FILE"
+extract_keys "$EN_FILE" > "$EN_KEYS_FILE"
 
 EN_KEY_COUNT=$(wc -l < "$EN_KEYS_FILE" | tr -d ' ')
 echo "📋 Found $EN_KEY_COUNT keys in English source file"
@@ -74,9 +63,8 @@ for LANG in "${SUPPORTED_LANGUAGES[@]}"; do
     continue
   fi
 
-  # Extract keys from the translated file (UTF-16 with BOM)
   LANG_KEYS_FILE=$(mktemp)
-  extract_keys "$LANG_FILE" "utf-16" > "$LANG_KEYS_FILE"
+  extract_keys "$LANG_FILE" > "$LANG_KEYS_FILE"
 
   # Find keys present in English but missing in the translation.
   # LC_ALL=C ensures byte-order comparison consistent across macOS and Linux.
