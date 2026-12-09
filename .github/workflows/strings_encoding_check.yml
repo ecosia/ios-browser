@@ -28,6 +28,9 @@ jobs:
             if ! python3 -I -c 'import sys; open(sys.argv[1], "rb").read().decode("utf-8")' "$file" 2>/dev/null; then
               echo "::error file=$file::Not UTF-8. Convert it with: iconv -f UTF-16 -t UTF-8"
               failed=1
+            elif [ "$(head -c3 "$file" | od -An -tx1 | tr -d ' ')" = "efbbbf" ]; then
+              echo "::error file=$file::Starts with a UTF-8 BOM. Remove the first 3 bytes."
+              failed=1
             fi
           done
           exit $failed
