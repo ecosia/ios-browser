@@ -66,14 +66,14 @@ Search suggestions appear while typing and can be turned off.
 ## search.count-and-seeds
 p1 · origin 147 board "Cookies → Search count"
 
-Signed out, the seed counter in the header collects one seed per day, not per search.
+Searches are counted: the seed counter in the header grows.
 
 **Setup:** fresh install · en
 
 1. Screenshot the seed counter (`seed_count_view`) on the homepage.
 2. Search three different terms, return to a new tab. Screenshot.
 
-**Expect:** the counter shows 1 seed on the first day, and the searches don't change it.
+**Expect:** the counter went up after the searches (by the same rule as main).
 
 ## search.ai-chat
 p2

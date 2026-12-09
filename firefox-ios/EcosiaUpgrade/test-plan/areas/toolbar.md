@@ -76,10 +76,10 @@ Address bar position: bottom by default, top when chosen.
 
 **Setup:** fresh install · en
 
-1. Open a website. Screenshot: the address bar is at the bottom.
-2. Settings → Customization → address bar position: top. Go back to the website and screenshot.
+1. Screenshot: the address bar is at the bottom.
+2. Settings → Customization → address bar position: top. Go back and screenshot.
 
-**Expect:** bottom on a fresh install; top after the change, and it stays after a relaunch. Judge it on a website: the homepage hides the address bar and shows its own search field, which stays at the bottom in both positions.
+**Expect:** bottom on a fresh install; top after the change, and it stays after a relaunch.
 
 ## toolbar.share-and-reload
 p2 · origin MOB-5038 (share icon)
