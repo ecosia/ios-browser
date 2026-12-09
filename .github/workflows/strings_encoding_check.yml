@@ -1,0 +1,32 @@
+name: Strings Encoding Check
+
+# Ecosia .strings files must stay UTF-8 so GitHub can show their diffs.
+
+on:
+  pull_request:
+    branches: [main, 'patch/**']
+    paths:
+      - 'firefox-ios/Ecosia/L10N/**/*.strings'
+
+jobs:
+  check_encoding:
+    runs-on: ubuntu-latest
+    name: Ecosia .strings are UTF-8
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # Keep GITHUB_TOKEN out of .git/config, where later steps could read it.
+          persist-credentials: false
+
+      - name: Verify UTF-8 encoding
+        run: |
+          failed=0
+          for file in firefox-ios/Ecosia/L10N/*.lproj/*.strings; do
+            if ! python3 -I -c 'import sys; open(sys.argv[1], "rb").read().decode("utf-8")' "$file" 2>/dev/null; then
+              echo "::error file=$file::Not UTF-8. Convert it with: iconv -f UTF-16 -t UTF-8"
+              failed=1
+            fi
+          done
+          exit $failed

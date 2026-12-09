@@ -6,6 +6,7 @@
 - All user-facing strings MUST be localized
 - Reference language is `en` (English)
 - Always add the English reference in `firefox-ios/Ecosia/L10N/en.lproj/Ecosia.strings`
+- `Ecosia.strings` files are UTF-8 without a BOM, so GitHub can show their diffs. Keep that encoding when editing them (CI checks it)
 - DO NOT localize debug strings or developer-only content
 - Managed via **Transifex**
 
