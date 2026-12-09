@@ -20,6 +20,13 @@ public final class Bridge: NSObject, WKScriptMessageHandler {
         portB.registerScriptHandler(self)
     }
 
+    // Ecosia: Points both ports' message handlers at this bridge again, for a page that
+    // translates after another page's bridge took the engine's handler.
+    func registerScriptHandlers() {
+        portA.registerScriptHandler(self)
+        portB.registerScriptHandler(self)
+    }
+
     func receive(handlerName: String, body: Any) {
         guard
             JSONSerialization.isValidJSONObject(body),
