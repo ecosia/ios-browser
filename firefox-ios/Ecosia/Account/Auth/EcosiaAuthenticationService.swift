@@ -286,7 +286,16 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
             // claims or scopes (e.g. file upload) force a renewal themselves.
             await dispatchAuthStateChange(isLoggedIn: self.isLoggedIn, fromCredentialRetrieval: true)
         } catch {
-            EcosiaLogger.auth.error("Failed to retrieve credentials: \(error)")
+            if TokenSpendTracker.isRefreshTokenRejection(error) {
+                // The SDK keeps a rejected refresh token, which would otherwise be spent again on every launch
+                EcosiaLogger.auth.notice("Stored refresh token rejected, clearing credentials: \(error)")
+                if !auth0Provider.clearCredentials() {
+                    EcosiaLogger.auth.sentry("Failed to clear credentials after a rejected refresh token")
+                }
+                AuthSessionCookieHandler.clearFromSharedStorage()
+            } else {
+                EcosiaLogger.auth.error("Failed to retrieve credentials: \(error)")
+            }
             // Even if retrieval fails, dispatch state loaded as false
             await dispatchAuthStateChange(isLoggedIn: false, fromCredentialRetrieval: true)
         }
