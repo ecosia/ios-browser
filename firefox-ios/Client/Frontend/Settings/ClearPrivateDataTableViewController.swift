@@ -139,7 +139,9 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
             cell.textLabel?.numberOfLines = 0
             let control = ThemedSwitch()
             control.applyTheme(theme: currentTheme())
+            /* Ecosia: ThemedSwitch.applyTheme already sets Ecosia's switch tokens
             control.onTintColor = currentTheme().colors.actionPrimary
+             */
             control.addTarget(self, action: #selector(switchValueChanged), for: .valueChanged)
             control.isOn = toggles[indexPath.item]
             cell.accessoryView = control

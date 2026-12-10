@@ -118,7 +118,10 @@ struct AIControlsSettingsView: ThemeableView {
                     .font(FXFontStyles.Regular.body.scaledSwiftUIFont())
                     .foregroundStyle(themeColors.textPrimary.color)
             }
+            /* Ecosia: Use the same switch token as the other settings toggles (BoolSetting)
             .tint(themeColors.actionPrimary.color)
+             */
+            .tint(theme.colors.ecosia.switchKnobActive.color)
         }
     }
 
@@ -191,7 +194,10 @@ struct AIControlsSettingsView: ThemeableView {
                     .foregroundStyle(themeColors.textSecondary.color)
                 aiFeatureToggleStatus(isEnabled: aiControlsModel.translationEnabled)
             }
+        /* Ecosia: Use the same switch token as the other settings toggles (BoolSetting)
         }.tint(themeColors.actionPrimary.color)
+         */
+        }.tint(theme.colors.ecosia.switchKnobActive.color)
     }
 
     @ViewBuilder
@@ -209,7 +215,10 @@ struct AIControlsSettingsView: ThemeableView {
                     .foregroundStyle(themeColors.textSecondary.color)
                 aiFeatureToggleStatus(isEnabled: aiControlsModel.pageSummariesEnabled)
             }
+        /* Ecosia: Use the same switch token as the other settings toggles (BoolSetting)
         }.tint(themeColors.actionPrimary.color)
+         */
+        }.tint(theme.colors.ecosia.switchKnobActive.color)
     }
 
     @ViewBuilder
@@ -227,7 +236,10 @@ struct AIControlsSettingsView: ThemeableView {
                     .foregroundStyle(themeColors.textSecondary.color)
                 aiFeatureToggleStatus(isEnabled: aiControlsModel.quickAnswersEnabled)
             }
+        /* Ecosia: Use the same switch token as the other settings toggles (BoolSetting)
         }.tint(themeColors.actionPrimary.color)
+         */
+        }.tint(theme.colors.ecosia.switchKnobActive.color)
     }
 
     @ViewBuilder
