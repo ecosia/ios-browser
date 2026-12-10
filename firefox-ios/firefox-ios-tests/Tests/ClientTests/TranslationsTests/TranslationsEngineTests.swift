@@ -82,11 +82,46 @@ final class TranslationsEngineTests: XCTestCase {
         XCTAssertEqual(controller.addedHandlers.count, 2)
     }
 
+    // Ecosia: The engine web view joins the translating page's window, so WebKit keeps its process
+    // running; out of a window iOS suspends it and translations time out after the app was in the background.
+    func test_bridgeTo_attachesEngineWebViewToPageWindow() {
+        let subject = createSubject()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let pageWebView = WKWebView()
+        window.addSubview(pageWebView)
+
+        _ = subject.bridge(to: pageWebView)
+
+        XCTAssertEqual(engineWebViews(in: window).count, 1)
+        XCTAssertTrue(engineWebViews(in: window).allSatisfy { $0.isHidden })
+    }
+
+    // Ecosia: The engine follows the page that translates into its window, e.g. another iPad window.
+    func test_bridgeTo_movesEngineWebViewToWindowOfPageThatTranslates() {
+        let subject = createSubject()
+        let firstWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let secondWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let firstPageWebView = WKWebView()
+        let secondPageWebView = WKWebView()
+        firstWindow.addSubview(firstPageWebView)
+        secondWindow.addSubview(secondPageWebView)
+
+        _ = subject.bridge(to: firstPageWebView)
+        _ = subject.bridge(to: secondPageWebView)
+
+        XCTAssertEqual(engineWebViews(in: firstWindow).count, 0)
+        XCTAssertEqual(engineWebViews(in: secondWindow).count, 1)
+    }
+
     private func createSubject() -> TranslationsEngine {
         return TranslationsEngine(schemeHandler: MockSchemeHandler())
     }
 
-    // Ecosia: Helpers for the engine page reload and handler registration tests
+    // Ecosia: Helpers for the engine page reload, handler registration and window tests
+    private func engineWebViews(in window: UIWindow) -> [WKWebView] {
+        return window.subviews.compactMap { $0 as? WKWebView }.filter { $0.navigationDelegate is TranslationsEngine }
+    }
+
     private func makeWebView(userContentController: WKUserContentController) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = userContentController
