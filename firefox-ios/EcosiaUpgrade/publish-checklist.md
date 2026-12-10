@@ -21,6 +21,7 @@ Remote actions to take when Dario decides to publish M0. `upgrade/firefox` was b
 ## CircleCI
 
 - [ ] Nothing required. CircleCI's branch filters only gate deploy jobs (Firebase and BrowserStack ad-hoc builds on `main`, `develop`, `main-N`, `patch/*`; TestFlight on `beta*` tags), not PR checks. Pushes to `upgrade/firefox` therefore produce no ad-hoc builds; add the branch to those filters only when the team wants them (M5 beta at the latest).
+- [x] **Upgrade QA builds on TestFlight come from `upgrade/testflight`** (since 2026-12-09). The branch is `upgrade/firefox` plus one config commit, with no merge commits: version 13.0.0, Xcode 26.6.0, a QA changelog, and no `tag_and_push`, so the build creates no release tag. Dario triggers the CircleCI `run-release-deploy` pipeline on it by hand. To bring it up to date: reset to `origin/upgrade/firefox`, cherry-pick the config commit, check the tree matches the old head's, then push with `--force-with-lease`. The config commit is never merged into `upgrade/firefox`. The diary's 2026-12-10 MOB-5047 entry has the details.
 
 ## On `main`
 
