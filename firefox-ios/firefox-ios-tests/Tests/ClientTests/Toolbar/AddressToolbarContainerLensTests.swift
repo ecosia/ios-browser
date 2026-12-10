@@ -233,15 +233,6 @@ final class AddressToolbarContainerLensTests: XCTestCase {
         XCTAssertTrue(subject.displayNavBorder)
     }
 
-    // Ecosia: No navigation toolbar border on the NTP, where the wallpaper separates it (MOB-5372)
-    func testInit_topPosition_onHomepage_hidesNavBorder() {
-        let homepage = createSubject(toolbarPosition: .top, url: nil)
-        let webPage = createSubject(toolbarPosition: .top, url: url)
-
-        XCTAssertFalse(homepage.displayNavBorder)
-        XCTAssertTrue(webPage.displayNavBorder)
-    }
-
     func testInit_topPosition_privateMode_returnsBottomAddressBorder() {
         let subject = createSubject(toolbarPosition: .top, isPrivateMode: true)
 

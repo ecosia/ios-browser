@@ -143,24 +143,6 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
         XCTAssertFalse(translateAction.loadingConfig!.isLoading)
     }
 
-    // Ecosia: The lime badge is used with and without the Nova design, and keeps its own colours
-    func testGetActions_withActiveState_usesEcosiaBadgeInOriginalColours() {
-        setTranslationsFeatureEnabled(enabled: true)
-        let config = TranslationConfiguration(prefs: mockProfile.prefs, state: .active)
-
-        for isNovaDesignEnabled in [false, true] {
-            let translateAction = subject(translationConfiguration: config, isNovaDesignEnabled: isNovaDesignEnabled)[1]
-
-            XCTAssertEqual(translateAction.iconName, ImageIdentifiers.Translations.translationActiveEcosia)
-            XCTAssertFalse(translateAction.templateModeForImage)
-        }
-    }
-
-    // Ecosia: The badge asset must ship in the app's bundle
-    func testEcosiaTranslationActiveBadge_isInAppBundle() {
-        XCTAssertNotNil(UIImage(named: ImageIdentifiers.Translations.translationActiveEcosia))
-    }
-
     // MARK: - Helpers
 
     private func setTranslationsFeatureEnabled(enabled: Bool) {

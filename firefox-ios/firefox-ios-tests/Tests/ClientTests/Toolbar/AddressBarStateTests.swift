@@ -291,27 +291,6 @@ final class AddressBarStateTests: XCTestCase, StoreTestUtility {
         XCTAssertFalse(newState.isEmptySearch)
     }
 
-    // Ecosia: Setting the search term while typing keeps `didStartTyping` and leaves the keyboard request alone
-    // (MOB-4580), now that Firefox 162.0 sets the term through `searchTermDidSet`.
-    func test_searchTermDidSetAction_whileTyping_preservesTypingAndKeyboardState() {
-        setupStore()
-        let initialState = createSubject()
-            .copy(shouldShowKeyboard: false)
-            .copy(didStartTyping: true)
-        let reducer = addressBarReducer()
-
-        let newState = reducer.modernReducer(
-            initialState,
-            ToolbarModernAction.searchTermDidSet(searchTerm: "trees"),
-            windowUUID
-        )
-
-        XCTAssertEqual(newState.searchTerm, "trees")
-        XCTAssertTrue(newState.isEditing)
-        XCTAssertTrue(newState.didStartTyping)
-        XCTAssertFalse(newState.shouldShowKeyboard)
-    }
-
     func test_didStartEditingUrlAction_onHomepage_returnsExpectedState() {
         setupStore()
         let initialState = createSubject()

@@ -7,14 +7,14 @@ import XCTest
 
 @testable import Client
 
-// Ecosia: the wallpapers feature must never be user-facing; these tests guard against regressions.
-class WallpaperManagerTests: XCTestCase {
+// The wallpapers feature must never be user-facing; these tests guard against regressions.
+final class EcosiaWallpaperManagerTests: XCTestCase {
     override func tearDown() {
         UserDefaults.standard.removeObject(forKey: PrefsKeys.Wallpapers.ThumbnailsAvailable)
         super.tearDown()
     }
 
-    // Ecosia: Balances the setUp/tearDown pair for SwiftLint
+    // Balances the setUp/tearDown pair for SwiftLint
     override func setUp() {
         super.setUp()
     }

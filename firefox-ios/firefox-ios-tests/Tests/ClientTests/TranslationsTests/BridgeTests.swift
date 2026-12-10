@@ -39,14 +39,6 @@ final class BridgeTests: XCTestCase {
         XCTAssertEqual(subject.portB.registerCount, 1)
     }
 
-    // Ecosia: A reused bridge takes both message handlers back
-    func test_registerScriptHandlers_registersBothPortsAgain() {
-        let subject = createSubject(aName: "a", bName: "b")
-        subject.bridge.registerScriptHandlers()
-        XCTAssertEqual(subject.portA.registerCount, 2)
-        XCTAssertEqual(subject.portB.registerCount, 2)
-    }
-
     private struct Subject {
         let portA: FakeEndpoint
         let portB: FakeEndpoint

@@ -10,6 +10,7 @@ This is a **fork of Mozilla Firefox iOS** with Ecosia customizations layered on 
 | `firefox-ios/Client/Ecosia/` | Ecosia code within the Client target (extensions on Firefox classes, NTP, settings, onboarding). Legacy location — prefer the framework when possible. |
 | `firefox-ios/Client/` | Firefox Client app — Ecosia modifications are marked with `// Ecosia:` comments. |
 | `firefox-ios/EcosiaTests/` | Ecosia unit tests and snapshot tests. |
+| `…/ClientTests/EcosiaClientTests/`, `…/SharedTests/EcosiaSharedTests/`, `BrowserKit/Tests/<Module>Tests/Ecosia<Module>Tests/` | Ecosia tests that need a Firefox test target's mocks. See [Where tests go](./TESTING.md#where-tests-go). |
 | `BrowserKit/` | Shared Swift package (Common, Redux, SiteImageView, TabDataStore, WebEngine, etc.). |
 
 ## Core Ecosia Modules (inside `Ecosia/`)

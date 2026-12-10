@@ -8,6 +8,7 @@ Rules that apply to every task. See [AGENTS.md](../../../AGENTS.md) for overview
 - Make **minimum changes only** — don't refactor unrelated code
 - Run linting and tests after changes
 - When you change behavior, update the relevant tests
+- Put new tests in Ecosia's own test files, never in Firefox's; see [Where tests go](./TESTING.md#where-tests-go)
 - Include the MPL-2.0 file header on every new Swift file (enforced by SwiftLint `file_header` rule):
   ```swift
   // This Source Code Form is subject to the terms of the Mozilla Public

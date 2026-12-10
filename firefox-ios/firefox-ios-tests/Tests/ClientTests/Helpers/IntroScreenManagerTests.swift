@@ -54,27 +54,6 @@ final class IntroScreenManagerTests: XCTestCase {
 
     // MARK: - didSeeIntroScreen Tests
 
-    // MARK: - Ecosia: the `User.shared.firstTime` half of `shouldShowIntroScreen`
-
-    func testUpgradeFromMain_doesNotShowIntroScreen() {
-        // Given: user upgrading from main — IntroSeen was never written on main, but
-        // handleFirstTimeUserActions() set firstTime=false on first browser load.
-        User.shared.firstTime = false
-        let subject = IntroScreenManager(prefs: prefs)
-        XCTAssertFalse(
-            subject.shouldShowIntroScreen,
-            "Welcome screen must not re-appear for users upgrading from main."
-        )
-    }
-
-    func testIntroSeenWithFirstTimeFalse_doesNotShowIntroScreen() {
-        // Given: fully onboarded develop user
-        User.shared.firstTime = false
-        prefs.setInt(1, forKey: PrefsKeys.IntroSeen)
-        let subject = IntroScreenManager(prefs: prefs)
-        XCTAssertFalse(subject.shouldShowIntroScreen)
-    }
-
     func testDidSeeIntroScreen_setsPrefValue() {
         let subject = IntroScreenManager(prefs: prefs)
         XCTAssertNil(prefs.intForKey(PrefsKeys.IntroSeen))

@@ -7,9 +7,19 @@
 - **MANDATORY**: Include tests when writing new code or implementing features
 - Use Given/When/Then structure with minimal, relevant comments only
 - Write unit tests using XCTest for business logic
-- Place tests in `firefox-ios/EcosiaTests/` with clear file organization
+- Place tests in `firefox-ios/EcosiaTests/` with clear file organization (see [Where tests go](#where-tests-go))
 - Place mocks in `firefox-ios/EcosiaTests/Mocks/`
 - Test plan: `firefox-ios/EcosiaTests/UnitTest.xctestplan`
+
+## Where tests go
+
+Firefox's test files are upstream code: every test Ecosia adds to one is a merge conflict waiting for the next upgrade.
+
+1. A new test goes in `firefox-ios/EcosiaTests/`. It runs inside the Client app with `@testable import Client`, and compiles Firefox's shared mocks (`ClientTests/Mocks`, `DependencyInjection`, `Coordinators/Mocks` and the files listed in `Targets+Tests.swift`).
+2. If it needs something only a Firefox test target has (a mock kept next to a feature's tests, such as the translations test doubles), it goes in an Ecosia folder inside that target: `ClientTests/EcosiaClientTests/`, `SharedTests/EcosiaSharedTests/`, or `BrowserKit/Tests/<Module>Tests/Ecosia<Module>Tests/`. The targets' globs pick these folders up, so neither the Tuist manifest nor `Package.swift` changes.
+3. Edit a Firefox test in place, with an `// Ecosia:` comment, only when Ecosia changed what that Firefox test checks. Comment out the Firefox assertion (or test) and put Ecosia's below it.
+
+Name Ecosia test classes and files `Ecosia<Subject>Tests`. Don't add test methods, helpers or mocks to Firefox's test files for Ecosia-only behaviour.
 
 ## Unit Tests
 
