@@ -6,7 +6,7 @@ The specs of our MobileBoost Platform tests, one file per test. These files are 
 acceptance-tests/
   README.md
   sync.py               check, diff, push, pull
-  sync.test.py          python3 -I firefox-ios/acceptance-tests/sync.test.py
+  sync.test.py          python3 -I firefox-ios/Ecosia/acceptance-tests/sync.test.py
   <area>/<title>.md     one spec per test
 ```
 
@@ -35,32 +35,32 @@ Source: … (the spec MobileBoost writes the test from, in Markdown)
 ## Commands
 
 ```bash
-python3 -I firefox-ios/acceptance-tests/sync.py check
+python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py check
 ```
 
 Validates the files offline, with no key needed.
 
 ```bash
-MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/acceptance-tests/sync.py diff
+MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py diff
 ```
 
 Shows where MobileBoost differs from the files. Add `--exit-code` to make it fail when something differs.
 
 ```bash
-MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/acceptance-tests/sync.py push
+MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push
 ```
 
 Creates and updates tests to match the files. It never deletes a test: `diff` lists any test that exists only on MobileBoost, so you can bring it into the repo with `pull` or delete it by hand.
 
 ```bash
-MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/acceptance-tests/sync.py pull
+MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py pull
 ```
 
 Writes every test under `Upgrade test plan` to files, overwriting the local copies. Use it to import tests created in the dashboard, then review the diff before committing.
 
 ## CI
 
-[`.github/workflows/acceptance_tests.yml`](../../.github/workflows/acceptance_tests.yml):
+[`.github/workflows/acceptance_tests.yml`](../../../.github/workflows/acceptance_tests.yml):
 
 - **Pull requests** that touch this folder or the test plan's areas run `check` and `sync.test.py`.
 - **A merge into `main`** that touches this folder runs `push` with the `MOBILEBOOST_API_KEY` repository secret. Only `main` pushes, so other branches never overwrite its specs on MobileBoost. Tests the push creates get their ids on the runner only, and the job warns with the ids to commit.

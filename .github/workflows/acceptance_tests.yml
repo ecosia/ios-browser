@@ -1,6 +1,6 @@
 name: Acceptance Tests
 
-# Keeps MobileBoost's Platform tests in step with the specs in firefox-ios/acceptance-tests.
+# Keeps MobileBoost's Platform tests in step with the specs in firefox-ios/Ecosia/acceptance-tests.
 # Pull requests validate the spec files offline. A merge into main pushes them to MobileBoost,
 # which creates new tests and updates changed ones (a changed spec regenerates its test code).
 # Only main pushes, so two branches never overwrite each other's specs on MobileBoost.
@@ -8,13 +8,13 @@ name: Acceptance Tests
 on:
   pull_request:
     paths:
-      - 'firefox-ios/acceptance-tests/**'
+      - 'firefox-ios/Ecosia/acceptance-tests/**'
       - 'firefox-ios/EcosiaUpgrade/test-plan/areas/**'
       - '.github/workflows/acceptance_tests.yml'
   push:
     branches: ['main']
     paths:
-      - 'firefox-ios/acceptance-tests/**'
+      - 'firefox-ios/Ecosia/acceptance-tests/**'
 
 permissions: {}
 
@@ -35,11 +35,11 @@ jobs:
 
       # Standard library only, so the runner's python3 is enough.
       - name: Spec files
-        run: python3 -I firefox-ios/acceptance-tests/sync.py check
+        run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py check
 
       - name: Sync tests
         if: ${{ !cancelled() }}
-        run: python3 -I firefox-ios/acceptance-tests/sync.test.py
+        run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.test.py
 
   push:
     if: github.event_name == 'push' && github.repository == 'ecosia/ios-browser'
@@ -60,13 +60,13 @@ jobs:
       - name: Push
         env:
           MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
-        run: python3 -I firefox-ios/acceptance-tests/sync.py push
+        run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push
 
       # A test push creates gets its id written to the file on this runner only. The next push
       # finds the test by its title, so nothing is duplicated, but the id belongs in the repo.
       - name: Report ids to commit
         run: |
-          if ! git diff --quiet -- firefox-ios/acceptance-tests; then
-            echo "::warning::push created tests; commit their ids (from this diff) to firefox-ios/acceptance-tests"
-            git diff -- firefox-ios/acceptance-tests
+          if ! git diff --quiet -- firefox-ios/Ecosia/acceptance-tests; then
+            echo "::warning::push created tests; commit their ids (from this diff) to firefox-ios/Ecosia/acceptance-tests"
+            git diff -- firefox-ios/Ecosia/acceptance-tests
           fi
