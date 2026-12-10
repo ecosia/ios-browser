@@ -3,6 +3,16 @@
     {
       "filename" : "translateActiveEcosia.pdf",
       "idiom" : "universal"
+    },
+    {
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "dark"
+        }
+      ],
+      "filename" : "translateActiveEcosiaDark.pdf",
+      "idiom" : "universal"
     }
   ],
   "info" : {

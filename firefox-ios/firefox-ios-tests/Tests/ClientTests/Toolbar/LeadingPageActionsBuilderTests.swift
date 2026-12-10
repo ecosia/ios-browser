@@ -135,7 +135,7 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
         let translateAction = actions[1]
 
         XCTAssertEqual(translateAction.actionType, .translate)
-        /* Ecosia: The active state is the globe on Ecosia's lime badge
+        /* Ecosia: The active state is the globe in Ecosia's lime
         XCTAssertEqual(translateAction.iconName, ImageIdentifiers.Translations.translationActive)
          */
         XCTAssertEqual(translateAction.iconName, ImageIdentifiers.Translations.translationActiveEcosia)
@@ -143,8 +143,8 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
         XCTAssertFalse(translateAction.loadingConfig!.isLoading)
     }
 
-    // Ecosia: The lime badge is used with and without the Nova design, and keeps its own colours
-    func testGetActions_withActiveState_usesEcosiaBadgeInOriginalColours() {
+    // Ecosia: The lime globe is used with and without the Nova design, and keeps its own colours
+    func testGetActions_withActiveState_usesEcosiaGlobeInOriginalColours() {
         setTranslationsFeatureEnabled(enabled: true)
         let config = TranslationConfiguration(prefs: mockProfile.prefs, state: .active)
 
@@ -156,8 +156,8 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
         }
     }
 
-    // Ecosia: The badge asset must ship in the app's bundle
-    func testEcosiaTranslationActiveBadge_isInAppBundle() {
+    // Ecosia: The lime globe asset must ship in the app's bundle
+    func testEcosiaTranslationActiveGlobe_isInAppBundle() {
         XCTAssertNotNil(UIImage(named: ImageIdentifiers.Translations.translationActiveEcosia))
     }
 
