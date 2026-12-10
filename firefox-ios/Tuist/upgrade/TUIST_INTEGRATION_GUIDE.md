@@ -388,10 +388,10 @@ python3 firefox-ios/Tuist/upgrade/ecosia-customizations-catalog.py \
 <<<<<<< HEAD (Ecosia)
 excluding: ["Client/Ecosia/CustomFile.swift"]
 =======
->>>>>>> firefox-v141.0 (Firefox)
 excluding: ["Client/Firefox/RemovedFile.swift"]
+>>>>>>> firefox-v141.0 (Firefox)
 
-Resolution: Merge both
+// Resolution: Merge both
 excluding: [
     "Client/Ecosia/CustomFile.swift",
     "Client/Firefox/RemovedFile.swift",
@@ -403,10 +403,10 @@ excluding: [
 <<<<<<< HEAD (Ecosia)
 .package(product: "SnowplowTracker"),  // Ecosia analytics
 =======
->>>>>>> firefox-v141.0 (Firefox)
 .package(product: "Glean"),  // Firefox telemetry
+>>>>>>> firefox-v141.0 (Firefox)
 
-Resolution: Keep Ecosia's choice
+// Resolution: Keep Ecosia's choice
 .package(product: "SnowplowTracker"),
 // Glean intentionally excluded by Ecosia
 ```
@@ -416,10 +416,10 @@ Resolution: Keep Ecosia's choice
 <<<<<<< HEAD (Ecosia)
 "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "ECOSIA DEBUG",
 =======
->>>>>>> firefox-v141.0 (Firefox)
 "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "FIREFOX DEBUG ENABLE_SYNC",
+>>>>>>> firefox-v141.0 (Firefox)
 
-Resolution: Merge flags
+// Resolution: Merge flags
 "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "ECOSIA DEBUG ENABLE_SYNC",
 ```
 
