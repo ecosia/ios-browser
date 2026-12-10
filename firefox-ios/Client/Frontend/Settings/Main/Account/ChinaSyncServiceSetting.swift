@@ -40,7 +40,9 @@ class ChinaSyncServiceSetting: Setting {
         super.onConfigureCell(cell, theme: theme)
         let control = ThemedSwitch()
         control.applyTheme(theme: theme)
+        /* Ecosia: ThemedSwitch.applyTheme already sets Ecosia's switch tokens
         control.onTintColor = theme.colors.actionPrimary
+         */
         control.addTarget(self, action: #selector(switchValueChanged), for: .valueChanged)
         control.isOn = prefs.boolForKey(prefKey) ?? AppInfo.isChinaEdition
         cell.accessoryView = control

@@ -41,7 +41,22 @@ final class SettingsSwitchTintTests: XCTestCase {
 
             subject.isOn = false
             XCTAssertEqual(subject.tintColor, theme.colors.ecosia.switchKnobDisabled)
+
+            subject.isEnabled = false
+            XCTAssertEqual(subject.onTintColor, theme.colors.ecosia.switchKnobActive.withAlphaComponent(0.4))
+            XCTAssertEqual(subject.tintColor, theme.colors.ecosia.switchKnobDisabled)
         }
+    }
+
+    func testThemedSwitch_reThemedWhileOff_refreshesOffTint() {
+        let subject = ThemedSwitch()
+        subject.applyTheme(theme: EcosiaLightTheme())
+        subject.isOn = false
+
+        let darkTheme = EcosiaDarkTheme()
+        subject.applyTheme(theme: darkTheme)
+
+        XCTAssertEqual(subject.tintColor, darkTheme.colors.ecosia.switchKnobDisabled)
     }
 
     private func findSwitch(in cell: UICollectionViewListCell) -> UISwitch? {

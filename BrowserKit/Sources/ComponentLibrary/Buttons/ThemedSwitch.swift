@@ -38,5 +38,7 @@ public final class ThemedSwitch: UISwitch, ThemeApplicable {
         disabledOffColor = theme.colors.ecosia.switchKnobDisabled
         thumbTintColor = theme.colors.formKnob
         onTintColor = isEnabled ? enabledOnColor : disabledOnColor
+        // Ecosia: Re-themed switches keep their state, so refresh the off tint too
+        tintColor = isOn ? enabledOffColor : disabledOffColor
     }
 }
