@@ -68,6 +68,8 @@ final class TranslationsEngine: NSObject, WKNavigationDelegate {
 
     /// Creates or reuses a bridge between the engine's webview and a page webview.
     func bridge(to pageWebView: WKWebView) -> Bridge {
+        // Ecosia: Keeps the engine running while this page translates
+        attachToWindow(of: pageWebView)
         if let existing = bridges.object(forKey: pageWebView) {
             // Ecosia: The engine has one message handler for every page, held by the page's
             // bridge that was created last. Take it back, or the engine answers that page and
@@ -103,10 +105,20 @@ final class TranslationsEngine: NSObject, WKNavigationDelegate {
         webView.load(URLRequest(url: appURL))
     }
 
+    // Ecosia: WebKit keeps a web view's process running only while the view is in a window and
+    // the app is in the foreground. Out of a window, iOS suspends the engine's process seconds
+    // after each message, and translations started after the app was in the background never
+    // finished. Keep the hidden engine in the translating page's window, as upstream only does
+    // on the simulator (where suspending a process fails, so the bug doesn't show there).
+    private func attachToWindow(of pageWebView: WKWebView) {
+        guard let window = pageWebView.window, webView.window !== window else { return }
+        window.addSubview(webView)
+    }
+
     // Ecosia: iOS ends the engine's web content process, often while the app is in the
     // background. WebKit reloads a crashed page only once it is visible, and on a device the
-    // engine web view is never in a window, so every later translation timed out until the
-    // app was restarted. Reload the engine page ourselves.
+    // engine web view is in no window until a page translates, so later translations could time
+    // out until the app was restarted. Reload the engine page ourselves.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         logger.log(
             "Translations engine web content process ended; reloading the engine page",
