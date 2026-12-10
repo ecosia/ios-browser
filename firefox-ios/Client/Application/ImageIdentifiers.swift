@@ -102,5 +102,7 @@ enum ImageIdentifiers {
 
     public enum Translations {
         public static let translationActive = "translateActive"
+        // Ecosia: The translated page's badge: the globe on Ecosia's lime (`brandFeatured`)
+        public static let translationActiveEcosia = "translateActiveEcosia"
     }
 }

@@ -25,9 +25,12 @@ struct TranslationConfiguration: Equatable, FeatureFlaggable {
             case .loading:
                 return nil
             case .active:
+                /* Ecosia: The translated page shows the globe on Ecosia's lime badge instead of Firefox's blue one
                 return isNovaDesignEnabled
                     ? StandardImageIdentifiers.Large.translateActiveAltMulticolor
                     : ImageIdentifiers.Translations.translationActive
+                 */
+                return ImageIdentifiers.Translations.translationActiveEcosia
             }
         }
 
