@@ -25,10 +25,17 @@ public final class ThemedSwitch: UISwitch, ThemeApplicable {
     }
 
     public func applyTheme(theme: Theme) {
+        /* Ecosia: Use the same switch tokens as the other settings toggles (BoolSetting)
         enabledOnColor = theme.colors.actionPrimary
         disabledOnColor = theme.colors.actionPrimary.withAlphaComponent(0.4)
         enabledOffColor = theme.colors.formSurfaceOff
         disabledOffColor = theme.colors.formSurfaceOff.withAlphaComponent(0.4)
+         */
+        enabledOnColor = theme.colors.ecosia.switchKnobActive
+        disabledOnColor = theme.colors.ecosia.switchKnobActive.withAlphaComponent(0.4)
+        enabledOffColor = theme.colors.ecosia.switchKnobDisabled
+        // Ecosia: isOn's didSet shows disabledOffColor whenever the switch is off, so use the full token, as BoolSetting does
+        disabledOffColor = theme.colors.ecosia.switchKnobDisabled
         thumbTintColor = theme.colors.formKnob
         onTintColor = isEnabled ? enabledOnColor : disabledOnColor
     }
