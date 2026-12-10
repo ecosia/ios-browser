@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for sync.py. Run: python3 -I firefox-ios/acceptance-tests/sync.test.py"""
+"""Tests for sync.py. Run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.test.py"""
 
 import io
 import sys

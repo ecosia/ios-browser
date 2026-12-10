@@ -5,10 +5,10 @@ The files are the source of truth: one Markdown file per Platform test, with a
 header and the spec (the test's description on MobileBoost) as the body,
 in <area>/<title>.md.
 
-    python3 -I firefox-ios/acceptance-tests/sync.py check   # validate the files, offline
-    python3 -I firefox-ios/acceptance-tests/sync.py diff    # compare with MobileBoost
-    python3 -I firefox-ios/acceptance-tests/sync.py push    # create and update tests
-    python3 -I firefox-ios/acceptance-tests/sync.py pull    # write MobileBoost's tests to files
+    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py check   # validate the files, offline
+    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py diff    # compare with MobileBoost
+    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push    # create and update tests
+    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py pull    # write MobileBoost's tests to files
 
 diff, push and pull read the API key from MOBILEBOOST_API_KEY (mb_live_...).
 See README.md for the file format and what each command changes.
@@ -25,7 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TESTS_DIR = HERE
-AREAS_DIR = HERE.parent / "EcosiaUpgrade" / "test-plan" / "areas"
+AREAS_DIR = HERE.parent.parent / "EcosiaUpgrade" / "test-plan" / "areas"
 API = os.environ.get("MOBILEBOOST_API_URL", "https://api.mobileboost.io")
 ROOT_FOLDER = "Upgrade test plan"
 
