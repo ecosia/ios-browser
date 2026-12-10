@@ -19,7 +19,10 @@ struct DarkModeToggleView: View {
     }
 
     var toggleTintColor: Color {
+        /* Ecosia: Use the same switch tokens as the other settings toggles (BoolSetting)
         return Color(theme?.colors.actionPrimary ?? UIColor.clear)
+         */
+        return Color(theme?.colors.ecosia.switchKnobActive ?? UIColor.clear)
     }
 
     var backgroundColor: Color {

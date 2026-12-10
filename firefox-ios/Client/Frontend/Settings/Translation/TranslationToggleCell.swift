@@ -31,7 +31,11 @@ final class TranslationToggleCell: UICollectionViewListCell, ThemeApplicable {
         guard var content = contentConfiguration as? UIListContentConfiguration else { return }
         content.textProperties.color = theme.colors.textPrimary
         contentConfiguration = content
+        /* Ecosia: Use the same switch tokens as the other settings toggles (BoolSetting)
         toggle.onTintColor = theme.colors.actionPrimary
+         */
+        toggle.onTintColor = theme.colors.ecosia.switchKnobActive
+        toggle.tintColor = theme.colors.ecosia.switchKnobDisabled
         backgroundConfiguration = .listGroupedCell()
         backgroundConfiguration?.backgroundColor = theme.colors.layer5
     }

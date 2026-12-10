@@ -67,9 +67,16 @@ final class SendDataSetting: BoolSetting {
             a11yId: learnMoreA11yId
         )
 
+        /* Ecosia: Use the same switch tokens as the other settings toggles (BoolSetting)
         control.configureSwitch(
             onTintColor: theme.colors.actionPrimary,
             isEnabled: enabled
+        )
+         */
+        control.configureSwitch(
+            onTintColor: theme.colors.ecosia.switchKnobActive,
+            isEnabled: enabled,
+            offTintColor: theme.colors.ecosia.switchKnobDisabled
         )
 
         displayBool(control.switchView)
