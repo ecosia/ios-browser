@@ -14,6 +14,10 @@ final class WallpaperAvailabilityTests: XCTestCase {
     private let pagoPago = TimeZone(identifier: "Pacific/Pago_Pago")!
     private let deviceTimeZone = NSTimeZone.default
 
+    override func setUp() {
+        super.setUp()
+    }
+
     override func tearDown() {
         NSTimeZone.default = deviceTimeZone
         super.tearDown()

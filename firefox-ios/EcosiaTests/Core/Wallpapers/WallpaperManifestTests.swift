@@ -14,6 +14,11 @@ final class WallpaperManifestTests: XCTestCase {
         manifest = try WallpaperFixtures.mockManifest
     }
 
+    override func tearDown() {
+        manifest = WallpaperManifest(items: [])
+        super.tearDown()
+    }
+
     private func item(_ path: String...) -> WallpaperManifestItem? {
         item(at: path)
     }

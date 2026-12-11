@@ -15,6 +15,11 @@ final class WallpaperCatalogTests: XCTestCase {
         mockManifest = try WallpaperFixtures.mockManifest
     }
 
+    override func tearDown() {
+        mockManifest = WallpaperManifest(items: [])
+        super.tearDown()
+    }
+
     private func catalog(on day: String, manifest: WallpaperManifest? = nil) -> WallpaperCatalog {
         WallpaperCatalog(manifest: manifest ?? mockManifest, date: WallpaperFixtures.date(day, timeZone: utc), timeZone: utc)
     }
