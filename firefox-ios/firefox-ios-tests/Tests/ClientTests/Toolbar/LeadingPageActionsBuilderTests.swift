@@ -135,7 +135,7 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
         let translateAction = actions[1]
 
         XCTAssertEqual(translateAction.actionType, .translate)
-        /* Ecosia: The active state is the globe on Ecosia's lime badge
+        /* Ecosia: The active state is the globe in Ecosia's lime
         XCTAssertEqual(translateAction.iconName, ImageIdentifiers.Translations.translationActive)
          */
         XCTAssertEqual(translateAction.iconName, ImageIdentifiers.Translations.translationActiveEcosia)
