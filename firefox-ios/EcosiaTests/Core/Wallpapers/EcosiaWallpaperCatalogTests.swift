@@ -5,7 +5,7 @@
 import XCTest
 @testable import Ecosia
 
-final class WallpaperCatalogTests: XCTestCase {
+final class EcosiaWallpaperCatalogTests: XCTestCase {
 
     private let utc = TimeZone(identifier: "UTC")!
     private var mockManifest = WallpaperManifest(items: [])

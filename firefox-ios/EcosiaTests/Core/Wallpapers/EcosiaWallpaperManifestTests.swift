@@ -5,7 +5,7 @@
 import XCTest
 @testable import Ecosia
 
-final class WallpaperManifestTests: XCTestCase {
+final class EcosiaWallpaperManifestTests: XCTestCase {
 
     private var manifest = WallpaperManifest(items: [])
 

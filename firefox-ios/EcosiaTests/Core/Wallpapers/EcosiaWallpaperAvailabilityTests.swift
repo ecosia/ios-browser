@@ -5,7 +5,7 @@
 import XCTest
 @testable import Ecosia
 
-final class WallpaperAvailabilityTests: XCTestCase {
+final class EcosiaWallpaperAvailabilityTests: XCTestCase {
 
     private let utc = TimeZone(identifier: "UTC")!
     /// UTC+14, the first zone to reach a new day.
