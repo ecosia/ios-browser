@@ -339,7 +339,8 @@
 "Most visited" = "Most visited";
 "Favorites" = "Favorites";
 "Solid" = "Solid";
-"This wallpaper couldn’t be downloaded. Please try again." = "This wallpaper couldn’t be downloaded. Please try again.";
+"Unable to load image" = "Unable to load image";
+"We couldn't load the background images. Check your connection and try again." = "We couldn't load the background images. Check your connection and try again.";
 "ecosia_projects" = "Ecosia projects";
 "abstract_nature" = "Abstract nature";
 "africa" = "Africa";
