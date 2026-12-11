@@ -122,8 +122,7 @@ private struct FailableItem: Decodable {
     let item: WallpaperManifestItem?
 
     private enum CodingKeys: String, CodingKey {
-        case type, id, title, available, items, thumbnail, phone, tablet
-        case logoTextColor = "logo-text-color"
+        case type, id, title, available, items, thumbnail, phone, tablet, logoTextColor
     }
 
     private struct FilesPayload: Decodable {

@@ -29,9 +29,10 @@ public struct WallpaperCatalog: Equatable, Sendable {
 
     private static func availableItems(_ items: [WallpaperManifestItem], date: Date, timeZone: TimeZone) -> [WallpaperManifestItem] {
         items.compactMap { item in
-            if let available = item.available {
-                guard available.includes(date, timeZone: timeZone) else { return nil }
+            guard item.available?.includes(date, timeZone: timeZone) ?? true else {
+                return nil
             }
+
             guard case .folder(let folder) = item else { return item }
 
             let children = availableItems(folder.items, date: date, timeZone: timeZone)
