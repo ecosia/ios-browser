@@ -20,7 +20,8 @@ on:
         required: false
         default: ''
   # TEMPORARY (MOB-5044 pilot): GitHub only offers the manual trigger once this file is on main, so
-  # a push to the pilot branch that changes this file starts a smoke run. Remove before merging.
+  # a push to the pilot branch that changes this file starts a smoke run (a run that fails at startup
+  # can't be re-run, so start another by pushing a change here). Remove before merging.
   push:
     branches: ['je-mob-5044-mobileboost-pilot']
     paths:
