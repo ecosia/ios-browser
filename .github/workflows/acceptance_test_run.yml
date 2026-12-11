@@ -69,9 +69,10 @@ jobs:
             xcode-compilation-unit-tests-${{ runner.os }}-${{ runner.arch }}-
 
       # Same scheme, configuration and destination as the unit tests, so the build is arm64 only.
+      # -quiet prints only warnings and errors, so the job needs no log formatter.
       - name: Build for the simulator
         run: |
-          set -o pipefail && xcodebuild -scheme Ecosia \
+          xcodebuild -quiet -scheme Ecosia \
             -project firefox-ios/Client.xcodeproj \
             -configuration Testing \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
@@ -79,7 +80,7 @@ jobs:
             -derivedDataPath DerivedData \
             -skipMacroValidation \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
-            build | xcpretty --color
+            build
 
       # MobileBoost takes a simulator build as a zip with the .app at its root.
       - name: Package the app
