@@ -5,7 +5,7 @@
 import Common
 import UIKit
 
-// Ecosia: A theme manager whose theme can be switched mid-test (MOB-5399)
+// A theme manager whose theme can be switched mid-test (MOB-5399)
 @MainActor
 final class MockThemeManager: ThemeManager {
     var currentTheme: Theme = LightTheme()

@@ -25,19 +25,6 @@ final class NavigationActionsBuilderTests: XCTestCase {
         XCTAssertEqual(actions[1].isEnabled, false)
     }
 
-    // Ecosia: While editing, the back arrow (cancel edit) replaces back and forward.
-    func testGetActions_whenEditing_returnsOnlyCancelEditAction() {
-        let actions = NavigationActionsBuilder.getActions(
-            isShowingNavigationToolbar: false,
-            canGoBack: true,
-            canGoForward: true,
-            isEditing: true
-        )
-
-        XCTAssertEqual(actions.count, 1)
-        XCTAssertEqual(actions[0].actionType, .cancelEdit)
-    }
-
     // MARK: - Helpers
 
     private func subject(

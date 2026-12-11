@@ -6,9 +6,9 @@ import Common
 import XCTest
 @testable import ComponentLibrary
 
-// Ecosia: The answer card's header is solid text, like Ecosia's other AI labels
+// The answer card's header is solid text, like Ecosia's other AI labels
 @MainActor
-final class AIAnswerCardViewTests: XCTestCase {
+final class EcosiaAIAnswerCardViewTests: XCTestCase {
     func test_applyTheme_headerUsesPrimaryTextColor() throws {
         for theme in [LightTheme(), DarkTheme()] as [Theme] {
             let subject = AIAnswerCardView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))

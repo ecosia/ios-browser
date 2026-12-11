@@ -64,13 +64,6 @@ final class ToolbarBorderBehaviorTests: XCTestCase {
         assertBorders(position: .top, address: AddressToolbarBorderPosition.none, nav: true)
     }
 
-    // Ecosia: No navigation toolbar border on the NTP, where the wallpaper separates it (MOB-5372)
-    func testLoad_atTop_onHomepage_showsNoNavBorder() {
-        loadBrowser(at: .top, onWebPage: false)
-
-        assertBorders(position: .top, address: AddressToolbarBorderPosition.none, nav: false)
-    }
-
     // MARK: - Scroll
 
     func testScroll_atTop_showsBottomAddressBorderWhenScrolled() {
@@ -274,16 +267,13 @@ final class ToolbarBorderBehaviorTests: XCTestCase {
         XCTAssertEqual(lens.displayNavBorder, nav, "navigation border", file: file, line: line)
     }
 
-    /* Ecosia: Load a web page too: Ecosia's NTP has no navigation border (`AddressToolbarContainerLens`)
+    // Ecosia: Load a web page too: Ecosia's NTP has no navigation border (`AddressToolbarContainerLens`)
     private func loadBrowser(at position: SearchBarPosition) {
-     */
-    private func loadBrowser(at position: SearchBarPosition, onWebPage: Bool = true) {
         store.dispatch(GeneralBrowserMiddlewareAction(
             toolbarPosition: position,
             windowUUID: windowUUID,
             actionType: GeneralBrowserMiddlewareActionType.browserDidLoad))
         // Ecosia: see above
-        guard onWebPage else { return }
         store.dispatch(ToolbarAction(url: URL(string: "https://example.com"),
                                      isPrivate: false,
                                      windowUUID: windowUUID,

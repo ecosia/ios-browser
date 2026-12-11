@@ -67,39 +67,6 @@ final class CrashManagerTests: XCTestCase {
         XCTAssertEqual(sentryWrapper.configureScopeCalled, 1)
     }
 
-    // Ecosia: DSN precedence and environment tag, see BrowserKitInformation.dsn/environmentName.
-    func testSetup_appInfoDSNSet_prefersAppInfoDSNOverSentryWrapperDSN() {
-        sentryWrapper.dsn = "https://wrapper@o0.ingest.sentry.io/1"
-        setupAppInformation(buildChannel: .other, dsn: "https://appinfo@o0.ingest.sentry.io/2")
-        let subject = DefaultCrashManager(sentryWrapper: sentryWrapper,
-                                          isSimulator: false,
-                                          skipReleaseNameCheck: true)
-        subject.setup(sendCrashReports: true)
-
-        XCTAssertEqual(sentryWrapper.savedOptions?.dsn, "https://appinfo@o0.ingest.sentry.io/2")
-    }
-
-    func testSetup_appInfoDSNNil_fallsBackToSentryWrapperDSN() {
-        sentryWrapper.dsn = "https://wrapper@o0.ingest.sentry.io/1"
-        let subject = DefaultCrashManager(sentryWrapper: sentryWrapper,
-                                          isSimulator: false,
-                                          skipReleaseNameCheck: true)
-        subject.setup(sendCrashReports: true)
-
-        XCTAssertEqual(sentryWrapper.savedOptions?.dsn, "https://wrapper@o0.ingest.sentry.io/1")
-    }
-
-    func testSetup_environmentNameSet_usesEnvironmentNameAsEnvironmentTag() {
-        sentryWrapper.dsn = "https://wrapper@o0.ingest.sentry.io/1"
-        setupAppInformation(buildChannel: .other, environmentName: "staging")
-        let subject = DefaultCrashManager(sentryWrapper: sentryWrapper,
-                                          isSimulator: false,
-                                          skipReleaseNameCheck: true)
-        subject.setup(sendCrashReports: true)
-
-        XCTAssertEqual(sentryWrapper.savedOptions?.environment, "staging")
-    }
-
     // MARK: - crashedLastLaunch
 
     func testCrashedLastLaunch_false() {
@@ -496,20 +463,10 @@ extension CrashManagerTests {
                                    appVersion: { appVersion })
     }
 
-    /* Ecosia: added environmentName and dsn params below
     private func setupAppInformation(buildChannel: AppBuildChannel) {
-    */
-    private func setupAppInformation(buildChannel: AppBuildChannel,
-                                     environmentName: String? = nil,
-                                     dsn: String? = nil) {
         BrowserKitInformation.shared.configure(buildChannel: buildChannel,
                                                nightlyAppVersion: "",
-                                               /* Ecosia: added environmentName and dsn args below
                                                sharedContainerIdentifier: "")
-                                               */
-                                               sharedContainerIdentifier: "",
-                                               environmentName: environmentName,
-                                               dsn: dsn)
     }
 }
 

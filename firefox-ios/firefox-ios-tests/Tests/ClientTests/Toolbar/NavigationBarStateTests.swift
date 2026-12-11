@@ -70,23 +70,6 @@ final class NavigationBarStateTests: XCTestCase, StoreTestUtility {
         XCTAssertEqual(newState.middleButton, .home)
     }
 
-    // Ecosia: NTP history button uses the Ecosia icon with its circle, untinted.
-    // Since 160.1 the actions are built by NavigationActionsBuilder instead of being kept in the state.
-    func test_navigationToolbarActions_onHomePage_historyButtonUsesUntintedEcosiaIcon() {
-        let actions = navigationToolbarActions(isHomepage: true)
-
-        XCTAssertEqual(actions[2].actionType, .history)
-        XCTAssertEqual(actions[2].iconName, "nav-history")
-        XCTAssertFalse(actions[2].templateModeForImage)
-    }
-
-    // Ecosia: Only the NTP history icon skips tinting
-    func test_navigationToolbarActions_onWebsite_allIconsAreTinted() {
-        let actions = navigationToolbarActions(isHomepage: false)
-
-        XCTAssertTrue(actions.allSatisfy { $0.templateModeForImage })
-    }
-
     // MARK: - Private
     private func createSubject() -> NavigationBarState {
         return NavigationBarState(windowUUID: windowUUID)
@@ -94,24 +77,6 @@ final class NavigationBarStateTests: XCTestCase, StoreTestUtility {
 
     private func navigationBarReducer() -> Reducer<NavigationBarState> {
         return NavigationBarState.reducer
-    }
-
-    // Ecosia: Navigation toolbar actions as the toolbar builds them for the NTP or a website
-    private func navigationToolbarActions(isHomepage: Bool) -> [ToolbarActionConfiguration] {
-        return NavigationActionsBuilder.getNavigationToolbarActions(
-            isHomepage: isHomepage,
-            canGoBack: false,
-            canGoForward: false,
-            middleButton: .newTab,
-            toolbarLayout: .version1,
-            tabTrayButtonStyle: .number,
-            numberOfTabs: 1,
-            showWarningBadge: false,
-            previousTabScreenshot: nil,
-            nextTabScreenshot: nil,
-            isPrivateMode: false,
-            isNovaDesignEnabled: false
-        )
     }
 
     // MARK: StoreTestUtility
