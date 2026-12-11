@@ -1,0 +1,124 @@
+name: Acceptance Test Run
+
+# Runs MobileBoost Platform tests (the specs in firefox-ios/Ecosia/acceptance-tests) against a
+# simulator build of the chosen branch: builds the app for the iOS Simulator, uploads it to
+# MobileBoost and waits for the run, so the job fails when a test fails or is blocked.
+# Manual only: a run uses MobileBoost devices and takes as long as the tests do. The repository's
+# actions allowlist must include MobileBoostHQ/actions/*@* (the actions live in subfolders).
+#
+# The build is the Testing configuration CI already builds for the unit and UI tests, so its bundle
+# id is com.ecosia.ecosiaapp.firefox and it talks to the staging backend from STAGING_XCCONFIG.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'Comma-separated tags; a test runs if it has any of them'
+        required: false
+        default: 'smoke'
+      test-ids:
+        description: 'Comma-separated MobileBoost test ids, instead of or as well as tags'
+        required: false
+        default: ''
+  # TEMPORARY (MOB-5044 pilot): GitHub only offers the manual trigger once this file is on main, so
+  # a push to the pilot branch that changes this file starts a smoke run (a run that fails at startup
+  # can't be re-run, so start another by pushing a change here). Remove before merging.
+  push:
+    branches: ['je-mob-5044-mobileboost-pilot']
+    paths:
+      - '.github/workflows/acceptance_test_run.yml'
+
+permissions: {}
+
+jobs:
+  run:
+    if: github.repository == 'ecosia/ios-browser'
+    runs-on: macos-26-xlarge
+    name: Run acceptance tests on MobileBoost
+    timeout-minutes: 180
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-safe-chain
+
+      # The app stops at launch without AUTH0_CLIENT_ID, which comes from the staging config. The
+      # tests' own runs inject a placeholder instead, but MobileBoost launches the app as it is.
+      - name: Prepare environment
+        uses: ./.github/actions/prepare_environment
+        env:
+          STAGING_XCCONFIG: ${{ secrets.STAGING_XCCONFIG }}
+        with:
+          core-token: ${{ secrets.IOS_CORE_TOKEN }}
+
+      # Restore only: main's unit-test cache has the same app build, and saving from here would
+      # make the nightly merge tests think main's cache is already fresh.
+      - name: Restore Xcode compilation cache
+        uses: actions/cache/restore@v4
+        with:
+          path: DerivedData/CompilationCache.noindex
+          key: xcode-compilation-unit-tests-${{ runner.os }}-${{ runner.arch }}-none
+          restore-keys: |
+            xcode-compilation-unit-tests-${{ runner.os }}-${{ runner.arch }}-
+
+      # Same scheme, configuration and destination as the unit tests, so the build is arm64 only.
+      # -quiet prints only warnings and errors, so the job needs no log formatter.
+      - name: Build for the simulator
+        run: |
+          xcodebuild -quiet -scheme Ecosia \
+            -project firefox-ios/Client.xcodeproj \
+            -configuration Testing \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -clonedSourcePackagesDirPath firefox-ios/SourcePackages \
+            -derivedDataPath DerivedData \
+            -skipMacroValidation \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            build
+
+      # MobileBoost takes a simulator build as a zip with the .app at its root.
+      - name: Package the app
+        id: package
+        run: |
+          products=DerivedData/Build/Products/Testing-iphonesimulator
+          app=$(find "$products" -maxdepth 1 -name '*.app' ! -name '*Tests*' | head -1)
+          if [ -z "$app" ]; then
+            echo "No app in $products"; ls -la "$products"; exit 1
+          fi
+          ditto -c -k --keepParent "$app" Ecosia-simulator.zip
+          ls -la Ecosia-simulator.zip
+          metadata=$(jq -cn --arg branch "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{branch: $branch, commit: $commit, workflowRun: $run}')
+          echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build to MobileBoost
+        id: upload
+        uses: MobileBoostHQ/actions/upload-build@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
+        with:
+          api-key: ${{ secrets.MOBILEBOOST_API_KEY }}
+          organisation-id: ${{ vars.MOBILEBOOST_ORG_ID }}
+          build-path: Ecosia-simulator.zip
+          metadata: ${{ steps.package.outputs.metadata }}
+
+      # ai-sdet runs the generated test code for the Platform tests. Waits for the results, writes
+      # them to the job summary, and fails the job when a test fails or is blocked. Tests that have
+      # no generated code yet are skipped with a warning.
+      - name: Run tests on MobileBoost
+        uses: MobileBoostHQ/actions/run-tests@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
+        with:
+          api-key: ${{ secrets.MOBILEBOOST_API_KEY }}
+          organisation-id: ${{ vars.MOBILEBOOST_ORG_ID }}
+          build-id: ${{ steps.upload.outputs.build-id }}
+          mode: ai-sdet
+          # A push has no inputs, so it falls back to the smoke set.
+          tags: ${{ inputs.tags || 'smoke' }}
+          test-ids: ${{ inputs.test-ids }}
+          async: 'false'
+          timeout-minutes: '150'

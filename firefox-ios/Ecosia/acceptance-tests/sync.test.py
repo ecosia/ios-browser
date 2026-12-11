@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Tests for sync.py. Run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.test.py"""
+
+import io
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import sync  # noqa: E402
+
+SPEC = """---
+id: abc
+title: search.from-address-bar
+folder: Upgrade test plan / Search
+tags: upgrade-plan, search, smoke
+priority: P1
+platforms: ios
+---
+Source: the plan.
+
+## Steps
+1. Goal: search.
+"""
+
+
+def remote(**overrides):
+    test = {"id": "abc", "title": "search.from-address-bar", "folderId": "F1",
+            "tags": ["upgrade-plan", "search", "smoke"], "priority": "P1",
+            "platforms": ["ios"], "spec": "Source: the plan.\n\n## Steps\n1. Goal: search."}
+    test.update(overrides)
+    return test
+
+
+class FakeApi:
+    def __init__(self, tests, folders):
+        self._tests, self._folders, self.calls = tests, folders, []
+
+    def tests(self):
+        return self._tests
+
+    def folders(self):
+        return dict(self._folders)
+
+    def call(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        return {"testId": "new1"} if (method, path) == ("POST", "/tests") else {}
+
+    create_folder = sync.Api.create_folder
+
+
+class SpecFiles(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+
+    def write(self, rel, text):
+        path = self.dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_parse_render_round_trip(self):
+        path = self.write("search/search.from-address-bar.md", SPEC)
+        self.assertEqual(sync.render(sync.parse(path)), SPEC)
+
+    def test_load_accepts_a_valid_file(self):
+        self.write("search/search.from-address-bar.md", SPEC)
+        tests = sync.load(self.dir, flows={"search.from-address-bar"})
+        self.assertEqual(tests[0]["tags"], ["upgrade-plan", "search", "smoke"])
+
+    def test_load_reports_every_problem(self):
+        self.write("a/wrong-name.md", SPEC.replace("P1", "P9"))
+        self.write("b/x.md", "no header")
+        with self.assertRaises(sync.SpecError) as raised:
+            sync.load(self.dir, flows=set())
+        message = str(raised.exception)
+        for needle in ("--- header", "file name must be", "P0-P3", "not a flow in the test plan"):
+            self.assertIn(needle, message)
+
+    def test_load_rejects_duplicate_ids(self):
+        self.write("a/search.from-address-bar.md", SPEC)
+        self.write("b/search.other.md", SPEC.replace("title: search.from-address-bar", "title: search.other"))
+        with self.assertRaises(sync.SpecError) as raised:
+            sync.load(self.dir, flows={"search.from-address-bar", "search.other"})
+        self.assertIn("same id", str(raised.exception))
+
+    def test_tests_outside_the_plan_need_no_flow(self):
+        self.write("x/checkout.md", SPEC.replace("search.from-address-bar", "checkout")
+                   .replace("Upgrade test plan / Search", "Release smoke"))
+        self.assertEqual(len(sync.load(self.dir, flows=set())), 1)
+
+
+class Changes(unittest.TestCase):
+    def setUp(self):
+        path = Path(tempfile.mkdtemp()) / "search.from-address-bar.md"
+        path.write_text(SPEC, encoding="utf-8")
+        self.local = sync.parse(path)
+
+    def test_no_changes_when_equal(self):
+        self.assertEqual(sync.changes(self.local, remote(), "F1"), {})
+
+    def test_tag_order_is_ignored(self):
+        self.assertEqual(sync.changes(self.local, remote(tags=["smoke", "search", "upgrade-plan"]), "F1"), {})
+
+    def test_each_field(self):
+        patch = sync.changes(self.local, remote(title="old", spec="old", tags=[], priority=None,
+                                                folderId="F2", platforms=["android", "ios"]), "F1")
+        self.assertEqual(set(patch), {"title", "description", "tags", "priority", "folderId", "onlyPlatforms"})
+
+    def test_normalise_reads_excluded_platforms(self):
+        api_test = {"id": "abc", "platforms": {"ios": {"excluded": False}, "android": {"excluded": True}}}
+        self.assertEqual(sync.normalise(api_test)["platforms"], ["ios"])
+
+
+class Push(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        for name, value in (("TESTS_DIR", self.dir),
+                            ("flow_ids", lambda: {"search.from-address-bar", "search.new"})):
+            patcher = mock.patch.object(sync, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_push(self, files, tests, folders):
+        for rel, text in files.items():
+            path = self.dir / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        api = FakeApi(tests, folders)
+        with mock.patch.object(sync, "api_from_env", lambda: api), redirect_stdout(io.StringIO()):
+            sync.cmd_push(SimpleNamespace(no_generate=False))
+        return api.calls
+
+    def test_nothing_to_do(self):
+        calls = self.run_push({"s/search.from-address-bar.md": SPEC}, [remote()],
+                              {"Upgrade test plan / Search": "F1"})
+        self.assertEqual(calls, [])
+
+    def test_spec_change_patches_and_regenerates(self):
+        calls = self.run_push({"s/search.from-address-bar.md": SPEC}, [remote(spec="old")],
+                              {"Upgrade test plan / Search": "F1"})
+        self.assertEqual(calls[0][:2], ("PATCH", "/tests"))
+        self.assertEqual(calls[0][2]["testId"], "abc")
+        self.assertTrue(calls[0][2]["autoGenerate"])
+
+    def test_new_file_is_created_and_gets_its_id(self):
+        text = SPEC.replace("id: abc", "id:").replace("search.from-address-bar", "search.new")
+        calls = self.run_push({"s/search.new.md": text}, [], {"Upgrade test plan": "R", "Upgrade test plan / Search": "F1"})
+        self.assertEqual(calls[0][:2], ("POST", "/tests"))
+        self.assertEqual(calls[0][2]["folderId"], "F1")
+        self.assertIn("id: new1", (self.dir / "s/search.new.md").read_text())
+
+    def test_file_without_id_adopts_the_test_with_its_title(self):
+        text = SPEC.replace("id: abc", "id:")
+        calls = self.run_push({"s/search.from-address-bar.md": text}, [remote()],
+                              {"Upgrade test plan / Search": "F1"})
+        self.assertEqual(calls, [])
+        self.assertIn("id: abc", (self.dir / "s/search.from-address-bar.md").read_text())
+
+    def test_missing_folder_is_created(self):
+        text = SPEC.replace("id: abc", "id:").replace("search.from-address-bar", "search.new")
+        calls = self.run_push({"s/search.new.md": text}, [], {"Upgrade test plan": "R"})
+        self.assertEqual(calls[0], ("POST", "/tests/folders", {"name": "Search", "parentId": "R"}))
+
+
+class RepoSpecs(unittest.TestCase):
+    def test_the_checked_in_specs_are_valid(self):
+        self.assertTrue(sync.load(Path(__file__).resolve().parent))
+
+
+if __name__ == "__main__":
+    unittest.main()
