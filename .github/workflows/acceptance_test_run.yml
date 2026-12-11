@@ -3,7 +3,8 @@ name: Acceptance Test Run
 # Runs MobileBoost Platform tests (the specs in firefox-ios/Ecosia/acceptance-tests) against a
 # simulator build of the chosen branch: builds the app for the iOS Simulator, uploads it to
 # MobileBoost and waits for the run, so the job fails when a test fails or is blocked.
-# Manual only: a run uses MobileBoost devices and takes as long as the tests do.
+# Manual only: a run uses MobileBoost devices and takes as long as the tests do. The repository's
+# actions allowlist must include MobileBoostHQ/actions/*@* (the actions live in subfolders).
 #
 # The build is the Testing configuration CI already builds for the unit and UI tests, so its bundle
 # id is com.ecosia.ecosiaapp.firefox and it talks to the staging backend from STAGING_XCCONFIG.
