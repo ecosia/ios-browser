@@ -65,6 +65,13 @@ Writes every test under `Upgrade test plan` to files, overwriting the local copi
 - **Pull requests** that touch this folder or the test plan's areas run `check` and `sync.test.py`.
 - **A merge into `main`** that touches this folder runs `push` with the `MOBILEBOOST_API_KEY` repository secret. Only `main` pushes, so other branches never overwrite its specs on MobileBoost. Tests the push creates get their ids on the runner only, and the job warns with the ids to commit.
 
+[`.github/workflows/acceptance_test_run.yml`](../../../.github/workflows/acceptance_test_run.yml) runs the tests on MobileBoost, started by hand (Actions → Acceptance Test Run → Run workflow, or `gh workflow run acceptance_test_run.yml --ref <branch> -f tags=smoke`):
+
+- It builds the branch for the iOS Simulator (scheme `Ecosia`, configuration `Testing`, arm64), uploads the zipped `.app` and runs the tests with any of the given `tags` (default `smoke`) or `test-ids`.
+- It waits for the results, writes them to the job summary and fails when a test fails or is blocked. Tests without generated code yet are skipped.
+- It uses the `MOBILEBOOST_API_KEY` secret and the `MOBILEBOOST_ORG_ID` variable. The build gets its Auth0 client id from the `STAGING_XCCONFIG` secret, so it talks to the staging backend, and its bundle id is `com.ecosia.ecosiaapp.firefox`, not the App Store app's.
+- GitHub offers a manual trigger only once the workflow file is on `main`.
+
 ## Caveats
 
 MobileBoost's REST docs don't list `description`, `priority` or `onlyPlatforms` as fields for `POST /tests` or `PATCH /tests`. Their MCP tools accept all three. `sync.py` sends them anyway. If MobileBoost ignores them, `diff` keeps reporting the same change after a push.
