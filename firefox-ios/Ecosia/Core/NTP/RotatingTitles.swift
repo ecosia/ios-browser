@@ -81,11 +81,7 @@ public struct RotatingTitlesResponse: Decodable {
 
     /// Parses an ISO-8601 date string ("2026-01-01") into a UTC midnight `Date`.
     static func utcDate(from string: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        return formatter.date(from: string)
+        DateFormatter.utcDay().date(from: string)
     }
 
     /// Hard-coded fallback epoch used when the CDN `start_date` cannot be parsed.
