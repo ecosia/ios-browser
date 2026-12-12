@@ -7,7 +7,8 @@ import XCTest
 @testable import Ecosia
 
 enum WallpaperFixtures {
-    static let manifestURL = URL(string: "https://cdn.example.org/wallpapers/v1/ios.v1.json")!
+    static let cdnFolder = "https://cdn.example.org/wallpapers/v1/"
+    static let manifestURL = URL(string: cdnFolder + "ios.v1.json")!
 
     static var mockManifestData: Data {
         get throws {
@@ -30,7 +31,7 @@ enum WallpaperFixtures {
     }
 
     static func url(_ path: String) -> URL {
-        URL(string: path, relativeTo: manifestURL)!.absoluteURL
+        URL(string: cdnFolder + path)!
     }
 
     static func day(_ string: String) -> WallpaperDay {

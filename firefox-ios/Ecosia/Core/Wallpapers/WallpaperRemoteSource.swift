@@ -7,7 +7,7 @@ import UIKit
 /// Fetches the wallpaper manifest and images from the CDN, keeping the last good manifest on disk.
 @MainActor
 public final class WallpaperRemoteSource {
-    public enum DownloadError: Error {
+    enum DownloadError: Error {
         case badResponse(URL)
         case notAnImage(URL)
         case invalidPath(String)
@@ -18,15 +18,15 @@ public final class WallpaperRemoteSource {
         public let landscape: Data?
     }
 
-    enum Keys {
+    private enum Keys {
         static let LastManifestFetch = "ecosia.wallpapers.lastManifestFetch"
     }
 
-    public static let ManifestMaxAge: TimeInterval = 24 * 60 * 60
+    static let ManifestMaxAge: TimeInterval = 24 * 60 * 60
 
     public private(set) var manifest: WallpaperManifest?
 
-    public let manifestURL: URL
+    private let manifestURL: URL
     private let session: URLSessionProtocol
     private let userDefaults: UserDefaults
     private let manifestFileURL: URL?
@@ -60,6 +60,7 @@ public final class WallpaperRemoteSource {
 
     /// Fetches the manifest when there is none or it is over a day old; returns whether a new one was saved.
     public func updateManifestIfOutdated() async -> Bool {
+        // A caller arriving mid-fetch gets false: the caller already fetching acts on the new manifest.
         guard !isUpdatingManifest else { return false }
         guard manifest == nil || isManifestOutdated else { return false }
 
