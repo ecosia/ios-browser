@@ -58,7 +58,7 @@ public final class WallpaperRemoteSource {
 
     // MARK: - Manifest
 
-    /// Fetches the manifest when there is none or it is over a day old; returns whether a new one was saved.
+    /// Fetches the manifest when there is none or it is over a day old; returns whether a new one was fetched.
     public func updateManifestIfOutdated() async -> Bool {
         // A caller arriving mid-fetch gets false: the caller already fetching acts on the new manifest.
         guard !isUpdatingManifest else { return false }
@@ -77,6 +77,7 @@ public final class WallpaperRemoteSource {
         }
 
         manifest = fetchedManifest
+        // Saving is best-effort: without a saved file, the next launch has no manifest and fetches again.
         saveManifest(data)
         userDefaults.set(now(), forKey: Keys.LastManifestFetch)
         return true
