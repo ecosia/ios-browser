@@ -171,6 +171,20 @@ final class URLProviderTests: XCTestCase {
         Language.current = def
     }
 
+    // MARK: - Wallpaper Tests
+
+    func testWallpaperManifest_production() {
+        XCTAssertEqual(URLProvider.production.wallpaperManifest.absoluteString, "https://cdn.ecosia.org/wallpapers/v1/ios.v1.json")
+    }
+
+    func testWallpaperManifest_staging() {
+        XCTAssertEqual(URLProvider.staging.wallpaperManifest.absoluteString, "https://cdn.ecosia-staging.xyz/wallpapers/v1/ios.v1.json")
+    }
+
+    func testWallpaperManifest_debug() {
+        XCTAssertEqual(URLProvider.debug.wallpaperManifest.absoluteString, "https://cdn.ecosia-staging.xyz/wallpapers/v1/ios.v1.json")
+    }
+
     // MARK: - AI Chat Tests
 
     func testAIChatWithoutOrigin() {
