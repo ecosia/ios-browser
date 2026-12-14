@@ -246,7 +246,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
 
         XCTAssertEqual(images.portrait, WallpaperFixtures.imageData)
         XCTAssertEqual(images.landscape, WallpaperFixtures.landscapeImageData)
-        XCTAssertEqual(Set(session.requestedURLs), [WallpaperFixtures.url(kenyaPortrait), WallpaperFixtures.url(kenyaLandscape)])
+        XCTAssertEqual(Set(session.requestedURLs), Set([WallpaperFixtures.url(kenyaPortrait), WallpaperFixtures.url(kenyaLandscape)]))
     }
 
     func test_fetchImages_failsWhenTheLandscapeDownloadFails() async {
