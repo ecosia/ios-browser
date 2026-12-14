@@ -17,25 +17,15 @@ enum ClimateImpactInfo: Equatable {
     case totalTrees(value: Int)
     case totalInvested(value: Int)
 
-    var title: String {
-        title(appLanguage: Self.appLanguage)
-    }
-
-    /// The counter value in the number format of `appLanguage`, whatever the device region.
-    func title(appLanguage: String) -> String {
+    func title(numberFormat: Locale = .ecosiaNumberFormat) -> String {
         switch self {
         case .totalTrees(let value):
-            return NumberFormatter.ecosiaDecimal(appLanguage: appLanguage)
+            return NumberFormatter.ecosiaDecimal(locale: numberFormat)
                 .string(from: .init(integerLiteral: value)) ?? ""
         case .totalInvested(let value):
-            return NumberFormatter.ecosiaCurrency(appLanguage: appLanguage)
+            return NumberFormatter.ecosiaCurrency(locale: numberFormat)
                 .string(from: .init(integerLiteral: value)) ?? ""
         }
-    }
-
-    /// The language the app is running in, which can differ from the device language and region.
-    static var appLanguage: String {
-        Bundle.main.preferredLocalizations.first ?? "en"
     }
 
     var subtitle: String {

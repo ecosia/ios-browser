@@ -108,7 +108,7 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
             imageView.image = info.image
             imageContainer.isHidden = info.image == nil
             imageView.accessibilityIdentifier = info.imageAccessibilityIdentifier
-            setTitle(info.title)
+            setTitle(info.title())
             subtitleLabel.text = info.subtitle
         }
     }
@@ -236,7 +236,7 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
         imageView.image = info.image
         imageContainer.isHidden = info.image == nil
         imageView.accessibilityIdentifier = info.imageAccessibilityIdentifier
-        setTitle(info.title)
+        setTitle(info.title())
         subtitleLabel.text = info.subtitle
     }
 

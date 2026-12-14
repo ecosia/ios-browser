@@ -5,32 +5,25 @@
 import Foundation
 
 extension NumberFormatter {
-    /// Formats a euro amount in the standard format of `appLanguage`, e.g. "€106,064,450" (en) or "106.064.450 €" (de).
-    static func ecosiaCurrency(appLanguage: String) -> NumberFormatter {
-        let formatter = NumberFormatter()
-        formatter.locale = .ecosiaNumberFormat(appLanguage: appLanguage)
-        formatter.numberStyle = .currency
-        formatter.currencyCode = "EUR"
-        formatter.maximumFractionDigits = 0
-        return formatter
+    static func ecosiaCurrency(locale: Locale) -> NumberFormatter {
+        ecosiaWholeNumber(style: .currency, currencyCode: "EUR", locale: locale)
     }
 
-    /// Formats a whole number in the standard format of `appLanguage`, e.g. "249,631,817" (en) or "249.631.817" (de).
-    static func ecosiaDecimal(appLanguage: String) -> NumberFormatter {
+    static func ecosiaDecimal(locale: Locale) -> NumberFormatter {
+        ecosiaWholeNumber(style: .decimal, locale: locale)
+    }
+
+    private static func ecosiaWholeNumber(style: NumberFormatter.Style,
+                                          currencyCode: String? = nil,
+                                          locale: Locale) -> NumberFormatter {
         let formatter = NumberFormatter()
-        formatter.locale = .ecosiaNumberFormat(appLanguage: appLanguage)
-        formatter.numberStyle = .decimal
+        formatter.locale = locale
+        formatter.numberStyle = style
+        if let currencyCode {
+            formatter.currencyCode = currencyCode
+        }
+        // Set last: a currency code brings its own fraction digits (2 for EUR).
         formatter.maximumFractionDigits = 0
         return formatter
-    }
-}
-
-extension Locale {
-    /// The locale whose number format the app shows for `appLanguage`.
-    /// Only the language counts: the device region and regional variants (de-AT, nl-BE) are ignored.
-    static func ecosiaNumberFormat(appLanguage: String) -> Locale {
-        let components = Locale.components(fromIdentifier: appLanguage)
-        let languageCode = components[NSLocale.Key.languageCode.rawValue] ?? "en"
-        return Locale(identifier: languageCode)
     }
 }

@@ -5,73 +5,139 @@
 import XCTest
 @testable import Client
 
-/// The climate counters follow the number format of the app's language, never the device region
-/// (Confluence "Number and currency formatting", MOB-5312).
-/// Expected values are written out by hand from that page: `\u{00A0}` is a no-break space,
-/// `\u{202F}` a narrow no-break space.
 final class EcosiaClimateImpactNumberFormatTests: XCTestCase {
 
     private let invested = 106_064_450
     private let trees = 249_631_817
+    private let noBreakSpace = "\u{00A0}"
+    private let narrowNoBreakSpace = "\u{202F}"
 
     // MARK: - Money counter
 
     func testMoneyCounterInEnglish() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "en"), "€106,064,450")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "en"))
+
+        // Then
+        XCTAssertEqual(title, "€106,064,450")
     }
 
     func testMoneyCounterInGerman() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "de"), "106.064.450\u{00A0}€")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "de"))
+
+        // Then
+        XCTAssertEqual(title, "106.064.450\(noBreakSpace)€")
     }
 
     func testMoneyCounterInFrench() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "fr"),
-                       "106\u{202F}064\u{202F}450\u{00A0}€")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "fr"))
+
+        // Then
+        XCTAssertEqual(title, "106\(narrowNoBreakSpace)064\(narrowNoBreakSpace)450\(noBreakSpace)€")
     }
 
     func testMoneyCounterInDutch() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "nl"), "€\u{00A0}106.064.450")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "nl"))
+
+        // Then
+        XCTAssertEqual(title, "€\(noBreakSpace)106.064.450")
     }
 
     func testMoneyCounterInSpanish() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "es"), "106.064.450\u{00A0}€")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "es"))
+
+        // Then
+        XCTAssertEqual(title, "106.064.450\(noBreakSpace)€")
     }
 
     func testMoneyCounterInItalian() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "it"), "106.064.450\u{00A0}€")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "it"))
+
+        // Then
+        XCTAssertEqual(title, "106.064.450\(noBreakSpace)€")
     }
 
     // MARK: - Region is ignored
 
     func testMoneyCounterInEnglishOnAGermanDeviceKeepsTheEnglishFormat() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "en_DE"), "€106,064,450")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "en_DE"))
+
+        // Then
+        XCTAssertEqual(title, "€106,064,450")
     }
 
     func testMoneyCounterInAustrianGermanUsesTheGermanFormat() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "de-AT"), "106.064.450\u{00A0}€")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "de-AT"))
+
+        // Then
+        XCTAssertEqual(title, "106.064.450\(noBreakSpace)€")
     }
 
     func testMoneyCounterInBelgianDutchUsesTheDutchFormat() {
-        XCTAssertEqual(ClimateImpactInfo.totalInvested(value: invested).title(appLanguage: "nl-BE"), "€\u{00A0}106.064.450")
+        // Given
+        let counter = ClimateImpactInfo.totalInvested(value: invested)
+
+        // When
+        let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: "nl-BE"))
+
+        // Then
+        XCTAssertEqual(title, "€\(noBreakSpace)106.064.450")
     }
 
     // MARK: - Tree counter
 
-    func testTreeCounterGroupsLikeTheMoneyCounterWithoutSpaces() {
+    func testTreeCounterGroupsLikeTheMoneyCounterWithNoSpaceAroundTheNumber() {
+        // Given
+        let counter = ClimateImpactInfo.totalTrees(value: trees)
         let expected: [String: String] = [
             "en": "249,631,817",
             "en_DE": "249,631,817",
             "de": "249.631.817",
             "de-AT": "249.631.817",
-            "fr": "249\u{202F}631\u{202F}817",
+            "fr": "249\(narrowNoBreakSpace)631\(narrowNoBreakSpace)817",
             "nl": "249.631.817",
             "nl-BE": "249.631.817",
             "es": "249.631.817",
             "it": "249.631.817"
         ]
 
-        for (language, title) in expected {
-            XCTAssertEqual(ClimateImpactInfo.totalTrees(value: trees).title(appLanguage: language), title, language)
+        for (language, expectedTitle) in expected {
+            // When
+            let title = counter.title(numberFormat: .ecosiaNumberFormat(appLanguage: language))
+
+            // Then
+            XCTAssertEqual(title, expectedTitle, language)
         }
     }
 }
