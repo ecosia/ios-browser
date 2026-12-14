@@ -56,7 +56,7 @@ public final class WallpaperRemoteSource {
             .appendingPathComponent(WallpaperManifest.FileName)
     }
 
-    nonisolated public func url(for path: String) -> URL? {
+    nonisolated public func imageURL(for path: String) -> URL? {
         URL(string: path, relativeTo: manifestURL)?.absoluteURL
     }
 
@@ -131,7 +131,7 @@ public final class WallpaperRemoteSource {
     }
 
     nonisolated private func fetchImage(_ path: String) async throws -> Data {
-        guard let url = url(for: path) else { throw DownloadError.invalidPath(path) }
+        guard let url = imageURL(for: path) else { throw DownloadError.invalidPath(path) }
         let data = try await fetch(url)
         guard UIImage(data: data) != nil else { throw DownloadError.notAnImage(url) }
         return data

@@ -221,8 +221,8 @@ final class WallpaperRemoteSourceTests: XCTestCase {
         XCTAssertNil(try? Data(contentsOf: manifestFileURL))
     }
 
-    func test_url_resolvesPathsAgainstTheManifestURL() {
-        XCTAssertEqual(makeSource().url(for: "abstract-nature/forest/mobile/forest_thumbnail.v1.webp")?.absoluteString,
+    func test_imageURL_resolvesPathsAgainstTheManifestURL() {
+        XCTAssertEqual(makeSource().imageURL(for: "abstract-nature/forest/mobile/forest_thumbnail.v1.webp")?.absoluteString,
                        "https://cdn.example.org/wallpapers/v1/abstract-nature/forest/mobile/forest_thumbnail.v1.webp")
     }
 
