@@ -5,20 +5,32 @@
 import Foundation
 
 extension NumberFormatter {
-    static func ecosiaCurrency(withoutEuroSymbol: Bool = false) -> NumberFormatter {
+    /// Formats a euro amount in the standard format of `appLanguage`, e.g. "€106,064,450" (en) or "106.064.450 €" (de).
+    static func ecosiaCurrency(appLanguage: String) -> NumberFormatter {
         let formatter = NumberFormatter()
+        formatter.locale = .ecosiaNumberFormat(appLanguage: appLanguage)
         formatter.numberStyle = .currency
-        formatter.currencySymbol = withoutEuroSymbol ? "" : "€"
+        formatter.currencyCode = "EUR"
         formatter.maximumFractionDigits = 0
-        formatter.usesGroupingSeparator = true
-        formatter.currencyGroupingSeparator = ","
         return formatter
     }
 
-    static func ecosiaDecimalNumberFormatter() -> NumberFormatter {
+    /// Formats a whole number in the standard format of `appLanguage`, e.g. "249,631,817" (en) or "249.631.817" (de).
+    static func ecosiaDecimal(appLanguage: String) -> NumberFormatter {
         let formatter = NumberFormatter()
+        formatter.locale = .ecosiaNumberFormat(appLanguage: appLanguage)
         formatter.numberStyle = .decimal
-        formatter.usesGroupingSeparator = true
+        formatter.maximumFractionDigits = 0
         return formatter
+    }
+}
+
+extension Locale {
+    /// The locale whose number format the app shows for `appLanguage`.
+    /// Only the language counts: the device region and regional variants (de-AT, nl-BE) are ignored.
+    static func ecosiaNumberFormat(appLanguage: String) -> Locale {
+        let components = Locale.components(fromIdentifier: appLanguage)
+        let languageCode = components[NSLocale.Key.languageCode.rawValue] ?? "en"
+        return Locale(identifier: languageCode)
     }
 }
