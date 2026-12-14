@@ -7,6 +7,7 @@ import XCTest
 
 /// Serves registered responses by URL and 404 for anything else; held URLs wait for `releaseHeldResponses()`.
 final class MockWallpaperSession: Ecosia.URLSessionProtocol, @unchecked Sendable {
+    // Every mutable property below is only touched inside `locked`, which makes `@unchecked Sendable` safe.
     private let lock = NSLock()
     private var responses: [URL: (data: Data, status: Int)] = [:]
     private var requests: [URL] = []

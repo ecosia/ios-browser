@@ -8,7 +8,7 @@ import XCTest
 
 enum WallpaperFixtures {
     static let cdnFolder = "https://cdn.example.org/wallpapers/v1/"
-    static let manifestURL = URL(string: cdnFolder + "ios.v1.json")!
+    static let manifestURL = url(WallpaperManifest.FileName)
 
     static var mockManifestData: Data {
         get throws {
@@ -23,10 +23,20 @@ enum WallpaperFixtures {
         }
     }
 
+    /// In-memory image bytes for the mock session to serve; nothing is written to disk.
     static var imageData: Data {
-        UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { context in
+        pngData(width: 1, height: 1)
+    }
+
+    /// A different size from `imageData`, so a test can tell the landscape download from the portrait one.
+    static var landscapeImageData: Data {
+        pngData(width: 2, height: 1)
+    }
+
+    private static func pngData(width: CGFloat, height: CGFloat) -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: width, height: height)).pngData { context in
             UIColor.green.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         }
     }
 

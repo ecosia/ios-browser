@@ -4,18 +4,19 @@
 
 import UIKit
 
+/// The downloaded image data for a wallpaper's `WallpaperImageFiles`.
+public struct WallpaperImages: Sendable {
+    public let portrait: Data
+    public let landscape: Data?
+}
+
 /// Fetches the wallpaper manifest and images from the CDN, keeping the last good manifest on disk.
 @MainActor
 public final class WallpaperRemoteSource {
     enum DownloadError: Error {
-        case badResponse(URL)
+        case badResponse(URL, status: Int?)
         case notAnImage(URL)
         case invalidPath(String)
-    }
-
-    public struct Images: Sendable {
-        public let portrait: Data
-        public let landscape: Data?
     }
 
     private enum Keys {
@@ -23,6 +24,7 @@ public final class WallpaperRemoteSource {
     }
 
     static let ManifestMaxAge: TimeInterval = 24 * 60 * 60
+    static let FirstRetryDelay: TimeInterval = 60
 
     public private(set) var manifest: WallpaperManifest?
 
@@ -32,6 +34,8 @@ public final class WallpaperRemoteSource {
     private let manifestFileURL: URL?
     private let now: () -> Date
     private var isUpdatingManifest = false
+    private var failedFetchCount = 0
+    private var lastFailedFetch = Date.distantPast
 
     public init(manifestURL: URL = EcosiaEnvironment.current.urlProvider.wallpaperManifest,
                 session: URLSessionProtocol = URLSession.shared,
@@ -49,7 +53,7 @@ public final class WallpaperRemoteSource {
     nonisolated public static var defaultManifestFileURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("ecosia-wallpapers", isDirectory: true)
-            .appendingPathComponent("ios.v1.json")
+            .appendingPathComponent(WallpaperManifest.FileName)
     }
 
     nonisolated public func url(for path: String) -> URL? {
@@ -63,23 +67,27 @@ public final class WallpaperRemoteSource {
         // A caller arriving mid-fetch gets false: the caller already fetching acts on the new manifest.
         guard !isUpdatingManifest else { return false }
         guard manifest == nil || isManifestOutdated else { return false }
+        // After a failed fetch, wait before trying again so a CDN outage isn't requested on every call.
+        guard isRetryDelayOver else { return false }
 
         isUpdatingManifest = true
         defer { isUpdatingManifest = false }
 
-        guard let data = try? await fetch(manifestURL) else {
-            EcosiaLogger.error("Wallpaper manifest fetch failed; keeping the last good manifest")
-            return false
-        }
-        guard let fetchedManifest = try? JSONDecoder().decode(WallpaperManifest.self, from: data) else {
-            EcosiaLogger.error("Wallpaper manifest could not be decoded; keeping the last good manifest")
+        let data: Data
+        do {
+            data = try await fetch(manifestURL)
+            manifest = try JSONDecoder().decode(WallpaperManifest.self, from: data)
+        } catch {
+            EcosiaLogger.error("Wallpaper manifest could not be updated, keeping the last good one: \(error)")
+            failedFetchCount += 1
+            lastFailedFetch = now()
             return false
         }
 
-        manifest = fetchedManifest
-        // Saving is best-effort: without a saved file, the next launch has no manifest and fetches again.
-        saveManifest(data)
+        failedFetchCount = 0
         userDefaults.set(now(), forKey: Keys.LastManifestFetch)
+        // Saving is best-effort: without a saved file, the next launch has no manifest and fetches again.
+        await Self.saveManifest(data, to: manifestFileURL)
         return true
     }
 
@@ -88,16 +96,23 @@ public final class WallpaperRemoteSource {
         return now().timeIntervalSince(lastFetch) >= Self.ManifestMaxAge
     }
 
+    private var isRetryDelayOver: Bool {
+        guard failedFetchCount > 0 else { return true }
+        let retryDelay = min(Self.FirstRetryDelay * pow(2, Double(failedFetchCount - 1)), Self.ManifestMaxAge)
+        return now().timeIntervalSince(lastFailedFetch) >= retryDelay
+    }
+
     private func loadSavedManifest() -> WallpaperManifest? {
         guard let manifestFileURL, let data = try? Data(contentsOf: manifestFileURL) else { return nil }
         return try? JSONDecoder().decode(WallpaperManifest.self, from: data)
     }
 
-    private func saveManifest(_ data: Data) {
-        guard let manifestFileURL else { return }
+    /// Runs off the main actor so the file write doesn't block the UI.
+    nonisolated private static func saveManifest(_ data: Data, to fileURL: URL?) async {
+        guard let fileURL else { return }
         do {
-            try FileManager.default.createDirectory(at: manifestFileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: manifestFileURL, options: .atomic)
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: fileURL, options: .atomic)
         } catch {
             EcosiaLogger.error("Wallpaper manifest could not be saved: \(error.localizedDescription)")
         }
@@ -106,13 +121,13 @@ public final class WallpaperRemoteSource {
     // MARK: - Images
 
     /// Fetches every image before returning any, so a failed download leaves the caller's last good images alone.
-    nonisolated public func fetchImages(_ files: WallpaperImageFiles) async throws -> Images {
+    nonisolated public func fetchImages(_ files: WallpaperImageFiles) async throws -> WallpaperImages {
         async let portrait = fetchImage(files.portrait)
         guard let landscapePath = files.landscape else {
-            return Images(portrait: try await portrait, landscape: nil)
+            return WallpaperImages(portrait: try await portrait, landscape: nil)
         }
         async let landscape = fetchImage(landscapePath)
-        return try await Images(portrait: portrait, landscape: landscape)
+        return try await WallpaperImages(portrait: portrait, landscape: landscape)
     }
 
     nonisolated private func fetchImage(_ path: String) async throws -> Data {
@@ -124,8 +139,9 @@ public final class WallpaperRemoteSource {
 
     nonisolated private func fetch(_ url: URL) async throws -> Data {
         let (data, response) = try await session.data(from: url)
-        guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
-            throw DownloadError.badResponse(url)
+        let status = (response as? HTTPURLResponse)?.statusCode
+        guard let status, (200..<300).contains(status) else {
+            throw DownloadError.badResponse(url, status: status)
         }
         return data
     }

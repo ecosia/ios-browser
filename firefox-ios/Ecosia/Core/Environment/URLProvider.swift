@@ -263,9 +263,9 @@ public enum URLProvider {
     public var wallpaperManifest: URL {
         switch self {
         case .production:
-            return URL(string: "https://cdn.ecosia.org/wallpapers/v1/ios.v1.json")!
+            return URL(string: "https://cdn.ecosia.org/wallpapers/v1/\(WallpaperManifest.FileName)")!
         case .staging, .debug:
-            return URL(string: "https://cdn.ecosia-staging.xyz/wallpapers/v1/ios.v1.json")!
+            return URL(string: "https://cdn.ecosia-staging.xyz/wallpapers/v1/\(WallpaperManifest.FileName)")!
         }
     }
 

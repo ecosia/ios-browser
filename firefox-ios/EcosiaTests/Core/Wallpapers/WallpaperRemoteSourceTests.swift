@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import UIKit
 import XCTest
 @testable import Ecosia
 
@@ -14,12 +13,11 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     private lazy var userDefaults = UserDefaults(suiteName: suiteName)!
     private lazy var manifestFileURL = FileManager.default.temporaryDirectory
         .appendingPathComponent(suiteName, isDirectory: true)
-        .appendingPathComponent("ios.v1.json")
+        .appendingPathComponent(WallpaperManifest.FileName)
     private var now = WallpaperFixtures.date()
     private var mockManifestData = Data()
     private var mockManifest = WallpaperManifest(items: [])
 
-    private let manifestPath = "ios.v1.json"
     private let kenyaPortrait = "ecosia-projects/africa/kenya/mobile/kenya_tablet_portrait.v1.webp"
     private let kenyaLandscape = "ecosia-projects/africa/kenya/mobile/kenya_tablet_landscape.v1.webp"
 
@@ -55,7 +53,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     }
 
     private var manifestRequestCount: Int {
-        session.requestedURLs.filter { $0 == WallpaperFixtures.manifestURL }.count
+        session.requestCount(for: WallpaperManifest.FileName)
     }
 
     // MARK: - Manifest
@@ -94,18 +92,66 @@ final class WallpaperRemoteSourceTests: XCTestCase {
         XCTAssertEqual(manifestRequestCount, 2)
     }
 
-    func test_updateManifest_failedFetchKeepsTheLastGoodManifestAndRetries() async {
+    func test_updateManifest_failedFetchKeepsTheLastGoodManifest() async {
         let source = await updatedSource()
         now = now.addingTimeInterval(WallpaperRemoteSource.ManifestMaxAge)
         serveManifest(Data(), status: 404)
 
-        let firstTry = await source.updateManifestIfOutdated()
-        let secondTry = await source.updateManifestIfOutdated()
+        let didUpdate = await source.updateManifestIfOutdated()
 
-        XCTAssertFalse(firstTry)
-        XCTAssertFalse(secondTry)
+        XCTAssertFalse(didUpdate)
         XCTAssertEqual(source.manifest, mockManifest)
-        XCTAssertEqual(manifestRequestCount, 3)
+        XCTAssertEqual(manifestRequestCount, 2)
+    }
+
+    func test_updateManifest_afterFailuresWaitsTwiceAsLongBeforeEachRetry() async {
+        serveManifest(Data(), status: 503)
+        let source = makeSource()
+        _ = await source.updateManifestIfOutdated()
+
+        let retryDelay = WallpaperRemoteSource.FirstRetryDelay
+        for delay in [retryDelay, retryDelay * 2, retryDelay * 4] {
+            let requestsBefore = manifestRequestCount
+            now = now.addingTimeInterval(delay - 1)
+            _ = await source.updateManifestIfOutdated()
+            XCTAssertEqual(manifestRequestCount, requestsBefore, "Retried before \(delay)s")
+
+            now = now.addingTimeInterval(1)
+            _ = await source.updateManifestIfOutdated()
+            XCTAssertEqual(manifestRequestCount, requestsBefore + 1, "Didn't retry after \(delay)s")
+        }
+    }
+
+    func test_updateManifest_retryDelayStopsGrowingAtADay() async {
+        serveManifest(Data(), status: 503)
+        let source = makeSource()
+        for _ in 0..<20 {
+            _ = await source.updateManifestIfOutdated()
+            now = now.addingTimeInterval(WallpaperRemoteSource.ManifestMaxAge)
+        }
+
+        let requestsBefore = manifestRequestCount
+        _ = await source.updateManifestIfOutdated()
+
+        XCTAssertEqual(manifestRequestCount, requestsBefore + 1)
+    }
+
+    func test_updateManifest_successAfterAFailureResetsTheRetryDelay() async {
+        serveManifest(Data(), status: 503)
+        let source = makeSource()
+        _ = await source.updateManifestIfOutdated()
+        now = now.addingTimeInterval(WallpaperRemoteSource.FirstRetryDelay)
+        serveManifest()
+        let didUpdate = await source.updateManifestIfOutdated()
+        XCTAssertTrue(didUpdate)
+
+        now = now.addingTimeInterval(WallpaperRemoteSource.ManifestMaxAge)
+        serveManifest(Data(), status: 503)
+        _ = await source.updateManifestIfOutdated()
+        now = now.addingTimeInterval(WallpaperRemoteSource.FirstRetryDelay)
+        _ = await source.updateManifestIfOutdated()
+
+        XCTAssertEqual(manifestRequestCount, 4)
     }
 
     func test_updateManifest_invalidJSONKeepsTheLastGoodManifest() async {
@@ -148,11 +194,11 @@ final class WallpaperRemoteSourceTests: XCTestCase {
 
     func test_updateManifest_whileAFetchIsRunningReturnsFalseWithoutFetchingAgain() async {
         serveManifest()
-        session.holdResponses(to: manifestPath)
+        session.holdResponses(to: WallpaperManifest.FileName)
         let source = makeSource()
 
         async let firstUpdate = source.updateManifestIfOutdated()
-        await session.waitForRequest(to: manifestPath)
+        await session.waitForRequest(to: WallpaperManifest.FileName)
         let secondUpdate = await source.updateManifestIfOutdated()
         session.releaseHeldResponses()
         let firstResult = await firstUpdate
@@ -193,14 +239,13 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     }
 
     func test_fetchImages_fetchesBothOrientations() async throws {
-        let landscapeData = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 1)).pngData { _ in }
         session.respondWithImage(to: kenyaPortrait)
-        session.respond(to: WallpaperFixtures.url(kenyaLandscape), with: landscapeData)
+        session.respond(to: WallpaperFixtures.url(kenyaLandscape), with: WallpaperFixtures.landscapeImageData)
 
         let images = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait, landscape: kenyaLandscape))
 
         XCTAssertEqual(images.portrait, WallpaperFixtures.imageData)
-        XCTAssertEqual(images.landscape, landscapeData)
+        XCTAssertEqual(images.landscape, WallpaperFixtures.landscapeImageData)
         XCTAssertEqual(Set(session.requestedURLs), [WallpaperFixtures.url(kenyaPortrait), WallpaperFixtures.url(kenyaLandscape)])
     }
 
@@ -210,8 +255,9 @@ final class WallpaperRemoteSourceTests: XCTestCase {
         do {
             _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait, landscape: kenyaLandscape))
             XCTFail("Expected the missing landscape image to fail the download")
-        } catch WallpaperRemoteSource.DownloadError.badResponse(let url) {
+        } catch WallpaperRemoteSource.DownloadError.badResponse(let url, let status) {
             XCTAssertEqual(url, WallpaperFixtures.url(kenyaLandscape))
+            XCTAssertEqual(status, 404)
         } catch {
             XCTFail("Unexpected error: \(error)")
         }
@@ -223,8 +269,9 @@ final class WallpaperRemoteSourceTests: XCTestCase {
         do {
             _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait, landscape: kenyaLandscape))
             XCTFail("Expected the missing portrait image to fail the download")
-        } catch WallpaperRemoteSource.DownloadError.badResponse(let url) {
+        } catch WallpaperRemoteSource.DownloadError.badResponse(let url, let status) {
             XCTAssertEqual(url, WallpaperFixtures.url(kenyaPortrait))
+            XCTAssertEqual(status, 404)
         } catch {
             XCTFail("Unexpected error: \(error)")
         }
