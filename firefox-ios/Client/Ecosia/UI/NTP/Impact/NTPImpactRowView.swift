@@ -110,6 +110,9 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
             imageView.accessibilityIdentifier = info.imageAccessibilityIdentifier
             setTitle(info.title())
             subtitleLabel.text = info.subtitle
+            // The row starts at zero until the counter loads, so VoiceOver must follow every value.
+            labelsStack.accessibilityLabel = info.accessibilityLabel()
+            labelsStack.accessibilityIdentifier = info.accessibilityIdentifier
         }
     }
 

@@ -153,4 +153,23 @@ final class EcosiaClimateImpactNumberFormatTests: XCTestCase {
         // Then
         XCTAssertTrue(label.hasPrefix("sieben "), label)
     }
+
+    @MainActor
+    func testVoiceOverLabelFollowsTheCounterWhenItsValueArrives() {
+        // Given: the row starts at zero until the counter loads
+        let row = NTPImpactRowView(info: .totalTrees(value: 0))
+
+        // When
+        row.info = .totalTrees(value: trees)
+
+        // Then
+        let element = accessibilityElement(in: row, identifier: ClimateImpactInfo.totalTrees(value: trees).accessibilityIdentifier)
+        XCTAssertEqual(element?.accessibilityLabel, ClimateImpactInfo.totalTrees(value: trees).accessibilityLabel())
+    }
+
+    @MainActor
+    private func accessibilityElement(in view: UIView, identifier: String?) -> UIView? {
+        if view.isAccessibilityElement, view.accessibilityIdentifier == identifier { return view }
+        return view.subviews.lazy.compactMap { self.accessibilityElement(in: $0, identifier: identifier) }.first
+    }
 }
