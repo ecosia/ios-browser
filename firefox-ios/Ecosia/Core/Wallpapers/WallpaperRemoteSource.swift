@@ -38,7 +38,7 @@ public final class WallpaperRemoteSource {
     private var lastFailedFetch = Date.distantPast
 
     public init(manifestURL: URL = EcosiaEnvironment.current.urlProvider.wallpaperManifest,
-                session: URLSessionProtocol = URLSession.shared,
+                session: URLSessionProtocol = WallpaperRemoteSource.defaultSession,
                 userDefaults: UserDefaults = .standard,
                 manifestFileURL: URL? = WallpaperRemoteSource.defaultManifestFileURL,
                 now: @escaping () -> Date = Date.init) {
@@ -49,6 +49,13 @@ public final class WallpaperRemoteSource {
         self.now = now
         manifest = loadSavedManifest()
     }
+
+    nonisolated public static let defaultSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        // The manifest and images are kept on disk already, so an HTTP cache would only serve stale or duplicate copies.
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
 
     nonisolated public static var defaultManifestFileURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
