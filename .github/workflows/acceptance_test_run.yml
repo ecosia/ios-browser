@@ -20,13 +20,11 @@ on:
         description: 'Comma-separated MobileBoost test ids, instead of or as well as tags'
         required: false
         default: ''
-  # TEMPORARY (MOB-5044 pilot): GitHub only offers the manual trigger once this file is on main, so
-  # a push to the pilot branch that changes this file starts a smoke run (a run that fails at startup
-  # can't be re-run, so start another by pushing a change here). Remove before merging.
+  # TEMPORARY (MOB-5044 pilot): GitHub only offers the manual trigger once this file is on main. Until
+  # then, a push to a throwaway mobileboost-pilot/* branch (any branch plus this file) builds it and
+  # uploads the build, without running tests, for feature tests of that branch. Remove before merging.
   push:
-    branches: ['je-mob-5044-mobileboost-pilot']
-    paths:
-      - '.github/workflows/acceptance_test_run.yml'
+    branches: ['mobileboost-pilot/**']
 
 permissions: {}
 
@@ -110,15 +108,20 @@ jobs:
       # ai-sdet runs the generated test code for the Platform tests. Waits for the results, writes
       # them to the job summary, and fails the job when a test fails or is blocked. Tests that have
       # no generated code yet are skipped with a warning.
+      - name: Report the build
+        env:
+          BUILD_ID: ${{ steps.upload.outputs.build-id }}
+        run: echo "MobileBoost build \`$BUILD_ID\` from \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run tests on MobileBoost
+        if: github.event_name == 'workflow_dispatch'
         uses: MobileBoostHQ/actions/run-tests@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
         with:
           api-key: ${{ secrets.MOBILEBOOST_API_KEY }}
           organisation-id: ${{ vars.MOBILEBOOST_ORG_ID }}
           build-id: ${{ steps.upload.outputs.build-id }}
           mode: ai-sdet
-          # A push has no inputs, so it falls back to the smoke set.
-          tags: ${{ inputs.tags || 'smoke' }}
+          tags: ${{ inputs.tags }}
           test-ids: ${{ inputs.test-ids }}
           async: 'false'
           timeout-minutes: '150'
