@@ -37,12 +37,12 @@ enum ClimateImpactInfo: Equatable {
         }
     }
 
-    var accessibilityLabel: String {
+    func accessibilityLabel(numberFormat: Locale = .ecosiaNumberFormat) -> String {
         switch self {
         case .totalTrees(let value):
-            return value.spelledOutString + " " + .localized(.treesPlantedByEcosia)
+            return value.spelledOut(locale: numberFormat) + " " + .localized(.treesPlantedByEcosia)
         case .totalInvested(let value):
-            return value.spelledOutString + " " + .localized(.fundingClimateProjects)
+            return value.spelledOut(locale: numberFormat) + " " + .localized(.fundingClimateProjects)
         }
     }
 
@@ -97,8 +97,9 @@ enum ClimateImpactInfo: Equatable {
 }
 
 extension Int {
-    fileprivate var spelledOutString: String {
+    fileprivate func spelledOut(locale: Locale) -> String {
         let formatter = NumberFormatter()
+        formatter.locale = locale
         formatter.numberStyle = .spellOut
         return formatter.string(from: .init(integerLiteral: self)) ?? ""
     }

@@ -162,7 +162,7 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
         labelsStack.addArrangedSubview(subtitleLabel)
         labelsStack.isAccessibilityElement = true
         labelsStack.shouldGroupAccessibilityChildren = true
-        labelsStack.accessibilityLabel = info.accessibilityLabel
+        labelsStack.accessibilityLabel = info.accessibilityLabel()
         labelsStack.accessibilityIdentifier = info.accessibilityIdentifier
 
         addSubview(labelsStack)

@@ -140,4 +140,17 @@ final class EcosiaClimateImpactNumberFormatTests: XCTestCase {
             XCTAssertEqual(title, expectedTitle, language)
         }
     }
+
+    // MARK: - VoiceOver label
+
+    func testVoiceOverLabelSpellsOutTheCounterInTheAppLanguage() {
+        // Given
+        let counter = ClimateImpactInfo.totalTrees(value: 7)
+
+        // When
+        let label = counter.accessibilityLabel(numberFormat: .ecosiaNumberFormat(appLanguage: "de"))
+
+        // Then
+        XCTAssertTrue(label.hasPrefix("sieben "), label)
+    }
 }
