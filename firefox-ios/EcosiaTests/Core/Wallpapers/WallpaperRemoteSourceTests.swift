@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class WallpaperRemoteSourceTests: XCTestCase {
 
-    private let session = MockWallpaperSession()
+    private let session = MockRoutingURLSession()
     private let suiteName = "WallpaperRemoteSourceTests-\(UUID().uuidString)"
     private lazy var userDefaults = UserDefaults(suiteName: suiteName)!
     private lazy var manifestFileURL = FileManager.default.temporaryDirectory
@@ -17,6 +17,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     private var now = WallpaperFixtures.date()
     private var mockManifestData = Data()
     private var mockManifest = WallpaperManifest(items: [])
+    private var updateResultDuringFetch: Bool?
 
     private let kenyaPortrait = "ecosia-projects/africa/kenya/mobile/kenya_tablet_portrait.v1.webp"
     private let kenyaLandscape = "ecosia-projects/africa/kenya/mobile/kenya_tablet_landscape.v1.webp"
@@ -45,6 +46,10 @@ final class WallpaperRemoteSourceTests: XCTestCase {
         session.respond(to: WallpaperFixtures.manifestURL, with: data ?? mockManifestData, status: status)
     }
 
+    private func serveImage(_ path: String) {
+        session.respond(to: WallpaperFixtures.url(path), with: WallpaperFixtures.imageData)
+    }
+
     private func updatedSource() async -> WallpaperRemoteSource {
         serveManifest()
         let source = makeSource()
@@ -53,7 +58,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     }
 
     private var manifestRequestCount: Int {
-        session.requestCount(for: WallpaperManifest.FileName)
+        session.requestCount(for: WallpaperFixtures.manifestURL)
     }
 
     // MARK: - Manifest
@@ -194,17 +199,15 @@ final class WallpaperRemoteSourceTests: XCTestCase {
 
     func test_updateManifest_whileAFetchIsRunningReturnsFalseWithoutFetchingAgain() async {
         serveManifest()
-        session.holdResponses(to: WallpaperManifest.FileName)
         let source = makeSource()
+        session.onRequest = { @MainActor [unowned self] _ in
+            self.updateResultDuringFetch = await source.updateManifestIfOutdated()
+        }
 
-        async let firstUpdate = source.updateManifestIfOutdated()
-        await session.waitForRequest(to: WallpaperManifest.FileName)
-        let secondUpdate = await source.updateManifestIfOutdated()
-        session.releaseHeldResponses()
-        let firstResult = await firstUpdate
+        let didUpdate = await source.updateManifestIfOutdated()
 
-        XCTAssertTrue(firstResult)
-        XCTAssertFalse(secondUpdate)
+        XCTAssertTrue(didUpdate)
+        XCTAssertEqual(updateResultDuringFetch, false)
         XCTAssertEqual(manifestRequestCount, 1)
     }
 
@@ -257,7 +260,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     // MARK: - Images
 
     func test_fetchImages_withoutALandscapeFileFetchesOnlyThePortrait() async throws {
-        session.respondWithImage(to: kenyaPortrait)
+        serveImage(kenyaPortrait)
 
         let images = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait))
 
@@ -267,7 +270,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     }
 
     func test_fetchImages_fetchesBothOrientations() async throws {
-        session.respondWithImage(to: kenyaPortrait)
+        serveImage(kenyaPortrait)
         session.respond(to: WallpaperFixtures.url(kenyaLandscape), with: WallpaperFixtures.landscapeImageData)
 
         let images = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait, landscape: kenyaLandscape))
@@ -278,7 +281,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     }
 
     func test_fetchImages_failsWhenTheLandscapeDownloadFails() async {
-        session.respondWithImage(to: kenyaPortrait)
+        serveImage(kenyaPortrait)
 
         do {
             _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait, landscape: kenyaLandscape))
@@ -292,7 +295,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     }
 
     func test_fetchImages_failsWhenThePortraitDownloadFails() async {
-        session.respondWithImage(to: kenyaLandscape)
+        serveImage(kenyaLandscape)
 
         do {
             _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait, landscape: kenyaLandscape))
@@ -342,7 +345,7 @@ final class WallpaperRemoteSourceTests: XCTestCase {
     }
 
     func test_fetchImages_rejectsAnEmptyLandscapePath() async {
-        session.respondWithImage(to: kenyaPortrait)
+        serveImage(kenyaPortrait)
 
         do {
             _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait, landscape: ""))
