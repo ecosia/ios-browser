@@ -4,8 +4,11 @@
 
 import Foundation
 
-/// The wallpaper manifest shared with Android (`ios.v1.json`), as documented in ecosia/core `wallpapers/README.md`.
+/// The wallpaper manifest, as documented in ecosia/core `wallpapers/README.md`.
 public struct WallpaperManifest: Decodable, Equatable, Sendable {
+    /// The name of the manifest on the CDN; its version matches the format this type decodes.
+    public static let FileName = "ios.v1.json"
+
     public let items: [WallpaperManifestItem]
 
     public init(items: [WallpaperManifestItem]) {
