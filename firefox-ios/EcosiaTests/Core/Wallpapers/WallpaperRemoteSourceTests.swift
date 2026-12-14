@@ -226,6 +226,30 @@ final class WallpaperRemoteSourceTests: XCTestCase {
                        "https://cdn.example.org/wallpapers/v1/abstract-nature/forest/mobile/forest_thumbnail.v1.webp")
     }
 
+    func test_imageURL_rejectsEmptyAndBlankPaths() {
+        let source = makeSource()
+
+        for path in ["", " ", "   ", "\n", " \t\n "] {
+            XCTAssertNil(source.imageURL(for: path), "Resolved \(String(reflecting: path))")
+        }
+    }
+
+    func test_imageURL_resolvesUnusualPathsLikeABrowserWould() {
+        let source = makeSource()
+        let expectedURLs = [
+            "https://cdn.example.org/other/forest.webp": "https://cdn.example.org/other/forest.webp",
+            "/other/forest.webp": "https://cdn.example.org/other/forest.webp",
+            "../forest.webp": "https://cdn.example.org/wallpapers/forest.webp",
+            "forest.webp?v=2": "https://cdn.example.org/wallpapers/v1/forest.webp?v=2",
+            "forest image.webp": "https://cdn.example.org/wallpapers/v1/forest%20image.webp",
+            " forest.webp": "https://cdn.example.org/wallpapers/v1/%20forest.webp"
+        ]
+
+        for (path, expectedURL) in expectedURLs {
+            XCTAssertEqual(source.imageURL(for: path)?.absoluteString, expectedURL, "Resolving \(String(reflecting: path))")
+        }
+    }
+
     // MARK: - Images
 
     func test_fetchImages_withoutALandscapeFileFetchesOnlyThePortrait() async throws {
@@ -277,12 +301,50 @@ final class WallpaperRemoteSourceTests: XCTestCase {
         }
     }
 
-    func test_fetchImages_rejectsAPathThatIsNotAURL() async {
+    func test_fetchImages_rejectsAnEmptyOrBlankPortraitWithoutRequestingAnything() async {
+        for path in ["", " "] {
+            do {
+                _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: path))
+                XCTFail("Expected \(String(reflecting: path)) to fail")
+            } catch WallpaperRemoteSource.DownloadError.invalidPath(let invalidPath) {
+                XCTAssertEqual(invalidPath, path)
+            } catch {
+                XCTFail("Unexpected error: \(error)")
+            }
+        }
+        XCTAssertTrue(session.requestedURLs.isEmpty)
+    }
+
+    func test_imageURL_rejectsPathsOnAnotherHost() {
+        let source = makeSource()
+
+        for path in ["https://other.example.org/forest.webp", "//other.example.org/forest.webp", "http://other.example.org/forest.webp"] {
+            XCTAssertNil(source.imageURL(for: path), "Resolved \(path)")
+        }
+    }
+
+    func test_fetchImages_rejectsAnImageOnAnotherHostWithoutRequestingIt() async {
+        let otherHostPath = "https://other.example.org/forest.webp"
+
         do {
-            _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: ""))
-            XCTFail("Expected an empty path to fail")
-        } catch WallpaperRemoteSource.DownloadError.invalidPath {
-            XCTAssertTrue(session.requestedURLs.isEmpty)
+            _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: otherHostPath))
+            XCTFail("Expected an image on another host to fail")
+        } catch WallpaperRemoteSource.DownloadError.invalidPath(let invalidPath) {
+            XCTAssertEqual(invalidPath, otherHostPath)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        XCTAssertTrue(session.requestedURLs.isEmpty)
+    }
+
+    func test_fetchImages_rejectsAnEmptyLandscapePath() async {
+        session.respondWithImage(to: kenyaPortrait)
+
+        do {
+            _ = try await makeSource().fetchImages(WallpaperImageFiles(portrait: kenyaPortrait, landscape: ""))
+            XCTFail("Expected an empty landscape path to fail")
+        } catch WallpaperRemoteSource.DownloadError.invalidPath(let invalidPath) {
+            XCTAssertEqual(invalidPath, "")
         } catch {
             XCTFail("Unexpected error: \(error)")
         }

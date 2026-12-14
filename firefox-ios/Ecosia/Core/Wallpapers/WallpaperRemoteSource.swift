@@ -57,7 +57,12 @@ public final class WallpaperRemoteSource {
     }
 
     nonisolated public func imageURL(for path: String) -> URL? {
-        URL(string: path, relativeTo: manifestURL)?.absoluteURL
+        // A blank path is a valid relative reference, so it would resolve to the manifest's folder instead of an image.
+        guard !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        guard let url = URL(string: path, relativeTo: manifestURL)?.absoluteURL else { return nil }
+        // Images only come from the manifest's CDN, even if the manifest lists an absolute URL elsewhere.
+        guard url.host == manifestURL.host else { return nil }
+        return url
     }
 
     // MARK: - Manifest
