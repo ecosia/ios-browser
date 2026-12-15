@@ -198,7 +198,7 @@ final class WallpaperManifestTests: XCTestCase {
     func test_decode_liveManifestShape() throws {
         let json = """
         {"items": [{"type": "folder", "id": "abstract-nature", "title": "abstract_nature", "items": [
-          {"type": "image", "id": "wood", "title": "wood", "logo-text-color": "#000000",
+          {"type": "image", "id": "wood", "title": "wood", "logoTextColor": "#000000",
            "thumbnail": "abstract-nature/wood/mobile/wood_thumbnail.v1.webp",
            "phone": {"portrait": "p.webp", "landscape": "l.webp"},
            "tablet": {"portrait": "tp.webp", "landscape": "tl.webp"}}]}]}
@@ -210,9 +210,9 @@ final class WallpaperManifestTests: XCTestCase {
         XCTAssertEqual(manifest.items.first?.images.first?.logoTextColor, 0x000000)
     }
 
-    /// The logo text colour of an image whose `logo-text-color` is the given JSON value; the image itself must decode.
+    /// The logo text colour of an image whose `logoTextColor` is the given JSON value; the image itself must decode.
     private func logoTextColor(_ jsonValue: String) throws -> Int? {
-        let image = try decodeImage(#""logo-text-color": "# + jsonValue + #", "phone": {"portrait": "p.webp"}"#)
+        let image = try decodeImage(#""logoTextColor": "# + jsonValue + #", "phone": {"portrait": "p.webp"}"#)
         return try XCTUnwrap(image).logoTextColor
     }
 }
