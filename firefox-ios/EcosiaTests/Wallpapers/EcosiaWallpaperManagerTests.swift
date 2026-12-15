@@ -1,0 +1,251 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import XCTest
+@testable import Client
+@testable import Ecosia
+
+@MainActor
+final class EcosiaWallpaperManagerTests: XCTestCase {
+
+    private let session = MockRoutingURLSession()
+    private let store = MockEcosiaWallpaperStore()
+    private let suiteName = "EcosiaWallpaperManagerTests-\(UUID().uuidString)"
+    private lazy var userDefaults = UserDefaults(suiteName: suiteName)!
+    private lazy var manifestFileURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent(suiteName, isDirectory: true)
+        .appendingPathComponent("ios.v1.json")
+    private var now = WallpaperFixtures.date()
+
+    private let kenyaPhone = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v2.webp")
+    private let kenyaPhoneLandscape = "ecosia-projects/africa/kenya/mobile/kenya_phone_landscape.v1.webp"
+    private let kenyaTablet = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_tablet_portrait.v1.webp",
+                                                  landscape: "ecosia-projects/africa/kenya/mobile/kenya_tablet_landscape.v1.webp")
+    private let kenya = Wallpaper(id: "kenya", textColor: nil, cardColor: nil, logoTextColor: nil)
+    private var mockManifestData = Data()
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        mockManifestData = try WallpaperFixtures.mockManifestData
+    }
+
+    override func tearDown() {
+        userDefaults.removePersistentDomain(forName: suiteName)
+        try? FileManager.default.removeItem(at: manifestFileURL.deletingLastPathComponent())
+        super.tearDown()
+    }
+
+    private func makeManager(device: WallpaperDevice = .phone) -> EcosiaWallpaperManager {
+        let remoteSource = WallpaperRemoteSource(manifestURL: WallpaperFixtures.manifestURL,
+                                                 session: session,
+                                                 userDefaults: userDefaults,
+                                                 manifestFileURL: manifestFileURL,
+                                                 now: { [unowned self] in self.now })
+        return EcosiaWallpaperManager(remoteSource: remoteSource,
+                                      store: store,
+                                      userDefaults: userDefaults,
+                                      device: device,
+                                      now: { [unowned self] in self.now })
+    }
+
+    private func serveManifest(_ data: Data? = nil, status: Int = 200) {
+        session.respond(to: WallpaperFixtures.manifestURL, with: data ?? mockManifestData, status: status)
+    }
+
+    /// Ages the saved manifest past its maximum age, so the next check fetches `data`.
+    private func expireManifest(serving data: Data? = nil) {
+        serveManifest(data)
+        now = now.addingTimeInterval(WallpaperRemoteSource.ManifestMaxAge)
+    }
+
+    private func serveImage(_ path: String) {
+        session.respond(to: WallpaperFixtures.url(path), with: WallpaperFixtures.imageData)
+    }
+
+    private func serveImages(_ files: WallpaperImageFiles) {
+        serveImage(files.portrait)
+        if let landscape = files.landscape {
+            serveImage(landscape)
+        }
+    }
+
+    private func requestCount(for path: String) -> Int {
+        session.requestCount(for: WallpaperFixtures.url(path))
+    }
+
+    private func loadedManager(device: WallpaperDevice = .phone) async -> EcosiaWallpaperManager {
+        serveManifest()
+        let manager = makeManager(device: device)
+        await manager.checkForUpdates()
+        return manager
+    }
+
+    private func managerShowingKenya(device: WallpaperDevice = .phone) async throws -> EcosiaWallpaperManager {
+        let manager = await loadedManager(device: device)
+        serveImages(device == .tablet ? kenyaTablet : kenyaPhone)
+        try await manager.select(kenyaImage(in: manager))
+        return manager
+    }
+
+    private func kenyaImage(in manager: EcosiaWallpaperManager) -> WallpaperManifestImage {
+        manager.catalog.image(withID: "kenya")!
+    }
+
+    // MARK: - Manifest
+
+    func test_checkForUpdates_buildsTheCatalog() async {
+        let manager = await loadedManager()
+
+        XCTAssertEqual(manager.catalog.items.map(\.id), ["ecosia-projects", "abstract-nature", "winter-2026", "top-level-image"])
+    }
+
+    func test_checkForUpdates_newManifestVersionReplacesTheCatalog() async throws {
+        let manager = await loadedManager()
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "\"id\": \"kenya\"", with: "\"id\": \"nairobi\""))
+
+        await manager.checkForUpdates()
+
+        XCTAssertNil(manager.catalog.image(withID: "kenya"))
+        XCTAssertNotNil(manager.catalog.image(withID: "nairobi"))
+    }
+
+    func test_catalog_followsAvailableDatesOnTheDeviceDay() async {
+        let manager = await loadedManager()
+        XCTAssertNotNil(manager.catalog.image(withID: "first-snow"))
+
+        now = WallpaperFixtures.date("2027-01-01")
+        manager.applicationDidBecomeActive()
+
+        XCTAssertNil(manager.catalog.image(withID: "first-snow"))
+    }
+
+    // MARK: - Selecting
+
+    func test_select_onPhoneDownloadsOnlyThePortraitImageAndSetsTheWallpaper() async throws {
+        let manager = await loadedManager()
+        serveImages(kenyaPhone)
+        serveImage(kenyaPhoneLandscape)
+
+        try await manager.select(kenyaImage(in: manager))
+
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+        XCTAssertFalse(store.hasImage(named: kenya.landscapeID))
+        XCTAssertEqual(requestCount(for: kenyaPhoneLandscape), 0)
+        XCTAssertEqual(manager.downloadedFiles, .init(wallpaperID: "kenya", files: kenyaPhone))
+    }
+
+    func test_select_ignoresTheManifestLogoTextColor() async throws {
+        let manager = try await managerShowingKenya()
+
+        XCTAssertNotNil(kenyaImage(in: manager).logoTextColor)
+        XCTAssertNil(store.currentWallpaper.logoTextColor)
+    }
+
+    func test_select_onTabletDownloadsTheTabletImages() async throws {
+        _ = try await managerShowingKenya(device: .tablet)
+
+        XCTAssertEqual(requestCount(for: kenyaTablet.portrait), 1)
+        XCTAssertEqual(requestCount(for: try XCTUnwrap(kenyaTablet.landscape)), 1)
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+        XCTAssertTrue(store.hasImage(named: kenya.landscapeID))
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+    }
+
+    func test_select_failedDownloadKeepsTheCurrentWallpaper() async {
+        let manager = await loadedManager()
+        store.currentWallpaper = .ecosiaForest
+
+        do {
+            try await manager.select(kenyaImage(in: manager))
+            XCTFail("Expected the missing image to fail the selection")
+        } catch {}
+
+        XCTAssertEqual(store.currentWallpaper.id, "forest")
+        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+    }
+
+    func test_select_bundledWallpaperDoesNotDownload() async throws {
+        let manager = await loadedManager()
+
+        try await manager.select(manager.catalog.image(withID: "forest")!)
+
+        XCTAssertEqual(store.currentWallpaper, .ecosiaForest)
+        XCTAssertEqual(session.requestedURLs, [WallpaperFixtures.manifestURL])
+        XCTAssertNil(manager.downloadedFiles)
+    }
+
+    func test_selectSolid_storesItsOwnID() throws {
+        let manager = makeManager()
+
+        try manager.selectSolid()
+
+        XCTAssertEqual(store.currentWallpaper.id, EcosiaSolidWallpaper.ID)
+    }
+
+    func test_select_removesTheImagesOfThePreviousWallpaper() async throws {
+        let manager = try await managerShowingKenya()
+
+        try manager.selectSolid()
+
+        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertNil(manager.downloadedFiles)
+    }
+
+    func test_select_pickingAnotherWallpaperDuringADownloadKeepsTheLaterPick() async throws {
+        let manager = await loadedManager()
+        serveImages(kenyaPhone)
+        let kenyaPortraitURL = WallpaperFixtures.url(kenyaPhone.portrait)
+        session.onRequest = { @MainActor url in
+            guard url == kenyaPortraitURL else { return }
+            do {
+                try manager.selectSolid()
+            } catch {
+                XCTFail("Selecting solid failed: \(error)")
+            }
+        }
+
+        let kenyaResult = await Task { try await manager.select(kenyaImage(in: manager)) }.result
+
+        XCTAssertThrowsError(try kenyaResult.get())
+        XCTAssertEqual(store.currentWallpaper.id, EcosiaSolidWallpaper.ID)
+        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertNil(manager.downloadedFiles)
+    }
+
+    // MARK: - Defaults
+
+    func test_saveDefault_withoutAWallpaperSavesForest() {
+        makeManager().saveDefaultWallpaperIfNeeded()
+
+        XCTAssertEqual(store.currentWallpaper, .ecosiaForest)
+    }
+
+    func test_saveDefault_keepsADownloadedWallpaper() async throws {
+        let manager = try await managerShowingKenya()
+
+        manager.saveDefaultWallpaperIfNeeded()
+
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+        XCTAssertEqual(store.setCurrentWallpaperCallCount, 1)
+    }
+
+    func test_saveDefault_keepsSolid() throws {
+        let manager = makeManager()
+        try manager.selectSolid()
+
+        manager.saveDefaultWallpaperIfNeeded()
+
+        XCTAssertEqual(store.currentWallpaper.id, EcosiaSolidWallpaper.ID)
+    }
+
+    func test_saveDefault_replacesAStoredFirefoxWallpaper() {
+        store.currentWallpaper = .baseWallpaper
+        store.hasStoredWallpaper = true
+
+        makeManager().saveDefaultWallpaperIfNeeded()
+
+        XCTAssertEqual(store.currentWallpaper, .ecosiaForest)
+    }
+}
