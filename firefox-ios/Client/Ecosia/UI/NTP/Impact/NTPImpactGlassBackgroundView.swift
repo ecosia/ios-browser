@@ -78,6 +78,8 @@ final class NTPImpactGlassBackgroundView: UIView {
 
     private var scrollViewObservation: NSKeyValueObservation?
     private weak var cachedWallpaperView: WallpaperBackgroundView?
+    /// Identifies the latest `loadCurrentWallpaper` call, so an older call that finishes later does not overwrite its result.
+    private var latestLoadID = UUID()
 
     // MARK: - Public API
 
@@ -97,7 +99,7 @@ final class NTPImpactGlassBackgroundView: UIView {
         startObservingNotifications(
             withNotificationCenter: notificationCenter,
             forObserver: self,
-            observing: [.WallpaperDidChange]
+            observing: [.WallpaperDidChange, WallpaperRotation.didRotate]
         )
     }
 
@@ -147,17 +149,19 @@ final class NTPImpactGlassBackgroundView: UIView {
         // Matches `WallpaperBackgroundView`, which picks the image by device orientation.
         let isLandscape = UIDevice.current.orientation.isLandscape
         let radius = Self.blurRadius
+        let loadID = UUID()
+        latestLoadID = loadID
 
         Task.detached(priority: .userInitiated) { [weak self] in
             let configuration = debugConfiguration ?? EcosiaHomepageAdapter.storedConfiguration(isTablet: isTablet)
             let source = isLandscape ? configuration.landscapeImage : configuration.portraitImage
             guard let source else {
-                await MainActor.run { [weak self] in self?.clearBlurredImage() }
+                await MainActor.run { [weak self] in self?.clearBlurredImage(loadID: loadID) }
                 return
             }
 
             if let cached = await MainActor.run(body: { Self.blurCache.object(forKey: source) }) {
-                await MainActor.run { [weak self] in self?.apply(blurredImage: cached) }
+                await MainActor.run { [weak self] in self?.apply(blurredImage: cached, loadID: loadID) }
                 return
             }
 
@@ -165,20 +169,24 @@ final class NTPImpactGlassBackgroundView: UIView {
             await MainActor.run { [weak self] in
                 guard let blurred else { return }
                 Self.blurCache.setObject(blurred, forKey: source)
-                self?.apply(blurredImage: blurred)
+                self?.apply(blurredImage: blurred, loadID: loadID)
             }
         }
     }
 
     // MARK: - Private
 
-    private func apply(blurredImage: UIImage) {
+    private func apply(blurredImage: UIImage, loadID: UUID) {
+        // A newer load has started; its result wins.
+        guard loadID == latestLoadID else { return }
         backgroundImageView.image = blurredImage
         syncImageToWallpaperCoordinates()
     }
 
     /// Without a wallpaper image, only the live blur and tint show.
-    private func clearBlurredImage() {
+    private func clearBlurredImage(loadID: UUID) {
+        // A newer load has started; its result wins.
+        guard loadID == latestLoadID else { return }
         backgroundImageView.image = nil
     }
 
@@ -246,11 +254,20 @@ final class NTPImpactGlassBackgroundView: UIView {
 
 extension NTPImpactGlassBackgroundView: Notifiable {
     nonisolated func handleNotifications(_ notification: Notification) {
-        guard notification.name == .WallpaperDidChange else { return }
-        Task { @MainActor [weak self] in
-            Self.blurCache.removeAllObjects()
-            self?.cachedWallpaperView = nil
-            self?.loadCurrentWallpaper()
+        switch notification.name {
+        case .WallpaperDidChange:
+            Task { @MainActor [weak self] in
+                Self.blurCache.removeAllObjects()
+                self?.cachedWallpaperView = nil
+                self?.loadCurrentWallpaper()
+            }
+        case WallpaperRotation.didRotate:
+            // The rotation shows a different image; the cache stays valid because it is keyed by image.
+            Task { @MainActor [weak self] in
+                self?.loadCurrentWallpaper()
+            }
+        default:
+            break
         }
     }
 }
