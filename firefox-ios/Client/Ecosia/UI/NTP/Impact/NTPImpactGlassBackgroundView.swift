@@ -139,16 +139,22 @@ final class NTPImpactGlassBackgroundView: UIView {
 
     // MARK: - Public API
 
-    /// Fetches the current wallpaper from `WallpaperManager`, blurs it at 24 px (cached),
-    /// and updates the view. Safe to call every time `applyTheme` runs.
+    /// Blurs the image the NTP shows behind the tiles at 24 px (cached) and updates the view.
+    /// Safe to call every time `applyTheme` runs.
     func loadCurrentWallpaper() {
-        let wallpaper = WallpaperManager().currentWallpaper
+        let debugConfiguration = DebugWallpaperRotation.currentConfiguration()
+        let isTablet = UIDevice.current.userInterfaceIdiom == .pad
+        // Matches `WallpaperBackgroundView`, which picks the image by device orientation.
         let isLandscape = UIDevice.current.orientation.isLandscape
         let radius = Self.blurRadius
 
         Task.detached(priority: .userInitiated) { [weak self] in
-            let source: UIImage? = isLandscape ? wallpaper.landscape : wallpaper.portrait
-            guard let source else { return }
+            let configuration = debugConfiguration ?? EcosiaHomepageAdapter.storedConfiguration(isTablet: isTablet)
+            let source = isLandscape ? configuration.landscapeImage : configuration.portraitImage
+            guard let source else {
+                await MainActor.run { [weak self] in self?.clearBlurredImage() }
+                return
+            }
 
             if let cached = await MainActor.run(body: { Self.blurCache.object(forKey: source) }) {
                 await MainActor.run { [weak self] in self?.apply(blurredImage: cached) }
@@ -169,6 +175,11 @@ final class NTPImpactGlassBackgroundView: UIView {
     private func apply(blurredImage: UIImage) {
         backgroundImageView.image = blurredImage
         syncImageToWallpaperCoordinates()
+    }
+
+    /// Without a wallpaper image, only the live blur and tint show.
+    private func clearBlurredImage() {
+        backgroundImageView.image = nil
     }
 
     /// Shifts the inner image so the visible portion aligns with the wallpaper behind the row.
