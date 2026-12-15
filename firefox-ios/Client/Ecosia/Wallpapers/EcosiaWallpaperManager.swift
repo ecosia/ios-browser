@@ -151,9 +151,11 @@ final class EcosiaWallpaperManager {
         let isUpToDate = hasImages(of: current, savedFrom: downloaded.files) && downloaded.files == files
         guard !isUpToDate else { return }
 
+        let selection = selectionCount
         do {
             let images = try await remoteSource.fetchImages(files)
-            guard store.currentWallpaper.id == current.id else { return }
+            // The user may have picked another wallpaper, or this one again with newer images, while this one downloaded.
+            guard selection == selectionCount else { return }
             try write(images, for: current)
             saveDownloadedFiles(files, for: current)
         } catch {
