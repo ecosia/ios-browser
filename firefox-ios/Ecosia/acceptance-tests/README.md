@@ -25,7 +25,7 @@ Source: … (the spec MobileBoost writes the test from, in Markdown)
 ```
 
 - **`id`:** the MobileBoost test id. Leave it empty for a new test: `push` creates it and writes the id back to the file. A file without an id that matches an existing test by title takes that test's id instead of creating a second one.
-- **`title`:** the test's name on MobileBoost, and also the file's name. A test in the `Upgrade test plan` folder is named after its flow in `EcosiaUpgrade/test-plan/areas/`, and `check` fails if no flow has that name.
+- **`title`:** the test's name on MobileBoost, and also the file's name. A test in the `Upgrade test plan` folder is named after its flow in `EcosiaUpgrade/test-plan/areas/`, and `check` fails if no flow has that name. The test plan is only on the Firefox upgrade branch; without it, `check` skips this rule.
 - **`folder`:** the folder path on MobileBoost. `push` creates any folder that's missing.
 - **`tags`:** what runs select on. The smoke set is every test tagged `smoke`.
 - **`priority`:** P0 to P3, optional.

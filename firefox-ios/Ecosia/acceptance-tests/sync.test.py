@@ -95,6 +95,13 @@ class SpecFiles(unittest.TestCase):
                    .replace("Upgrade test plan / Search", "Release smoke"))
         self.assertEqual(len(sync.load(self.dir, flows=set())), 1)
 
+    def test_flows_are_not_checked_without_the_test_plan(self):
+        # The test plan lives on the Firefox upgrade branch, not on main.
+        self.write("search/search.not-in-any-plan.md",
+                   SPEC.replace("search.from-address-bar", "search.not-in-any-plan"))
+        with mock.patch.object(sync, "AREAS_DIR", self.dir / "no-test-plan"):
+            self.assertEqual(len(sync.load(self.dir)), 1)
+
 
 class Changes(unittest.TestCase):
     def setUp(self):

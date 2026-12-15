@@ -76,7 +76,12 @@ def render(test):
 
 
 def flow_ids():
-    """Every flow id heading in the test plan's area files."""
+    """Every flow id heading in the test plan's area files, or None without a test plan.
+
+    The test plan lives on the Firefox upgrade branch, so main has none to check against.
+    """
+    if not AREAS_DIR.is_dir():
+        return None
     ids = set()
     for area in AREAS_DIR.glob("*.md"):
         ids.update(re.findall(r"^## ([a-z0-9-]+\.[a-z0-9.-]+)\s*$",
@@ -111,7 +116,8 @@ def load(tests_dir=None, flows=None):
             problems.append(f"{where}: the spec is empty")
         if len(t["spec"]) > MAX_SPEC:
             problems.append(f"{where}: the spec is over {MAX_SPEC} characters")
-        if t.get("folder", "").split(" / ")[0] == ROOT_FOLDER and t.get("title") not in flows:
+        in_plan = t.get("folder", "").split(" / ")[0] == ROOT_FOLDER
+        if in_plan and flows is not None and t.get("title") not in flows:
             problems.append(f"{where}: '{t.get('title')}' is not a flow in the test plan")
         for key, seen in (("id", seen_ids), ("title", seen_titles)):
             if t.get(key) and t[key] in seen:
