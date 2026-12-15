@@ -15,11 +15,6 @@ name: PR Test Agent
 on:
   issue_comment:
     types: [created]
-  # TEMPORARY (MOB-5044 pilot, round 3): until this file is on main, a push to
-  # mobileboost-round3/pr-<number> (the PR's head plus this file) runs the same flow for that PR.
-  # Remove before merging.
-  push:
-    branches: ['mobileboost-round3/pr-*']
 
 permissions: {}
 
@@ -27,11 +22,10 @@ jobs:
   request:
     name: Read the request
     if: >-
-      github.repository == 'ecosia/ios-browser' && (
-        github.event_name == 'push' || (
-          github.event.issue.pull_request &&
-          contains(github.event.comment.body, '@claude test this on MobileBoost') &&
-          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)))
+      github.repository == 'ecosia/ios-browser' &&
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, '@claude test this on MobileBoost') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -40,45 +34,32 @@ jobs:
       pr: ${{ steps.pr.outputs.number }}
       sha: ${{ steps.pr.outputs.sha }}
       request: ${{ steps.pr.outputs.request }}
-      build-id: ${{ steps.pr.outputs.build-id }}
     steps:
       - name: Find the pull request
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           COMMENT: ${{ github.event.comment.body }}
           COMMENT_ID: ${{ github.event.comment.id }}
-          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          if [ "$EVENT" = push ]; then
-            number="${GITHUB_REF_NAME##*/pr-}"
-            sha="$GITHUB_SHA"
-            request=""
-            # Pilot only: a "MobileBoost-Build: <id>" trailer reuses an uploaded build of the same code.
-            build_id=$(sed -n 's/^MobileBoost-Build: *\([A-Za-z0-9]*\)$/\1/p' <<<"$HEAD_MESSAGE" | head -1)
-          else
-            number="$ISSUE_NUMBER"
-            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
-            # Forks never get the secrets this needs, and their code must not run with them.
-            if [ "$(jq -r .head.repo.full_name <<<"$pr")" != "$GITHUB_REPOSITORY" ]; then
-              echo "::error::PR #$number comes from a fork"; exit 1
-            fi
-            sha=$(jq -r .head.sha <<<"$pr")
-            request=$(awk 'f{print} /@claude test this on MobileBoost/{f=1; sub(/.*@claude test this on MobileBoost/, ""); print}' <<<"$COMMENT" | head -c 1500)
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes >/dev/null
+          number="$ISSUE_NUMBER"
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
+          # Forks never get the secrets this needs, and their code must not run with them.
+          if [ "$(jq -r .head.repo.full_name <<<"$pr")" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::PR #$number comes from a fork"; exit 1
           fi
+          sha=$(jq -r .head.sha <<<"$pr")
+          request=$(awk 'f{print} /@claude test this on MobileBoost/{f=1; sub(/.*@claude test this on MobileBoost/, ""); print}' <<<"$COMMENT" | head -c 1500)
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes >/dev/null
           echo "number=$number" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "build-id=${build_id:-}" >> "$GITHUB_OUTPUT"
           delimiter="request-$(openssl rand -hex 8)"
           { echo "request<<$delimiter"; echo "$request"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
 
   build:
     name: Build and upload
     needs: request
-    if: needs.request.outputs.build-id == ''
     runs-on: macos-26-xlarge
     timeout-minutes: 90
     concurrency:
@@ -154,7 +135,6 @@ jobs:
   test:
     name: Test on MobileBoost
     needs: [request, build]
-    if: always() && needs.request.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
     # A feature test takes up to 45 minutes of testing, plus any wait for a device.
     timeout-minutes: 120
@@ -163,7 +143,7 @@ jobs:
       pull-requests: write
     env:
       PR: ${{ needs.request.outputs.pr }}
-      BUILD_ID: ${{ needs.request.outputs.build-id || needs.build.outputs.build-id }}
+      BUILD_ID: ${{ needs.build.outputs.build-id }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -174,8 +154,8 @@ jobs:
 
       - uses: ./.github/actions/setup-safe-chain
 
-      # The Claude Code CLI rather than claude-code-action: the action only runs on PR and issue
-      # events, and this job needs nothing from it but a headless run.
+      # The Claude Code CLI rather than claude-code-action: this job needs nothing from the action but
+      # a headless run, and the CLI is what the pilot tested (MOB-5044).
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code@2.1.346
 
