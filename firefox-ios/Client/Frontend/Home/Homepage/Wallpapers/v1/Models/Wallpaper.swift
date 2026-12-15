@@ -96,7 +96,10 @@ struct Wallpaper: Equatable {
     }
 
     var hasImage: Bool {
+        /* Ecosia: Solid is stored under its own ID but shows no image
         type != .none
+         */
+        type != .none && id != EcosiaSolidWallpaper.ID
     }
 
     var needsToFetchResources: Bool {
