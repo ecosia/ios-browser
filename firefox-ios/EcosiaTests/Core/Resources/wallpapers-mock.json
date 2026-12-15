@@ -1,0 +1,257 @@
+{
+  "generated-by": "unknown top-level fields are ignored",
+  "items": [
+    {
+      "type": "folder",
+      "id": "ecosia-projects",
+      "title": "ecosia_projects",
+      "items": [
+        {
+          "type": "folder",
+          "id": "africa",
+          "title": "africa",
+          "items": [
+            {
+              "type": "image",
+              "id": "kenya",
+              "title": "kenya",
+              "logo-text-color": "#E8F5E9",
+              "platform-note": "unknown image fields are ignored",
+              "thumbnail": "ecosia-projects/africa/kenya/mobile/kenya_thumbnail.v1.webp",
+              "phone": {
+                "portrait": "ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v2.webp",
+                "landscape": "ecosia-projects/africa/kenya/mobile/kenya_phone_landscape.v1.webp"
+              },
+              "tablet": {
+                "portrait": "ecosia-projects/africa/kenya/mobile/kenya_tablet_portrait.v1.webp",
+                "landscape": "ecosia-projects/africa/kenya/mobile/kenya_tablet_landscape.v1.webp"
+              }
+            },
+            {
+              "type": "image",
+              "id": "ethiopia",
+              "title": "ethiopia",
+              "logo-text-color": "green",
+              "thumbnail": "ecosia-projects/africa/ethiopia/mobile/ethiopia_thumbnail.v1.webp",
+              "phone": {
+                "portrait": "ecosia-projects/africa/ethiopia/mobile/ethiopia_phone_portrait.v1.webp"
+              }
+            },
+            {
+              "type": "image",
+              "id": "missing-thumbnail",
+              "title": "missing_thumbnail",
+              "phone": {
+                "portrait": "ecosia-projects/africa/missing-thumbnail/mobile/missing-thumbnail_phone_portrait.v1.webp"
+              }
+            },
+            {
+              "type": "image",
+              "id": "missing-phone-portrait",
+              "title": "missing_phone_portrait",
+              "thumbnail": "ecosia-projects/africa/missing-phone-portrait/mobile/missing-phone-portrait_thumbnail.v1.webp",
+              "phone": {
+                "landscape": "ecosia-projects/africa/missing-phone-portrait/mobile/missing-phone-portrait_phone_landscape.v1.webp"
+              },
+              "tablet": {
+                "portrait": "ecosia-projects/africa/missing-phone-portrait/mobile/missing-phone-portrait_tablet_portrait.v1.webp"
+              }
+            },
+            {
+              "type": "video",
+              "id": "unknown-type",
+              "title": "unknown_type"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "id": "europe",
+          "title": "europe",
+          "items": [
+            {
+              "type": "image",
+              "id": "spain",
+              "title": "spain",
+              "thumbnail": "ecosia-projects/europe/spain/mobile/spain_thumbnail.v1.webp",
+              "phone": {
+                "portrait": "ecosia-projects/europe/spain/mobile/spain_phone_portrait.v1.webp",
+                "landscape": "ecosia-projects/europe/spain/mobile/spain_phone_landscape.v1.webp"
+              },
+              "tablet": {
+                "portrait": "ecosia-projects/europe/spain/mobile/spain_tablet_portrait.v1.webp"
+              }
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "id": "north-america",
+          "title": "north_america",
+          "items": [
+            {
+              "type": "image",
+              "id": "north-america-photo",
+              "title": "north_america_photo",
+              "thumbnail": "ecosia-projects/north-america/north-america-photo/mobile/north-america-photo_thumbnail.v1.webp",
+              "phone": {
+                "portrait": "ecosia-projects/north-america/north-america-photo/mobile/north-america-photo_phone_portrait.v1.webp"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "id": "abstract-nature",
+      "title": "abstract_nature",
+      "items": [
+        {
+          "type": "image",
+          "id": "forest",
+          "title": "forest",
+          "logo-text-color": "#E8F5E9",
+          "thumbnail": "abstract-nature/forest/mobile/forest_thumbnail.v1.webp",
+          "phone": {
+            "portrait": "abstract-nature/forest/mobile/forest_phone_portrait.v1.webp",
+            "landscape": "abstract-nature/forest/mobile/forest_phone_landscape.v1.webp"
+          },
+          "tablet": {
+            "portrait": "abstract-nature/forest/mobile/forest_tablet_portrait.v1.webp",
+            "landscape": "abstract-nature/forest/mobile/forest_tablet_landscape.v1.webp"
+          }
+        },
+        {
+          "type": "image",
+          "id": "first-snow",
+          "title": "first_snow",
+          "available": { "from": "2026-12-01", "until": "2026-12-31" },
+          "thumbnail": "abstract-nature/first-snow/mobile/first-snow_thumbnail.v1.webp",
+          "phone": {
+            "portrait": "abstract-nature/first-snow/mobile/first-snow_phone_portrait.v1.webp"
+          }
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "id": "winter-2026",
+      "title": "winter_2026",
+      "available": { "from": "2026-12-01", "until": "2027-02-28" },
+      "items": [
+        {
+          "type": "image",
+          "id": "snowy-forest",
+          "title": "snowy_forest",
+          "thumbnail": "winter-2026/snowy-forest/mobile/snowy-forest_thumbnail.v1.webp",
+          "phone": {
+            "portrait": "winter-2026/snowy-forest/mobile/snowy-forest_phone_portrait.v1.webp"
+          }
+        },
+        {
+          "type": "image",
+          "id": "new-year",
+          "title": "new_year",
+          "available": { "from": "2027-01-01" },
+          "thumbnail": "winter-2026/new-year/mobile/new-year_thumbnail.v1.webp",
+          "phone": {
+            "portrait": "winter-2026/new-year/mobile/new-year_phone_portrait.v1.webp"
+          }
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "id": "spring-2027",
+      "title": "spring_2027",
+      "available": { "from": "2027-03-01" },
+      "items": [
+        {
+          "type": "image",
+          "id": "blossom",
+          "title": "blossom",
+          "thumbnail": "spring-2027/blossom/mobile/blossom_thumbnail.v1.webp",
+          "phone": {
+            "portrait": "spring-2027/blossom/mobile/blossom_phone_portrait.v1.webp"
+          }
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "id": "summer-2026",
+      "title": "summer_2026",
+      "available": { "until": "2026-08-31" },
+      "items": [
+        {
+          "type": "image",
+          "id": "beach",
+          "title": "beach",
+          "thumbnail": "summer-2026/beach/mobile/beach_thumbnail.v1.webp",
+          "phone": {
+            "portrait": "summer-2026/beach/mobile/beach_phone_portrait.v1.webp"
+          }
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "id": "malformed-date",
+      "title": "malformed_date",
+      "available": { "from": "01/12/2026" },
+      "items": [
+        {
+          "type": "image",
+          "id": "malformed-date-image",
+          "title": "malformed_date_image",
+          "thumbnail": "malformed-date/malformed-date-image/mobile/malformed-date-image_thumbnail.v1.webp",
+          "phone": {
+            "portrait": "malformed-date/malformed-date-image/mobile/malformed-date-image_phone_portrait.v1.webp"
+          }
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "id": "malformed-available",
+      "title": "malformed_available",
+      "available": "soon",
+      "items": [
+        {
+          "type": "image",
+          "id": "malformed-available-image",
+          "title": "malformed_available_image",
+          "thumbnail": "malformed-available/malformed-available-image/mobile/malformed-available-image_thumbnail.v1.webp",
+          "phone": {
+            "portrait": "malformed-available/malformed-available-image/mobile/malformed-available-image_phone_portrait.v1.webp"
+          }
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "id": "empty",
+      "title": "empty",
+      "items": []
+    },
+    {
+      "type": "folder",
+      "id": "all-skipped",
+      "title": "all_skipped",
+      "items": [
+        { "type": "video", "id": "skipped-video", "title": "skipped_video" }
+      ]
+    },
+    {
+      "type": "image",
+      "id": "top-level-image",
+      "title": "top_level_image",
+      "thumbnail": "top-level-image/mobile/top-level-image_thumbnail.v1.webp",
+      "phone": {
+        "portrait": "top-level-image/mobile/top-level-image_phone_portrait.v1.webp"
+      }
+    },
+    "not an object"
+  ]
+}

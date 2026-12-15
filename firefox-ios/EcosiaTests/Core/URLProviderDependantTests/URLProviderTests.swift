@@ -171,6 +171,32 @@ final class URLProviderTests: XCTestCase {
         Language.current = def
     }
 
+    // MARK: - CDN Tests
+
+    func testRotatingTitles_production() {
+        XCTAssertEqual(URLProvider.production.rotatingTitles.absoluteString, "https://cdn.ecosia.org/rotating-titles/v1/titles.json")
+    }
+
+    func testRotatingTitles_staging() {
+        XCTAssertEqual(URLProvider.staging.rotatingTitles.absoluteString, "https://cdn.ecosia-staging.xyz/rotating-titles/v1/titles.json")
+    }
+
+    func testRotatingTitles_debug() {
+        XCTAssertEqual(URLProvider.debug.rotatingTitles.absoluteString, "https://cdn.ecosia.org/rotating-titles/v1/titles.json")
+    }
+
+    func testWallpaperManifest_production() {
+        XCTAssertEqual(URLProvider.production.wallpaperManifest.absoluteString, "https://cdn.ecosia.org/wallpapers/v1/ios.v1.json")
+    }
+
+    func testWallpaperManifest_staging() {
+        XCTAssertEqual(URLProvider.staging.wallpaperManifest.absoluteString, "https://cdn.ecosia-staging.xyz/wallpapers/v1/ios.v1.json")
+    }
+
+    func testWallpaperManifest_debug() {
+        XCTAssertEqual(URLProvider.debug.wallpaperManifest.absoluteString, "https://cdn.ecosia.org/wallpapers/v1/ios.v1.json")
+    }
+
     // MARK: - AI Chat Tests
 
     func testAIChatWithoutOrigin() {
