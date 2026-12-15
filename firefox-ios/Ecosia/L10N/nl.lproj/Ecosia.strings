@@ -327,7 +327,7 @@
 "Forest" = "Woud";
 "Mushroom" = "Paddenstoel";
 "Leaf" = "Blad";
-"Wood" = "Bos";
+"Wood" = "Hout";
 "Sea" = "Zee";
 "Mountain" = "Berg";
 "Wallpaper" = "Achtergrond";
@@ -360,7 +360,7 @@
 "spain" = "Spanje";
 "australia" = "Australië";
 "brazil" = "Brazilië";
-"colombia" = "App";
+"colombia" = "Colombia";
 "peru" = "Peru";
 "flower" = "Bloem";
 "forest" = "Woud";
@@ -368,4 +368,4 @@
 "mountain" = "Berg";
 "mushroom" = "Paddenstoel";
 "soil" = "Bodem";
-"wood" = "Bos";
+"wood" = "Hout";
