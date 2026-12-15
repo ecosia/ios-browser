@@ -190,8 +190,13 @@ private struct FailableItem: Decodable {
                                       logoTextColor: logoTextColor)
     }
 
+    /// The suffixes Firefox removes from an image file name, wherever they appear, to get the image's folder name.
+    private static let firefoxImageNameSuffixes = ["_thumbnail", "_portrait", "_landscape", "_iPad", "_iPhone"]
+
     private static func isSingleFolderName(_ id: String) -> Bool {
         guard !id.contains("/") else { return false }
+        // Firefox would store an ID such as `.._portrait` in the folder `..`, or `kenya_portrait` in the folder `kenya`.
+        guard !firefoxImageNameSuffixes.contains(where: id.contains) else { return false }
         return ![".", "..", ""].contains(id)
     }
 
