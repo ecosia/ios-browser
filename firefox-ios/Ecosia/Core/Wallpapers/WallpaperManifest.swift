@@ -142,6 +142,8 @@ private struct FailableItem: Decodable {
               let id = try? container.decode(String.self, forKey: .id),
               let title = try? container.decode(String.self, forKey: .title)
         else { return nil }
+        // IDs become folder names on the device, so an ID such as `../x` must never reach storage.
+        guard isSingleFolderName(id) else { return nil }
 
         var available: WallpaperAvailability?
         if container.contains(.available) {
@@ -186,6 +188,11 @@ private struct FailableItem: Decodable {
                                       phone: phone,
                                       tablet: tablet,
                                       logoTextColor: logoTextColor)
+    }
+
+    private static func isSingleFolderName(_ id: String) -> Bool {
+        guard !id.contains("/") else { return false }
+        return ![".", "..", ""].contains(id)
     }
 
     /// Reads `#RRGGBB` as `0xRRGGBB`, or `nil` for any other format.

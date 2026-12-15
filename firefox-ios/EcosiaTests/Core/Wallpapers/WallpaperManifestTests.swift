@@ -81,6 +81,16 @@ final class WallpaperManifestTests: XCTestCase {
         XCTAssertEqual(manifest.items.map(\.id), ["kept"])
     }
 
+    func test_decode_skipsItemsWhoseIDIsNotASingleFolderName() throws {
+        let ids = ["kenya", "Ken_ya 2", "../kenya", "kenya/..", "a/b", ".", "..", ""]
+        let items = ids.map { #"{"type": "image", "id": "\#($0)", "title": "t", "thumbnail": "t.webp", "phone": {"portrait": "p.webp"}}"# }
+        let json = #"{"items": ["# + items.joined(separator: ",") + "]}"
+
+        let manifest = try JSONDecoder().decode(WallpaperManifest.self, from: Data(json.utf8))
+
+        XCTAssertEqual(manifest.items.map(\.id), ["kenya", "Ken_ya 2"])
+    }
+
     func test_decode_readsTheLogoTextColor() {
         XCTAssertEqual(image("ecosia-projects", "africa", "kenya")?.logoTextColor, 0xE8F5E9)
     }
