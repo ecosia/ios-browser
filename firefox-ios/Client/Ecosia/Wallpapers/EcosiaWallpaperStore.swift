@@ -12,6 +12,7 @@ protocol EcosiaWallpaperStore {
     /// Saves the wallpaper and tells on-screen observers (status bar, impact glass) it changed.
     func setCurrentWallpaper(_ wallpaper: Wallpaper) throws
     func writeImage(_ data: Data, named name: String) throws
+    func hasImage(named name: String) -> Bool
     func removeImage(named name: String) throws
     func removeImagesOfOtherWallpapers()
 }
@@ -42,6 +43,11 @@ struct FirefoxWallpaperStore: EcosiaWallpaperStore {
             throw CocoaError(.fileNoSuchFile)
         }
         try data.write(to: path, options: .atomic)
+    }
+
+    func hasImage(named name: String) -> Bool {
+        guard let path = filePaths.imagePathWith(name: name) else { return false }
+        return FileManager.default.fileExists(atPath: path.path)
     }
 
     func removeImage(named name: String) throws {

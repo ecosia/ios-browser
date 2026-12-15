@@ -19,11 +19,14 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
     private var now = WallpaperFixtures.date()
 
     private let kenyaPhone = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v2.webp")
+    private let kenyaPhonePortraitV3 = "ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v3.webp"
     private let kenyaPhoneLandscape = "ecosia-projects/africa/kenya/mobile/kenya_phone_landscape.v1.webp"
     private let kenyaTablet = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_tablet_portrait.v1.webp",
                                                   landscape: "ecosia-projects/africa/kenya/mobile/kenya_tablet_landscape.v1.webp")
     private let kenya = Wallpaper(id: "kenya", textColor: nil, cardColor: nil, logoTextColor: nil)
+    private let emptyManifestData = Data(#"{"items": []}"#.utf8)
     private var mockManifestData = Data()
+    private var refreshStartedDuringADownload: Task<Void, Never>?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -57,6 +60,10 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
     private func expireManifest(serving data: Data? = nil) {
         serveManifest(data)
         now = now.addingTimeInterval(WallpaperRemoteSource.ManifestMaxAge)
+    }
+
+    private func kenyaPortraitV3ManifestData() throws -> Data {
+        try WallpaperFixtures.mockManifestData(replacing: "kenya_phone_portrait.v2", with: "kenya_phone_portrait.v3")
     }
 
     private func serveImage(_ path: String) {
@@ -212,6 +219,152 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertEqual(store.currentWallpaper.id, EcosiaSolidWallpaper.ID)
         XCTAssertFalse(store.hasImage(named: kenya.portraitID))
         XCTAssertNil(manager.downloadedFiles)
+    }
+
+    // MARK: - Downloaded images
+
+    func test_newImageVersion_isDownloadedWithoutChangingTheWallpaperOnScreen() async throws {
+        let manager = try await managerShowingKenya()
+        let setCount = store.setCurrentWallpaperCallCount
+        serveImage(kenyaPhonePortraitV3)
+        expireManifest(serving: try kenyaPortraitV3ManifestData())
+
+        await manager.checkForUpdates()
+
+        XCTAssertTrue(session.requestedURLs.contains(WallpaperFixtures.url(kenyaPhonePortraitV3)))
+        XCTAssertEqual(manager.downloadedFiles?.files.portrait, kenyaPhonePortraitV3)
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+        XCTAssertEqual(store.setCurrentWallpaperCallCount, setCount)
+    }
+
+    func test_newImageVersion_failedDownloadKeepsTheLastGoodImages() async throws {
+        let manager = try await managerShowingKenya()
+        expireManifest(serving: try kenyaPortraitV3ManifestData())
+
+        await manager.checkForUpdates()
+
+        XCTAssertEqual(manager.downloadedFiles?.files.portrait, kenyaPhone.portrait)
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+    }
+
+    func test_newImageVersion_withoutALandscapeImageRemovesTheOldOneOnTablets() async throws {
+        let manager = try await managerShowingKenya(device: .tablet)
+        let landscape = try XCTUnwrap(kenyaTablet.landscape)
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "\"\(landscape)\"", with: "null"))
+
+        await manager.checkForUpdates()
+
+        XCTAssertEqual(manager.downloadedFiles?.files, WallpaperImageFiles(portrait: kenyaTablet.portrait))
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+        XCTAssertFalse(store.hasImage(named: kenya.landscapeID))
+    }
+
+    func test_unchangedImages_areNotDownloadedAgain() async throws {
+        let manager = try await managerShowingKenya()
+        let requestCount = session.requestedURLs.count
+        expireManifest()
+
+        await manager.checkForUpdates()
+
+        XCTAssertEqual(session.requestedURLs.count, requestCount + 1)
+    }
+
+    func test_removedWallpaper_keepsShowingWhileItsImagesExist() async throws {
+        let manager = try await managerShowingKenya()
+        expireManifest(serving: emptyManifestData)
+
+        await manager.checkForUpdates()
+
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+    }
+
+    func test_removedWallpaper_withMissingImagesFallsBackToForest() async throws {
+        let manager = try await managerShowingKenya()
+        expireManifest(serving: emptyManifestData)
+        await manager.checkForUpdates()
+        store.images = [:]
+
+        await manager.refreshDownloadedImages()
+
+        XCTAssertEqual(store.currentWallpaper, .ecosiaForest)
+    }
+
+    func test_removedWallpaper_withOnlyItsPortraitImageKeepsShowingOnTablets() async throws {
+        let manager = try await managerShowingKenya(device: .tablet)
+        expireManifest(serving: emptyManifestData)
+        await manager.checkForUpdates()
+        try store.removeImage(named: kenya.landscapeID)
+
+        await manager.refreshDownloadedImages()
+
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+    }
+
+    func test_missingImages_ofAWallpaperStillInTheManifestAreDownloadedAgain() async throws {
+        let manager = try await managerShowingKenya()
+        store.images = [:]
+
+        await manager.refreshDownloadedImages()
+
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+    }
+
+    func test_refresh_discardsADownloadFinishingAfterTheUserPickedAnotherWallpaper() async throws {
+        let manager = try await managerShowingKenya()
+        serveImage(kenyaPhonePortraitV3)
+        expireManifest(serving: try kenyaPortraitV3ManifestData())
+        let forest = try XCTUnwrap(manager.catalog.image(withID: "forest"))
+        let newPortraitURL = WallpaperFixtures.url(kenyaPhonePortraitV3)
+        session.onRequest = { @MainActor url in
+            guard url == newPortraitURL else { return }
+            do {
+                try await manager.select(forest)
+            } catch {
+                XCTFail("Selecting forest failed: \(error)")
+            }
+        }
+
+        await manager.checkForUpdates()
+
+        XCTAssertEqual(store.currentWallpaper.id, "forest")
+        XCTAssertNil(manager.downloadedFiles)
+        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+    }
+
+    func test_refresh_runsOneAtATime() async throws {
+        let manager = try await managerShowingKenya()
+        store.images = [:]
+        let kenyaPortraitURL = WallpaperFixtures.url(kenyaPhone.portrait)
+        session.onRequest = { @MainActor [unowned self] url in
+            guard url == kenyaPortraitURL else { return }
+            self.refreshStartedDuringADownload = Task { await manager.refreshDownloadedImages() }
+        }
+
+        await manager.refreshDownloadedImages()
+        await refreshStartedDuringADownload?.value
+
+        XCTAssertEqual(requestCount(for: kenyaPhone.portrait), 2)
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+    }
+
+    func test_refresh_startedDuringARunningOneRunsAfterItWithTheNewerManifest() async throws {
+        let manager = try await managerShowingKenya()
+        store.images = [:]
+        serveImage(kenyaPhonePortraitV3)
+        let newerManifest = try kenyaPortraitV3ManifestData()
+        let kenyaPortraitURL = WallpaperFixtures.url(kenyaPhone.portrait)
+        session.onRequest = { @MainActor [unowned self] url in
+            guard url == kenyaPortraitURL else { return }
+            self.expireManifest(serving: newerManifest)
+            self.refreshStartedDuringADownload = Task { await manager.checkForUpdates() }
+        }
+
+        await manager.refreshDownloadedImages()
+        await refreshStartedDuringADownload?.value
+
+        XCTAssertEqual(manager.downloadedFiles?.files.portrait, kenyaPhonePortraitV3)
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
     }
 
     // MARK: - Defaults
