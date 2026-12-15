@@ -28,7 +28,8 @@ final class EcosiaWallpaperManager {
     private let userDefaults: UserDefaults
     private let now: () -> Date
     private var downloadedImagesRefresh: Task<Void, Never>?
-    private var latestSelectionID: String?
+    /// Counts the user's picks, so a download can tell that a later pick, even of the same wallpaper, replaced it.
+    private var selectionCount = 0
 
     init(remoteSource: WallpaperRemoteSource = WallpaperRemoteSource(),
          store: EcosiaWallpaperStore = FirefoxWallpaperStore(),
@@ -95,7 +96,8 @@ final class EcosiaWallpaperManager {
     // MARK: - Selecting
 
     func select(_ image: WallpaperManifestImage) async throws {
-        latestSelectionID = image.id
+        selectionCount += 1
+        let selection = selectionCount
         if let bundled = Wallpaper.ecosiaBundled(withID: image.id) {
             try setCurrent(bundled, downloadedFiles: nil)
             return
@@ -104,14 +106,14 @@ final class EcosiaWallpaperManager {
         let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
         let files = image.files(for: device)
         let images = try await remoteSource.fetchImages(files)
-        // The user may have picked another wallpaper while this one downloaded.
-        guard latestSelectionID == image.id else { throw CancellationError() }
+        // The user may have picked another wallpaper, or this one again, while this one downloaded.
+        guard selection == selectionCount else { throw CancellationError() }
         try write(images, for: wallpaper)
         try setCurrent(wallpaper, downloadedFiles: files)
     }
 
     func selectSolid() throws {
-        latestSelectionID = EcosiaSolidWallpaper.ID
+        selectionCount += 1
         try setCurrent(EcosiaSolidWallpaper.wallpaper, downloadedFiles: nil)
     }
 

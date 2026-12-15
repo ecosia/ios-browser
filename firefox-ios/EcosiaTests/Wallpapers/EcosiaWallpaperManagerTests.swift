@@ -221,6 +221,29 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertNil(manager.downloadedFiles)
     }
 
+    func test_select_pickingTheSameWallpaperAgainDuringADownloadKeepsTheLaterImages() async throws {
+        let manager = await loadedManager()
+        let olderKenya = kenyaImage(in: manager)
+        let newerFiles = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v3.webp")
+        let newerKenya = WallpaperManifestImage(id: olderKenya.id, title: olderKenya.title, thumbnail: olderKenya.thumbnail, phone: newerFiles)
+        serveImages(kenyaPhone)
+        serveImages(newerFiles)
+        let olderPortraitURL = WallpaperFixtures.url(kenyaPhone.portrait)
+        session.onRequest = { @MainActor url in
+            guard url == olderPortraitURL else { return }
+            do {
+                try await manager.select(newerKenya)
+            } catch {
+                XCTFail("Selecting the newer images failed: \(error)")
+            }
+        }
+
+        let olderResult = await Task { try await manager.select(olderKenya) }.result
+
+        XCTAssertThrowsError(try olderResult.get())
+        XCTAssertEqual(manager.downloadedFiles?.files, newerFiles)
+    }
+
     // MARK: - Downloaded images
 
     func test_newImageVersion_isDownloadedWithoutChangingTheWallpaperOnScreen() async throws {

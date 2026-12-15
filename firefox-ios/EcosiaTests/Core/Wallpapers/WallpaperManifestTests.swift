@@ -91,6 +91,16 @@ final class WallpaperManifestTests: XCTestCase {
         XCTAssertEqual(manifest.items.map(\.id), ["kenya", "Ken_ya 2"])
     }
 
+    func test_decode_skipsItemsWhoseIDContainsAFirefoxImageNameSuffix() throws {
+        let ids = ["kenya", "portrait", ".._portrait", "kenya_portrait", "kenya_landscape", "_iPad", "kenya_iPhone", "kenya_thumbnail"]
+        let items = ids.map { #"{"type": "image", "id": "\#($0)", "title": "t", "thumbnail": "t.webp", "phone": {"portrait": "p.webp"}}"# }
+        let json = #"{"items": ["# + items.joined(separator: ",") + "]}"
+
+        let manifest = try JSONDecoder().decode(WallpaperManifest.self, from: Data(json.utf8))
+
+        XCTAssertEqual(manifest.items.map(\.id), ["kenya", "portrait"])
+    }
+
     func test_decode_readsTheLogoTextColor() {
         XCTAssertEqual(image("ecosia-projects", "africa", "kenya")?.logoTextColor, 0xE8F5E9)
     }
