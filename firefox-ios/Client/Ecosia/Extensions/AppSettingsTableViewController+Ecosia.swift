@@ -114,6 +114,7 @@ extension AppSettingsTableViewController {
             */
             AnalyticsIdentifierSetting(settings: self),
             RefreshStatisticsSetting(settings: self),
+            AnswerExperienceVariantSetting(settings: self),
         ]
 
         if EcosiaEnvironment.current == .staging {

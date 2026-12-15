@@ -1,0 +1,87 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Foundation
+
+/// An approach to showing AI Chat that is being explored and compared, selectable in the debug settings.
+/// Prototype only: see `firefox-ios/EcosiaAIChat/explorations/01-hide-bars.md`.
+public enum AnswerExperienceVariant: String, CaseIterable {
+    /// AI Chat is shown like any other page.
+    case off
+    /// Focused chat: the browser chrome is hidden while AI Chat is shown.
+    case hideBars
+    /// Focused chat, plus a page patch that hides AI Chat's own header.
+    case hideBarsWithPagePatch
+
+    public static let didChangeNotification = Notification.Name("AnswerExperienceVariantDidChange")
+    private static let storageKey = "AnswerExperienceVariant"
+
+    public static var current: AnswerExperienceVariant {
+        get {
+            UserDefaults.standard.string(forKey: storageKey).flatMap(AnswerExperienceVariant.init(rawValue:)) ?? .off
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: storageKey)
+            NotificationCenter.default.post(name: didChangeNotification, object: nil)
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .off: return "Off"
+        case .hideBars: return "Hide bars"
+        case .hideBarsWithPagePatch: return "Hide bars + page patch"
+        }
+    }
+
+    public var hidesBrowserChrome: Bool {
+        self != .off
+    }
+
+    public var hasPagePatch: Bool {
+        self == .hideBarsWithPagePatch
+    }
+
+    /// Whether a page at `url` is shown as focused chat under the current variant.
+    public static func isFocusedChat(_ url: URL?) -> Bool {
+        current.hidesBrowserChrome && url?.isEcosiaAIChat == true
+    }
+
+    /// The page patch: stands in for removing AI Chat's header in the web product.
+    /// Runs at document start in the main frame of every page, and applies only on AI Chat paths,
+    /// including path changes made without a page load.
+    public static let pagePatchScriptSource = """
+    (function () {
+      if (window.__ecosiaAnswerExperiencePagePatch) { return; }
+      window.__ecosiaAnswerExperiencePagePatch = true;
+      // Hide the site header (logo, seed counter, search tabs), and move chat history to the left, next to
+      // new chat, so the native close button can sit top-right as in the mockup.
+      var css = '[data-test-id="main-header-content"] { display: none !important; }' +
+        '.mobile__header { justify-content: flex-start !important; gap: 8px; }' +
+        '.mobile__header-end { order: -1; }';
+      var style = document.createElement('style');
+      style.id = 'ecosia-answer-experience-page-patch';
+      style.textContent = css;
+      function isAIChat() { return location.pathname.indexOf('/ai-chat') === 0; }
+      function update() {
+        var root = document.head || document.documentElement;
+        if (isAIChat()) {
+          if (!style.isConnected && root) { root.appendChild(style); }
+        } else if (style.isConnected) {
+          style.remove();
+        }
+      }
+      ['pushState', 'replaceState'].forEach(function (name) {
+        var original = history[name];
+        history[name] = function () {
+          var result = original.apply(this, arguments);
+          update();
+          return result;
+        };
+      });
+      window.addEventListener('popstate', update);
+      update();
+    })();
+    """
+}

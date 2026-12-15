@@ -176,5 +176,7 @@ class UserScriptManager {
         if backgroundAudio {
             webView?.configuration.userContentController.addUserScript(backgroundAudioUserScript)
         }
+        // Ecosia: The AI Chat page patch, when its answer experience variant is on (prototype)
+        UserScriptManager.ecosiaAddAnswerExperiencePagePatch(to: webView)
     }
 }

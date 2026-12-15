@@ -890,7 +890,10 @@ class BrowserViewController: UIViewController,
         let showNavToolbar = toolbarHelper.shouldShowNavigationToolbar(for: newCollection)
         let showTopTabs = toolbarHelper.shouldShowTabStrip(for: newCollection)
 
+        /* Ecosia: Focused chat keeps the navigation toolbar hidden (answer experience prototype)
         if showNavToolbar {
+         */
+        if showNavToolbar && !ecosiaIsFocusedChatApplied {
             navigationToolbarContainer.isHidden = false
             navigationToolbarContainer.applyTheme(theme: currentTheme())
             updateTabCountUsingTabManager(self.tabManager)
@@ -2907,6 +2910,8 @@ class BrowserViewController: UIViewController,
     /// Updates the URL bar text and button states.
     /// Call this whenever the page URL changes.
     fileprivate func updateURLBarDisplayURL(_ tab: Tab) {
+        // Ecosia: Focused chat follows the selected tab's URL (answer experience prototype)
+        ecosiaUpdateFocusedChat()
         var safeListedURLImageName: String? {
             return (tab.contentBlocker?.status == .safelisted) ?
             StandardImageIdentifiers.Small.notificationDotFill : nil
