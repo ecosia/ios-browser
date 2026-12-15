@@ -165,6 +165,8 @@ private struct FailableItem: Decodable {
                               id: String,
                               title: String,
                               available: WallpaperAvailability?) -> WallpaperManifestImage? {
+        // Image IDs become folder names on the device, so an ID such as `../x` must never reach storage.
+        guard getsItsOwnStorageFolder(id) else { return nil }
         guard let thumbnail = try? container.decode(String.self, forKey: .thumbnail),
               let phonePortrait = (try? container.decode(FilesPayload.self, forKey: .phone))?.portrait
         else { return nil }
@@ -186,6 +188,20 @@ private struct FailableItem: Decodable {
                                       phone: phone,
                                       tablet: tablet,
                                       logoTextColor: logoTextColor)
+    }
+
+    /// Firefox's `WallpaperFilePathProvider` removes these from a file name to get its folder,
+    /// so `kenya_portrait` would share the folder `kenya`, and `.._portrait` would be stored in `..`.
+    private static let firefoxFolderNameRemovedParts = ["_portrait", "_landscape", "_iPad", "_iPhone"]
+
+    /// Firefox's own wallpaper folders and wallpaper IDs, and names that aren't a folder.
+    private static let reservedIDs: Set = ["thumbnails", "metadata", "fxDefault", "ecosia-default", ".", "..", ""]
+
+    private static func getsItsOwnStorageFolder(_ id: String) -> Bool {
+        guard !id.contains("/") else { return false }
+        guard !firefoxFolderNameRemovedParts.contains(where: id.contains) else { return false }
+        guard !reservedIDs.contains(id) else { return false }
+        return true
     }
 
     /// Reads `#RRGGBB` as `0xRRGGBB`, or `nil` for any other format.
