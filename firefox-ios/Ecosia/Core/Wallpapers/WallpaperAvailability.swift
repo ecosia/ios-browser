@@ -19,11 +19,9 @@ public struct WallpaperAvailability: Decodable, Equatable, Sendable {
         from = try container.decodeIfPresent(String.self, forKey: .from).map(Self.day)
         until = try container.decodeIfPresent(String.self, forKey: .until).map(Self.day)
 
-        if let from, let until {
+        if let from, let until, from > until {
             // A range that ends before it starts is invalid, so the item is skipped rather than kept but never shown.
-            guard from <= until else {
-                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "`from` is after `until`"))
-            }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "`from` is after `until`"))
         }
     }
 
@@ -41,11 +39,11 @@ public struct WallpaperAvailability: Decodable, Equatable, Sendable {
     public func includes(_ date: Date, timeZone: TimeZone = .current) -> Bool {
         let today = WallpaperDay(date, timeZone: timeZone)
 
-        if let from {
-            guard from <= today else { return false }
+        if let from, from > today {
+            return false
         }
-        if let until {
-            guard today <= until else { return false }
+        if let until, today > until {
+            return false
         }
         return true
     }

@@ -29,6 +29,10 @@ public enum URLProvider {
         URL(string: "https://api.\(domain)")!
     }
 
+    public var cdnRoot: URL {
+        URL(string: "https://cdn.\(domain)")!
+    }
+
     public var searchAutocomplete: URL {
         // For now only production to avoid messing with Firefox's logic to include CF headers.
         URL(string: "https://ac.ecosia.org/autocomplete")!
@@ -252,12 +256,11 @@ public enum URLProvider {
 
     // CDN-hosted JSON list of rotating USP titles shown above the NTP impact tiles.
     public var rotatingTitles: URL {
-        switch self {
-        case .production, .debug:
-            return URL(string: "https://cdn.ecosia.org/rotating-titles/v1/titles.json")!
-        case .staging:
-            return URL(string: "https://cdn.ecosia-staging.xyz/rotating-titles/v1/titles.json")!
-        }
+        cdnRoot.appendingPathComponent("rotating-titles/v1/titles.json")
+    }
+
+    public var wallpaperManifest: URL {
+        cdnRoot.appendingPathComponent("wallpapers/v1/\(WallpaperManifest.FileName)")
     }
 
     public var profileURL: URL {
