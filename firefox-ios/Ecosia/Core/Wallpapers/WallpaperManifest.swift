@@ -194,7 +194,8 @@ private struct FailableItem: Decodable {
     /// so `kenya_portrait` would share the folder `kenya`, and `.._portrait` would be stored in `..`.
     private static let firefoxFolderNameRemovedParts = ["_portrait", "_landscape", "_iPad", "_iPhone"]
 
-    /// Firefox's own wallpaper folders and wallpaper IDs, and names that aren't a folder.
+    /// From Firefox's wallpaper code: the folders `WallpaperFilePathProvider.thumbnailsKey` and `metadataKey`, which its cleanup always keeps,
+    /// and the IDs `Wallpaper.noAssetID`, which shows no image, and `Wallpaper.ecosiaDefault`. The rest aren't folder names.
     private static let reservedIDs: Set = ["thumbnails", "metadata", "fxDefault", "ecosia-default", ".", "..", ""]
 
     private static func getsItsOwnStorageFolder(_ id: String) -> Bool {
