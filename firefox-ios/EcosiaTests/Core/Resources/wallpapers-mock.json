@@ -15,7 +15,7 @@
               "type": "image",
               "id": "kenya",
               "title": "kenya",
-              "logo-text-color": "#E8F5E9",
+              "logoTextColor": "#E8F5E9",
               "platform-note": "unknown image fields are ignored",
               "thumbnail": "ecosia-projects/africa/kenya/mobile/kenya_thumbnail.v1.webp",
               "phone": {
@@ -31,7 +31,7 @@
               "type": "image",
               "id": "ethiopia",
               "title": "ethiopia",
-              "logo-text-color": "green",
+              "logoTextColor": "green",
               "thumbnail": "ecosia-projects/africa/ethiopia/mobile/ethiopia_thumbnail.v1.webp",
               "phone": {
                 "portrait": "ecosia-projects/africa/ethiopia/mobile/ethiopia_phone_portrait.v1.webp"
@@ -111,7 +111,7 @@
           "type": "image",
           "id": "forest",
           "title": "forest",
-          "logo-text-color": "#E8F5E9",
+          "logoTextColor": "#E8F5E9",
           "thumbnail": "abstract-nature/forest/mobile/forest_thumbnail.v1.webp",
           "phone": {
             "portrait": "abstract-nature/forest/mobile/forest_phone_portrait.v1.webp",
