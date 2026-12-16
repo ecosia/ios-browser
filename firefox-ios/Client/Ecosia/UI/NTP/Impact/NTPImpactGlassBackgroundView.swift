@@ -103,7 +103,7 @@ final class NTPImpactGlassBackgroundView: UIView {
         startObservingNotifications(
             withNotificationCenter: notificationCenter,
             forObserver: self,
-            observing: [.WallpaperDidChange, WallpaperRotation.didRotate]
+            observing: [.WallpaperDidChange]
         )
     }
 
@@ -149,7 +149,6 @@ final class NTPImpactGlassBackgroundView: UIView {
     /// Blurs the image the NTP shows behind the tiles at 24 px (cached) and updates the view.
     /// Safe to call every time `applyTheme` runs.
     func loadCurrentWallpaper() {
-        let debugConfiguration = DebugWallpaperRotation.currentConfiguration()
         let isTablet = UIDevice.current.userInterfaceIdiom == .pad
         // Matches `WallpaperBackgroundView`, which picks the image by device orientation.
         let isLandscape = UIDevice.current.orientation.isLandscape
@@ -161,7 +160,7 @@ final class NTPImpactGlassBackgroundView: UIView {
 
         // Detached so reading the stored image and blurring it stay off the main thread.
         Task.detached(priority: .userInitiated) { [weak self] in
-            let configuration = debugConfiguration ?? EcosiaHomepageAdapter.storedConfiguration(isTablet: isTablet)
+            let configuration = EcosiaHomepageAdapter.storedConfiguration(isTablet: isTablet)
             let source = isLandscape ? configuration.landscapeImage : configuration.portraitImage
             guard let source else {
                 await MainActor.run { [weak self] in self?.clearBlurredImage(loadID: loadID) }
@@ -289,12 +288,6 @@ extension NTPImpactGlassBackgroundView: Notifiable {
             Task { @MainActor [weak self] in
                 Self.blurCache.removeAllObjects()
                 self?.cachedWallpaperView = nil
-                self?.loadCurrentWallpaper()
-            }
-        case WallpaperRotation.didRotate:
-            // The rotation shows a different image. The cache is kept: it is keyed by image instance,
-            // so it only matches the bundled and debug images, which keep the same instance.
-            Task { @MainActor [weak self] in
                 self?.loadCurrentWallpaper()
             }
         default:

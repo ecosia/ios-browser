@@ -18,6 +18,7 @@ final class EcosiaWallpaperManager {
 
     private enum Keys {
         static let DownloadedFiles = "ecosia.wallpapers.downloadedFiles"
+        static let ShowsDebugAvailabilityFolders = "ecosia.wallpapers.showsDebugAvailabilityFolders"
     }
 
     private(set) var catalog: WallpaperCatalog = .empty
@@ -42,6 +43,15 @@ final class EcosiaWallpaperManager {
         self.device = device
         self.now = now
         refreshCatalog()
+    }
+
+    /// Hidden debug setting that adds availability test folders to the catalog.
+    var showsDebugAvailabilityFolders: Bool {
+        get { userDefaults.bool(forKey: Keys.ShowsDebugAvailabilityFolders) }
+        set {
+            userDefaults.set(newValue, forKey: Keys.ShowsDebugAvailabilityFolders)
+            refreshCatalog()
+        }
     }
 
     // MARK: - App lifecycle
@@ -90,7 +100,8 @@ final class EcosiaWallpaperManager {
             catalog = .empty
             return
         }
-        catalog = WallpaperCatalog(manifest: manifest, date: now())
+        let shownManifest = showsDebugAvailabilityFolders ? manifest.addingDebugAvailabilityFolders(around: now()) : manifest
+        catalog = WallpaperCatalog(manifest: shownManifest, date: now())
     }
 
     // MARK: - Selecting
