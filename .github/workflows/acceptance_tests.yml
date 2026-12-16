@@ -4,6 +4,8 @@ name: Acceptance Tests
 # Pull requests validate the spec files offline. A merge into main pushes them to MobileBoost,
 # which creates new tests and updates changed ones (a changed spec regenerates its test code).
 # Only main pushes, so two branches never overwrite each other's specs on MobileBoost.
+# The push also copies the test credentials the specs name to MobileBoost's variables; run it by hand
+# after changing one of them in GitHub.
 
 on:
   pull_request:
@@ -15,6 +17,7 @@ on:
     branches: ['main']
     paths:
       - 'firefox-ios/Ecosia/acceptance-tests/**'
+  workflow_dispatch:
 
 permissions: {}
 
@@ -42,7 +45,7 @@ jobs:
         run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.test.py
 
   push:
-    if: github.event_name == 'push' && github.repository == 'ecosia/ios-browser'
+    if: github.event_name != 'pull_request' && github.repository == 'ecosia/ios-browser' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     name: Push specs to MobileBoost
     # One push at a time, in merge order; a queued push is never cancelled.
@@ -55,6 +58,14 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+
+      # The specs name these; tests read them from MobileBoost's variables of the same name.
+      - name: Copy test credentials
+        env:
+          MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
+          ECOSIA_TEST_EMAIL: ${{ vars.ECOSIA_TEST_EMAIL }}
+          ECOSIA_TEST_PASSWORD: ${{ secrets.ECOSIA_TEST_PASSWORD }}
+        run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py env ECOSIA_TEST_EMAIL ECOSIA_TEST_PASSWORD
 
       # push validates the files first and changes nothing when one is invalid.
       - name: Push

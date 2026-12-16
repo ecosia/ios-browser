@@ -176,6 +176,44 @@ class Push(unittest.TestCase):
         self.assertEqual(calls[0], ("POST", "/tests/folders", {"name": "Search", "parentId": "R"}))
 
 
+class EnvApi:
+    def __init__(self, existing):
+        self.existing, self.calls = existing, []
+
+    def call(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        return {"variables": self.existing} if method == "GET" else {"id": "new"}
+
+
+class Env(unittest.TestCase):
+    def run_env(self, names, environ, existing):
+        api = EnvApi(existing)
+        out = io.StringIO()
+        with mock.patch.object(sync, "api_from_env", lambda: api), \
+                mock.patch.dict(sync.os.environ, environ, clear=True), redirect_stdout(out):
+            sync.cmd_env(SimpleNamespace(names=names))
+        return api.calls, out.getvalue()
+
+    def test_creates_a_missing_variable(self):
+        calls, _ = self.run_env(["TEST_EMAIL"], {"TEST_EMAIL": "a@b.c"}, [])
+        self.assertEqual(calls[1], ("POST", "/settings/env-vars", {"key": "TEST_EMAIL", "value": "a@b.c"}))
+
+    def test_replaces_the_value_of_an_existing_variable(self):
+        calls, _ = self.run_env(["TEST_PASSWORD"], {"TEST_PASSWORD": "s3cret"},
+                                [{"id": "v1", "key": "test_password"}])
+        self.assertEqual(calls[1], ("PUT", "/settings/env-vars/v1", {"value": "s3cret"}))
+
+    def test_a_missing_value_changes_nothing(self):
+        with self.assertRaises(SystemExit) as raised:
+            self.run_env(["TEST_EMAIL", "TEST_PASSWORD"], {"TEST_EMAIL": "a@b.c"}, [])
+        self.assertIn("TEST_PASSWORD", str(raised.exception))
+
+    def test_never_prints_a_value(self):
+        _, out = self.run_env(["TEST_PASSWORD"], {"TEST_PASSWORD": "s3cret"}, [])
+        self.assertIn("TEST_PASSWORD", out)
+        self.assertNotIn("s3cret", out)
+
+
 class RepoSpecs(unittest.TestCase):
     def test_the_checked_in_specs_are_valid(self):
         self.assertTrue(sync.load(Path(__file__).resolve().parent))

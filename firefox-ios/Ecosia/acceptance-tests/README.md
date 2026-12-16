@@ -5,7 +5,7 @@ The specs of our MobileBoost Platform tests, one file per test. These files are 
 ```
 acceptance-tests/
   README.md
-  sync.py               check, diff, push, pull
+  sync.py               check, diff, push, pull, env
   sync.test.py          python3 -I firefox-ios/Ecosia/acceptance-tests/sync.test.py
   <area>/<title>.md     one spec per test
 ```
@@ -58,12 +58,18 @@ MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/s
 
 Writes every test under `Upgrade test plan` to files, overwriting the local copies. Use it to import tests created in the dashboard, then review the diff before committing.
 
+```bash
+MOBILEBOOST_API_KEY=mb_live_… ECOSIA_TEST_PASSWORD=… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py env ECOSIA_TEST_PASSWORD
+```
+
+Copies each named environment variable to the MobileBoost variable of the same name, creating it or replacing its value. A spec names a credential by its variable, for example `ECOSIA_TEST_EMAIL`; the test reads it from MobileBoost. Nothing is copied when one of the names isn't set, and no value is printed.
+
 ## CI
 
 [`.github/workflows/acceptance_tests.yml`](../../../.github/workflows/acceptance_tests.yml):
 
 - **Pull requests** that touch this folder or the test plan's areas run `check` and `sync.test.py`.
-- **A merge into `main`** that touches this folder runs `push` with the `MOBILEBOOST_API_KEY` repository secret. Only `main` pushes, so other branches never overwrite its specs on MobileBoost. Tests the push creates get their ids on the runner only, and the job warns with the ids to commit.
+- **A merge into `main`** that touches this folder first copies the test credentials to MobileBoost with `env`: `ECOSIA_TEST_EMAIL` (repository variable) and `ECOSIA_TEST_PASSWORD` (secret). Then it runs `push` with the `MOBILEBOOST_API_KEY` repository secret. After changing a credential in GitHub, run the workflow by hand on `main` (Actions → Acceptance Tests → Run workflow) to copy it again. Only `main` pushes, so other branches never overwrite its specs on MobileBoost. Tests the push creates get their ids on the runner only, and the job warns with the ids to commit.
 
 [`.github/workflows/acceptance_test_run.yml`](../../../.github/workflows/acceptance_test_run.yml) runs the tests on MobileBoost, started by hand (Actions → Acceptance Test Run → Run workflow, or `gh workflow run acceptance_test_run.yml --ref <branch> -f tags=smoke`):
 

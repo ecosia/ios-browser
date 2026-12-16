@@ -9,8 +9,9 @@ in <area>/<title>.md.
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py diff    # compare with MobileBoost
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push    # create and update tests
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py pull    # write MobileBoost's tests to files
+    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py env NAME...  # copy variables to MobileBoost
 
-diff, push and pull read the API key from MOBILEBOOST_API_KEY (mb_live_...).
+diff, push, pull and env read the API key from MOBILEBOOST_API_KEY (mb_live_...).
 See README.md for the file format and what each command changes.
 """
 
@@ -311,6 +312,25 @@ def cmd_pull(args):
     print(f"wrote {count} spec files from '{args.root}'")
 
 
+def cmd_env(args):
+    """Copy each named environment variable to a MobileBoost variable of the same name."""
+    missing = [name for name in args.names if not os.environ.get(name)]
+    if missing:
+        raise SystemExit(f"not set, so nothing was copied: {', '.join(missing)}")
+    api = api_from_env()
+    listed = api.call("GET", "/settings/env-vars")
+    existing = {v["key"].upper(): v["id"]
+                for v in (listed.get("variables", []) if isinstance(listed, dict) else listed)}
+    for name in args.names:
+        value = os.environ[name]
+        if name.upper() in existing:
+            api.call("PUT", f"/settings/env-vars/{existing[name.upper()]}", {"value": value})
+            print(f"updated {name}")
+        else:
+            api.call("POST", "/settings/env-vars", {"key": name, "value": value})
+            print(f"created {name}")
+
+
 def api_from_env():
     key = os.environ.get("MOBILEBOOST_API_KEY")
     if not key:
@@ -332,6 +352,9 @@ def main(argv=None):
     pull = sub.add_parser("pull", help="write MobileBoost's tests under a folder to files")
     pull.add_argument("--root", default=ROOT_FOLDER, help=f"top-level folder (default '{ROOT_FOLDER}')")
     pull.set_defaults(run=cmd_pull)
+    env = sub.add_parser("env", help="copy environment variables to MobileBoost, by name")
+    env.add_argument("names", nargs="+", metavar="NAME")
+    env.set_defaults(run=cmd_env)
     args = parser.parse_args(argv)
     try:
         return args.run(args) or 0
