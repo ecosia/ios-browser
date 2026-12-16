@@ -6,9 +6,8 @@ import SwiftUI
 import Common
 
 /// A SwiftUI view that loads and caches remote images
-/// Provides smooth transitions and persistent caching across view reloads
-@available(iOS 16.0, *)
-struct EcosiaCachedAsyncImage<Content: View, Placeholder: View>: View {
+/// Provides smooth transitions and persistent caching across view reloads, and shows cached images offline
+public struct EcosiaCachedAsyncImage<Content: View, Placeholder: View>: View {
     private let url: URL?
     private let content: (Image) -> Content
     private let placeholder: () -> Placeholder
@@ -16,7 +15,7 @@ struct EcosiaCachedAsyncImage<Content: View, Placeholder: View>: View {
 
     @StateObject private var loader: ImageCacheLoader
 
-    init(
+    public init(
         url: URL?,
         transition: AnyTransition = .opacity,
         @ViewBuilder content: @escaping (Image) -> Content,
@@ -31,7 +30,7 @@ struct EcosiaCachedAsyncImage<Content: View, Placeholder: View>: View {
         _loader = StateObject(wrappedValue: ImageCacheLoader(url: url))
     }
 
-    var body: some View {
+    public var body: some View {
         ZStack {
             // Placeholder layer
             if url == nil {
@@ -127,7 +126,7 @@ public final class ImageCacheLoader: ObservableObject {
                     EcosiaLogger.accounts.debug("Image load cancelled, retrying once")
                     await loadImageWithRetry(from: url, request: request, isRetry: true)
                 } else if !Task.isCancelled {
-                    EcosiaLogger.accounts.debug("Failed to load avatar image: \(error.localizedDescription)")
+                    EcosiaLogger.accounts.debug("Failed to load image: \(error.localizedDescription)")
                 }
             }
         }

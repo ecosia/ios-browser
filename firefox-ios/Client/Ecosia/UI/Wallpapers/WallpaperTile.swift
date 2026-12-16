@@ -48,7 +48,8 @@ struct WallpaperTile: View {
                 theme.tileBackground
             }
         case .remote(let url):
-            AsyncImage(url: url) { loaded in
+            // Cached on disk, so tiles seen once still show offline.
+            EcosiaCachedAsyncImage(url: url) { loaded in
                 loaded.resizable().scaledToFill()
             } placeholder: {
                 theme.tileBackground
