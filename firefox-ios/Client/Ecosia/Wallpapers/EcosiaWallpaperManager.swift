@@ -101,6 +101,8 @@ final class EcosiaWallpaperManager {
 
         let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
         let files = image.files(for: device)
+        guard !isShowing(wallpaper, savedFrom: files) else { return }
+
         let staged: [StagedWallpaperImage]
         do {
             let images = try await remoteSource.fetchImages(files)
@@ -124,6 +126,14 @@ final class EcosiaWallpaperManager {
         try setCurrent(EcosiaSolidWallpaper.wallpaper, downloadedFiles: nil)
     }
 
+    /// Picking the wallpaper on screen again needs no download while its images are up to date and on the device.
+    private func isShowing(_ wallpaper: Wallpaper, savedFrom files: WallpaperImageFiles) -> Bool {
+        guard store.currentWallpaper.id == wallpaper.id else { return false }
+        // A newer manifest may list new image files.
+        guard downloadedFiles == DownloadedFiles(wallpaperID: wallpaper.id, files: files) else { return false }
+        return hasImages(of: wallpaper, savedFrom: files)
+    }
+
     private func setCurrent(_ wallpaper: Wallpaper, downloadedFiles: DownloadedFiles?) throws {
         try store.setCurrentWallpaper(wallpaper)
         saveDownloadedFiles(downloadedFiles)
@@ -131,6 +141,13 @@ final class EcosiaWallpaperManager {
     }
 
     // MARK: - Downloaded images
+
+    private func hasImages(of wallpaper: Wallpaper, savedFrom files: WallpaperImageFiles) -> Bool {
+        guard store.hasImage(named: wallpaper.portraitID) else { return false }
+        // Without a landscape file the portrait image is shown in landscape too.
+        guard files.landscape != nil else { return true }
+        return store.hasImage(named: wallpaper.landscapeID)
+    }
 
     var downloadedFiles: DownloadedFiles? {
         guard let data = userDefaults.data(forKey: Keys.DownloadedFiles) else { return nil }

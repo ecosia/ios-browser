@@ -24,6 +24,7 @@ protocol EcosiaWallpaperStore {
     var hasStoredWallpaper: Bool { get }
     /// Saves the wallpaper and tells on-screen observers (status bar, impact glass) it changed.
     func setCurrentWallpaper(_ wallpaper: Wallpaper) throws
+    func hasImage(named name: String) -> Bool
     /// Writes the images to temporary files away from the main actor, so a failed write leaves the stored images alone.
     func stageImages(_ updates: [WallpaperImageUpdate]) async throws -> [StagedWallpaperImage]
     /// Moves staged images into place, which only renames files, so the stored images change together.
@@ -61,6 +62,11 @@ struct FirefoxWallpaperStore: EcosiaWallpaperStore {
         // Firefox saves the wallpaper and calls the completion before returning, so `result` is set by the next line.
         WallpaperManager().setCurrentWallpaper(to: wallpaper) { result = $0 }
         try result.get()
+    }
+
+    func hasImage(named name: String) -> Bool {
+        guard let path = filePaths.imagePathWith(name: name) else { return false }
+        return FileManager.default.fileExists(atPath: path.path)
     }
 
     func stageImages(_ updates: [WallpaperImageUpdate]) async throws -> [StagedWallpaperImage] {
