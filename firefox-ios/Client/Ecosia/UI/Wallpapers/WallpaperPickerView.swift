@@ -37,7 +37,7 @@ struct WallpaperPickerView: View {
 
     var body: some View {
         NavigationView {
-            WallpaperGridScreen(title: .localized(.wallpaper), entries: viewModel.rootEntries, isRoot: true, onClose: onClose)
+            WallpaperGridScreen(title: .localized(.wallpaper), folderID: nil, onClose: onClose)
         }
         .navigationViewStyle(.stack)
         .environmentObject(viewModel)
@@ -49,12 +49,20 @@ private struct WallpaperGridScreen: View {
     static let HeaderGlyphSize: CGFloat = 17
 
     let title: String
-    let entries: [WallpaperPickerViewModel.Entry]
-    let isRoot: Bool
+    /// `nil` for the first screen, which lists the catalog's top level.
+    let folderID: String?
     let onClose: () -> Void
     @EnvironmentObject private var viewModel: WallpaperPickerViewModel
     @SwiftUI.Environment(\.dismiss) private var dismiss
     @State private var theme = WallpaperPickerTheme()
+
+    private var isRoot: Bool { folderID == nil }
+
+    /// Read on every render, so a newer catalog updates every open screen.
+    private var entries: [WallpaperPickerViewModel.Entry] {
+        guard let folderID else { return viewModel.rootEntries }
+        return viewModel.entries(inFolderWithID: folderID)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -131,7 +139,7 @@ private struct WallpaperGridScreen: View {
     private func tile(for entry: WallpaperPickerViewModel.Entry) -> some View {
         if case .folder(let folder) = entry.kind {
             NavigationLink {
-                WallpaperGridScreen(title: entry.title, entries: viewModel.entries(in: folder), isRoot: false, onClose: onClose)
+                WallpaperGridScreen(title: entry.title, folderID: folder.id, onClose: onClose)
             } label: {
                 WallpaperTile(entry: entry, theme: theme)
             }

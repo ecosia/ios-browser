@@ -43,6 +43,7 @@ final class WallpaperPickerViewModel: ObservableObject {
 
     let windowUUID: WindowUUID
     private let manager: EcosiaWallpaperManager
+    private var catalog: WallpaperCatalog = .empty
     private var cancellables: Set<AnyCancellable> = []
 
     init(windowUUID: WindowUUID, manager: EcosiaWallpaperManager = .shared) {
@@ -53,12 +54,26 @@ final class WallpaperPickerViewModel: ObservableObject {
             .sink { [weak self] in self?.currentWallpaperID = $0 }
             .store(in: &cancellables)
         manager.$catalog
-            .sink { [weak self] in self?.rootEntries = self?.makeRootEntries(for: $0) ?? [] }
+            .sink { [weak self] catalog in
+                guard let self else { return }
+                self.catalog = catalog
+                rootEntries = makeRootEntries(for: catalog)
+            }
             .store(in: &cancellables)
     }
 
-    func entries(in folder: WallpaperManifestFolder) -> [Entry] {
-        folder.items.map { entry(for: $0, showsPhotoCount: true) }
+    /// Read from the current catalog, so an open folder follows a newer manifest; empty once the folder is gone.
+    func entries(inFolderWithID id: String) -> [Entry] {
+        guard let folder = Self.folder(withID: id, in: catalog.items) else { return [] }
+        return folder.items.map { entry(for: $0, showsPhotoCount: true) }
+    }
+
+    private static func folder(withID id: String, in items: [WallpaperManifestItem]) -> WallpaperManifestFolder? {
+        for case .folder(let folder) in items {
+            if folder.id == id { return folder }
+            if let nested = Self.folder(withID: id, in: folder.items) { return nested }
+        }
+        return nil
     }
 
     func isSelected(_ entry: Entry) -> Bool {

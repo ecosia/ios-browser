@@ -18,6 +18,7 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         .appendingPathComponent(suiteName, isDirectory: true)
         .appendingPathComponent("ios.v1.json")
     private var mockManifestData = Data()
+    private var now = WallpaperFixtures.date()
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -36,12 +37,12 @@ final class WallpaperPickerViewModelTests: XCTestCase {
                                                  session: session,
                                                  userDefaults: userDefaults,
                                                  manifestFileURL: manifestFileURL,
-                                                 now: { WallpaperFixtures.date() })
+                                                 now: { [unowned self] in self.now })
         return EcosiaWallpaperManager(remoteSource: remoteSource,
                                       store: store,
                                       userDefaults: userDefaults,
                                       device: .phone,
-                                      now: { WallpaperFixtures.date() })
+                                      now: { [unowned self] in self.now })
     }
 
     private func makeLoadedViewModel() async -> (WallpaperPickerViewModel, EcosiaWallpaperManager) {
@@ -80,7 +81,7 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         let (viewModel, _) = await makeLoadedViewModel()
         let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
 
-        let entries = viewModel.entries(in: projects)
+        let entries = viewModel.entries(inFolderWithID: projects.id)
 
         XCTAssertEqual(entries.map(\.id), ["folder-africa", "image-spain", "image-north-america-photo"])
         XCTAssertEqual(entries.map(\.title), ["africa", "europe", "north_america"].map(WallpaperPickerViewModel.localizedTitle))
@@ -90,7 +91,26 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         let (viewModel, _) = await makeLoadedViewModel()
         let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
 
-        XCTAssertEqual(viewModel.entries(in: projects).map(\.photoCount), [2, nil, nil])
+        XCTAssertEqual(viewModel.entries(inFolderWithID: projects.id).map(\.photoCount), [2, nil, nil])
+    }
+
+    func test_entries_followANewerCatalog() async throws {
+        let (viewModel, manager) = await makeLoadedViewModel()
+        let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
+        let newerManifest = try WallpaperFixtures.mockManifestData(replacing: "\"id\": \"spain\"", with: "\"id\": \"madrid\"")
+        session.respond(to: WallpaperFixtures.manifestURL, with: newerManifest)
+        now = now.addingTimeInterval(WallpaperRemoteSource.ManifestMaxAge)
+
+        await manager.checkForUpdates()
+
+        XCTAssertEqual(viewModel.entries(inFolderWithID: projects.id).map(\.id),
+                       ["folder-africa", "image-madrid", "image-north-america-photo"])
+    }
+
+    func test_entries_ofAFolderThatIsGoneAreEmpty() async {
+        let (viewModel, _) = await makeLoadedViewModel()
+
+        XCTAssertEqual(viewModel.entries(inFolderWithID: "not-in-the-catalog"), [])
     }
 
     func test_isSelected_marksThePhotoAndEveryFolderAboveIt() async throws {
@@ -100,9 +120,9 @@ final class WallpaperPickerViewModelTests: XCTestCase {
 
         let projectsEntry = try XCTUnwrap(viewModel.rootEntries.first)
         let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
-        let africaEntry = try XCTUnwrap(viewModel.entries(in: projects).first)
-        let africa = try XCTUnwrap(folder("africa", in: viewModel.entries(in: projects)))
-        let africaEntries = viewModel.entries(in: africa)
+        let africaEntry = try XCTUnwrap(viewModel.entries(inFolderWithID: projects.id).first)
+        let africa = try XCTUnwrap(folder("africa", in: viewModel.entries(inFolderWithID: projects.id)))
+        let africaEntries = viewModel.entries(inFolderWithID: africa.id)
 
         XCTAssertTrue(viewModel.isSelected(projectsEntry))
         XCTAssertTrue(viewModel.isSelected(africaEntry))
@@ -127,7 +147,7 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         viewModel.select(solid)
         let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
         // The mock session answers 404 for Spain's images.
-        let spain = viewModel.entries(in: projects)[1]
+        let spain = viewModel.entries(inFolderWithID: projects.id)[1]
         let failed = expectation(description: "the download failed")
         let observation = viewModel.$failedImageID.dropFirst().sink { if $0 != nil { failed.fulfill() } }
 
@@ -163,8 +183,8 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         let abstractNature = try XCTUnwrap(folder("abstract-nature", in: viewModel.rootEntries))
         let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
 
-        let forest = viewModel.entries(in: abstractNature)[0]
-        let spain = viewModel.entries(in: projects)[1]
+        let forest = viewModel.entries(inFolderWithID: abstractNature.id)[0]
+        let spain = viewModel.entries(inFolderWithID: projects.id)[1]
 
         XCTAssertEqual(forest.thumbnail, .bundled(assetName: try XCTUnwrap(Wallpaper.ecosiaForest.bundledAssetName)))
         XCTAssertEqual(spain.thumbnail, .remote(WallpaperFixtures.url("ecosia-projects/europe/spain/mobile/spain_thumbnail.v1.webp")))
