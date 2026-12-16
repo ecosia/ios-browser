@@ -137,6 +137,30 @@ public final class ImageCacheLoader: ObservableObject {
 
 extension ImageCacheLoader {
 
+    /// Best effort: caches each image that isn't cached yet and skips any that fail, so calling it again retries only those.
+    public static func prefetch(_ urls: [URL]) async {
+        await prefetch(urls, session: URLSession.shared, cache: cache)
+    }
+
+    static func prefetch(_ urls: [URL], session: URLSessionProtocol, cache: URLCache) async {
+        for url in urls {
+            let request = URLRequest(url: url)
+            guard cache.cachedResponse(for: request) == nil else { continue }
+
+            do {
+                let (data, response) = try await session.data(from: url)
+                guard let httpResponse = response as? HTTPURLResponse else { continue }
+                // An error page would otherwise stay cached in place of the image.
+                guard (200..<300).contains(httpResponse.statusCode) else { continue }
+                // So would a broken file.
+                guard UIImage(data: data) != nil else { continue }
+                cache.storeCachedResponse(CachedURLResponse(response: httpResponse, data: data), for: request)
+            } catch {
+                EcosiaLogger.debug("Prefetching an image failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
     public static func clearCache(for url: URL?) async throws {
         guard let url else { return }
         ImageCacheLoader.cache.removeCachedResponse(for: URLRequest(url: url))

@@ -29,7 +29,9 @@ final class EcosiaWallpaperManager: ObservableObject {
     private let store: EcosiaWallpaperStore
     private let userDefaults: UserDefaults
     private let now: () -> Date
+    private let prefetchImages: ([URL]) async -> Void
     private var downloadedImagesRefresh: Task<Void, Never>?
+    private var isPrefetchingThumbnails = false
     /// Counts the user's picks, so a download can tell that a later pick, even of the same wallpaper, replaced it.
     private var selectionCount = 0
 
@@ -37,12 +39,14 @@ final class EcosiaWallpaperManager: ObservableObject {
          store: EcosiaWallpaperStore = FirefoxWallpaperStore(),
          userDefaults: UserDefaults = .standard,
          device: WallpaperDevice = UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone,
-         now: @escaping () -> Date = Date.init) {
+         now: @escaping () -> Date = Date.init,
+         prefetchImages: @escaping ([URL]) async -> Void = { await ImageCacheLoader.prefetch($0) }) {
         self.remoteSource = remoteSource
         self.store = store
         self.userDefaults = userDefaults
         self.device = device
         self.now = now
+        self.prefetchImages = prefetchImages
         currentWallpaperID = store.currentWallpaper.id
         refreshCatalog()
     }
@@ -56,6 +60,7 @@ final class EcosiaWallpaperManager: ObservableObject {
         Task {
             await refreshDownloadedImages()
             await checkForUpdates()
+            await prefetchThumbnails()
         }
     }
 
@@ -98,6 +103,20 @@ final class EcosiaWallpaperManager: ObservableObject {
 
     func thumbnailURL(for image: WallpaperManifestImage) -> URL? {
         remoteSource.imageURL(for: image.thumbnail)
+    }
+
+    /// Caches the picker's thumbnails so it shows them offline. Runs on every activation, so an interrupted run carries on
+    /// where it stopped; the picker downloads any thumbnail still missing when it shows it.
+    func prefetchThumbnails() async {
+        // The run in progress already covers the catalog.
+        guard !isPrefetchingThumbnails else { return }
+
+        isPrefetchingThumbnails = true
+        defer { isPrefetchingThumbnails = false }
+
+        // Bundled wallpapers show their bundled image instead.
+        let remoteImages = catalog.images.filter { Wallpaper.ecosiaBundled(withID: $0.id) == nil }
+        await prefetchImages(remoteImages.compactMap(thumbnailURL(for:)))
     }
 
     // MARK: - Selecting

@@ -27,6 +27,8 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
     private let emptyManifestData = Data(#"{"items": []}"#.utf8)
     private var mockManifestData = Data()
     private var refreshStartedDuringADownload: Task<Void, Never>?
+    private var prefetchedThumbnails: [URL] = []
+    private var onPrefetch: (() -> Void)?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -49,7 +51,11 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
                                       store: store,
                                       userDefaults: userDefaults,
                                       device: device,
-                                      now: { [unowned self] in self.now })
+                                      now: { [unowned self] in self.now },
+                                      prefetchImages: { [unowned self] urls in
+                                          self.prefetchedThumbnails = urls
+                                          self.onPrefetch?()
+                                      })
     }
 
     private func serveManifest(_ data: Data? = nil, status: Int = 200) {
@@ -131,6 +137,44 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         manager.applicationDidBecomeActive()
 
         XCTAssertNil(manager.catalog.image(withID: "first-snow"))
+    }
+
+    // MARK: - Thumbnails
+
+    func test_prefetchThumbnails_prefetchesTheThumbnailsOfTheCatalog() async {
+        let manager = await loadedManager()
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertTrue(prefetchedThumbnails.contains(WallpaperFixtures.url("ecosia-projects/africa/kenya/mobile/kenya_thumbnail.v1.webp")))
+        XCTAssertTrue(prefetchedThumbnails.contains(WallpaperFixtures.url("top-level-image/mobile/top-level-image_thumbnail.v1.webp")))
+    }
+
+    func test_prefetchThumbnails_skipsBundledWallpapers() async {
+        let manager = await loadedManager()
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertFalse(prefetchedThumbnails.contains(WallpaperFixtures.url("abstract-nature/forest/mobile/forest_thumbnail.v1.webp")))
+    }
+
+    func test_prefetchThumbnails_skipsWallpapersThatAreNotAvailableYet() async {
+        let manager = await loadedManager()
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertFalse(prefetchedThumbnails.contains(WallpaperFixtures.url("winter-2026/new-year/mobile/new-year_thumbnail.v1.webp")))
+    }
+
+    func test_applicationDidBecomeActive_prefetchesThumbnails() async {
+        let manager = await loadedManager()
+        let prefetched = expectation(description: "Thumbnails prefetched")
+        onPrefetch = { prefetched.fulfill() }
+
+        manager.applicationDidBecomeActive()
+
+        await fulfillment(of: [prefetched], timeout: 5)
+        XCTAssertFalse(prefetchedThumbnails.isEmpty)
     }
 
     // MARK: - Selecting
