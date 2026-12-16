@@ -368,7 +368,7 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertEqual(manager.downloadedFiles, .init(wallpaperID: "kenya", files: kenyaPhone))
     }
 
-    func test_select_keepsTheImagesOfTheLastFiveDownloadedWallpapers() async throws {
+    func test_select_keepsTheImagesOfEveryDownloadedWallpaper() async throws {
         let manager = try await managerShowingKenya()
         let laterPicks = try ["ethiopia", "spain", "north-america-photo", "snowy-forest", "top-level-image"].map {
             try XCTUnwrap(manager.catalog.image(withID: $0))
@@ -379,12 +379,35 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
             try await manager.select(image)
         }
 
-        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
-        XCTAssertEqual(manager.downloadedWallpapers.map(\.wallpaperID), laterPicks.reversed().map(\.id))
+        XCTAssertEqual(manager.downloadedWallpapers.map(\.wallpaperID), laterPicks.reversed().map(\.id) + ["kenya"])
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
         for image in laterPicks {
             let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
             XCTAssertTrue(store.hasImage(named: wallpaper.portraitID), image.id)
         }
+    }
+
+    func test_newManifest_removesTheImagesOfADownloadedWallpaperItNoLongerLists() async throws {
+        let manager = try await managerShowingKenya()
+        let spain = try XCTUnwrap(manager.catalog.image(withID: "spain"))
+        serveImages(spain.files(for: .phone))
+        try await manager.select(spain)
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "\"id\": \"kenya\"", with: "\"id\": \"nairobi\""))
+
+        await manager.checkForUpdates()
+
+        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertEqual(manager.downloadedWallpapers.map(\.wallpaperID), ["spain"])
+    }
+
+    func test_newManifest_keepsTheImagesOfTheWallpaperOnScreenWhenItNoLongerListsIt() async throws {
+        let manager = try await managerShowingKenya()
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "\"id\": \"kenya\"", with: "\"id\": \"nairobi\""))
+
+        await manager.checkForUpdates()
+
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+        XCTAssertEqual(manager.downloadedWallpapers.map(\.wallpaperID), ["kenya"])
     }
 
     func test_select_pickingAnotherWallpaperDuringADownloadKeepsTheLaterPick() async throws {

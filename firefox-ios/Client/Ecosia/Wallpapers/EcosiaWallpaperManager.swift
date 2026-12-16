@@ -21,9 +21,6 @@ final class EcosiaWallpaperManager: ObservableObject {
         static let DownloadedWallpapers = "ecosia.wallpapers.downloadedWallpapers"
     }
 
-    /// How many downloaded wallpapers keep their images, so picking one of them again needs no download and works offline.
-    static let KeptDownloadsCount = 5
-
     @Published private(set) var catalog: WallpaperCatalog = .empty
     @Published private(set) var currentWallpaperID: String
 
@@ -97,11 +94,13 @@ final class EcosiaWallpaperManager: ObservableObject {
     }
 
     private func refreshCatalog() {
+        // Without a manifest nothing says which wallpapers are gone, so downloads stay.
         guard let manifest = remoteSource.manifest else {
             catalog = .empty
             return
         }
         catalog = WallpaperCatalog(manifest: manifest, date: now())
+        removeDownloadsThePickerNoLongerLists()
     }
 
     func thumbnailURL(for image: WallpaperManifestImage) -> URL? {
@@ -257,8 +256,23 @@ final class EcosiaWallpaperManager: ObservableObject {
 
     private func rememberDownload(_ downloadedFiles: DownloadedFiles) {
         let others = downloadedWallpapers.filter { $0.wallpaperID != downloadedFiles.wallpaperID }
-        let kept = Array(([downloadedFiles] + others).prefix(Self.KeptDownloadsCount))
-        userDefaults.set(try? JSONEncoder().encode(kept), forKey: Keys.DownloadedWallpapers)
+        saveDownloadedWallpapers([downloadedFiles] + others)
+    }
+
+    /// Every downloaded wallpaper keeps its images, so picking it again needs no download and works offline,
+    /// until the picker no longer lists it. The wallpaper on screen keeps its images either way.
+    private func removeDownloadsThePickerNoLongerLists() {
+        let currentID = store.currentWallpaper.id
+        let listed = downloadedWallpapers.filter { $0.wallpaperID == currentID || catalog.image(withID: $0.wallpaperID) != nil }
+        // Every downloaded wallpaper is still listed.
+        guard listed.count < downloadedWallpapers.count else { return }
+
+        saveDownloadedWallpapers(listed)
+        store.removeImages(exceptOfWallpaperIDs: Set(listed.map(\.wallpaperID)).union([currentID]))
+    }
+
+    private func saveDownloadedWallpapers(_ downloadedWallpapers: [DownloadedFiles]) {
+        userDefaults.set(try? JSONEncoder().encode(downloadedWallpapers), forKey: Keys.DownloadedWallpapers)
     }
 
     /// A version without a landscape image removes the previous one, so tablets don't keep showing it.
