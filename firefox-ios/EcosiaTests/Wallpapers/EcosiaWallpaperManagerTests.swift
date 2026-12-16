@@ -166,6 +166,17 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertFalse(prefetchedThumbnails.contains(WallpaperFixtures.url("winter-2026/new-year/mobile/new-year_thumbnail.v1.webp")))
     }
 
+    func test_prefetchThumbnails_afterANewThumbnailVersionPrefetchesTheNewVersion() async throws {
+        let manager = await loadedManager()
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "kenya_thumbnail.v1", with: "kenya_thumbnail.v2"))
+        await manager.checkForUpdates()
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertTrue(prefetchedThumbnails.contains(WallpaperFixtures.url("ecosia-projects/africa/kenya/mobile/kenya_thumbnail.v2.webp")))
+        XCTAssertFalse(prefetchedThumbnails.contains(WallpaperFixtures.url("ecosia-projects/africa/kenya/mobile/kenya_thumbnail.v1.webp")))
+    }
+
     func test_applicationDidBecomeActive_prefetchesThumbnails() async {
         let manager = await loadedManager()
         let prefetched = expectation(description: "Thumbnails prefetched")

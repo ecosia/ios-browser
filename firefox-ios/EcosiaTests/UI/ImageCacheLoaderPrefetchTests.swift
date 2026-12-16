@@ -40,6 +40,18 @@ final class ImageCacheLoaderPrefetchTests: XCTestCase {
         XCTAssertEqual(session.requestCount(for: kenya), 1)
     }
 
+    func test_prefetch_downloadsANewVersionOfACachedImage() async {
+        let kenyaV2 = WallpaperFixtures.url("kenya_thumbnail.v2.webp")
+        session.respond(to: kenya, with: WallpaperFixtures.imageData)
+        session.respond(to: kenyaV2, with: WallpaperFixtures.imageData)
+        await prefetch([kenya])
+
+        await prefetch([kenyaV2])
+
+        XCTAssertEqual(session.requestCount(for: kenyaV2), 1)
+        XCTAssertTrue(isCached(kenyaV2))
+    }
+
     func test_prefetch_keepsGoingAfterAFailedImage() async {
         session.respond(to: spain, with: WallpaperFixtures.imageData)
 
