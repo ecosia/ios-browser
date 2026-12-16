@@ -2,54 +2,44 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import UIKit
+import Combine
 import Ecosia
+import UIKit
 
 /// Fills Firefox's wallpaper display layer from Ecosia's wallpaper manifest (rules in ecosia/core `wallpapers/README.md`).
 @MainActor
-final class EcosiaWallpaperManager {
+final class EcosiaWallpaperManager: ObservableObject {
     static let shared = EcosiaWallpaperManager()
 
-    /// The image files a downloaded current wallpaper was saved from, to spot a new image version.
-    struct DownloadedFiles: Codable, Equatable {
-        let wallpaperID: String
-        let files: WallpaperImageFiles
-    }
-
-    private enum Keys {
-        static let DownloadedFiles = "ecosia.wallpapers.downloadedFiles"
-        static let ShowsDebugAvailabilityFolders = "ecosia.wallpapers.showsDebugAvailabilityFolders"
-    }
-
-    private(set) var catalog: WallpaperCatalog = .empty
+    @Published private(set) var catalog: WallpaperCatalog = .empty
+    @Published private(set) var currentWallpaperID: String
 
     let device: WallpaperDevice
     private let remoteSource: WallpaperRemoteSource
     private let store: EcosiaWallpaperStore
-    private let userDefaults: UserDefaults
     private let now: () -> Date
     private var downloadedImagesRefresh: Task<Void, Never>?
+    private var isPrefetchingThumbnails = false
     /// Counts the user's picks, so a download can tell that a later pick, even of the same wallpaper, replaced it.
     private var selectionCount = 0
 
     init(remoteSource: WallpaperRemoteSource = WallpaperRemoteSource(),
-         store: EcosiaWallpaperStore = FirefoxWallpaperStore(),
-         userDefaults: UserDefaults = .standard,
+         store: EcosiaWallpaperStore = EcosiaWallpaperDiskStore(),
          device: WallpaperDevice = UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone,
          now: @escaping () -> Date = Date.init) {
         self.remoteSource = remoteSource
         self.store = store
-        self.userDefaults = userDefaults
         self.device = device
         self.now = now
+        currentWallpaperID = store.currentWallpaper.id
         refreshCatalog()
     }
 
     /// Hidden debug setting that adds availability test folders to the catalog.
     var showsDebugAvailabilityFolders: Bool {
-        get { userDefaults.bool(forKey: Keys.ShowsDebugAvailabilityFolders) }
+        get { store.showsDebugAvailabilityFolders }
         set {
-            userDefaults.set(newValue, forKey: Keys.ShowsDebugAvailabilityFolders)
+            store.setShowsDebugAvailabilityFolders(newValue)
             refreshCatalog()
         }
     }
@@ -63,6 +53,7 @@ final class EcosiaWallpaperManager {
         Task {
             await refreshDownloadedImages()
             await checkForUpdates()
+            await prefetchThumbnails()
         }
     }
 
@@ -70,7 +61,7 @@ final class EcosiaWallpaperManager {
         guard !hasStoredEcosiaWallpaper else { return }
 
         do {
-            try setCurrent(.ecosiaForest, downloadedFiles: nil)
+            try setCurrent(.ecosiaForest, download: nil)
         } catch {
             EcosiaLogger.error("Saving the default wallpaper failed: \(error.localizedDescription)")
         }
@@ -83,7 +74,7 @@ final class EcosiaWallpaperManager {
         let storedID = store.currentWallpaper.id
         let isBundled = Wallpaper.ecosiaBundled(withID: storedID) != nil
         let isSolid = storedID == EcosiaSolidWallpaper.ID
-        let isDownloaded = downloadedFiles?.wallpaperID == storedID
+        let isDownloaded = store.downloadedWallpapers.contains { $0.wallpaperID == storedID }
         return isBundled || isSolid || isDownloaded
     }
 
@@ -96,6 +87,7 @@ final class EcosiaWallpaperManager {
     }
 
     private func refreshCatalog() {
+        // Without a manifest nothing says which wallpapers are gone, so downloads and thumbnails stay.
         guard let manifest = remoteSource.manifest else {
             catalog = .empty
             return
@@ -104,6 +96,56 @@ final class EcosiaWallpaperManager {
         let date = now()
         let shownManifest = showsDebugAvailabilityFolders ? manifest.addingDebugAvailabilityFolders(around: date) : manifest
         catalog = WallpaperCatalog(manifest: shownManifest, date: date)
+        removeDownloadsThePickerNoLongerLists()
+        store.removeThumbnails(exceptOf: Set(catalogThumbnails))
+    }
+
+    // MARK: - Thumbnails
+
+    /// Bundled wallpapers show their bundled image instead.
+    private var catalogThumbnails: [WallpaperThumbnail] {
+        catalog.images
+            .filter { Wallpaper.ecosiaBundled(withID: $0.id) == nil }
+            .map(WallpaperThumbnail.init)
+    }
+
+    /// Saves the picker's thumbnails so it works offline. Runs on every activation, so an interrupted run carries on
+    /// where it stopped; the picker downloads any thumbnail still missing when it shows it.
+    func prefetchThumbnails() async {
+        // The run in progress already covers the catalog.
+        guard !isPrefetchingThumbnails else { return }
+
+        isPrefetchingThumbnails = true
+        defer { isPrefetchingThumbnails = false }
+
+        for thumbnail in catalogThumbnails where !store.hasThumbnail(thumbnail) {
+            do {
+                try await downloadThumbnail(thumbnail)
+            } catch {
+                // The next activation tries again.
+                EcosiaLogger.debug("Prefetching a wallpaper thumbnail failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// The saved thumbnail, downloaded and saved first when it's missing; `nil` when it can't be downloaded.
+    func thumbnailImage(_ thumbnail: WallpaperThumbnail) async -> UIImage? {
+        if let saved = store.thumbnailImage(thumbnail) {
+            return saved
+        }
+        do {
+            return UIImage(data: try await downloadThumbnail(thumbnail))
+        } catch {
+            EcosiaLogger.debug("Downloading a wallpaper thumbnail failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    @discardableResult
+    private func downloadThumbnail(_ thumbnail: WallpaperThumbnail) async throws -> Data {
+        let data = try await remoteSource.fetchImage(thumbnail.path)
+        try await store.saveThumbnail(data, for: thumbnail)
+        return data
     }
 
     // MARK: - Selecting
@@ -113,13 +155,18 @@ final class EcosiaWallpaperManager {
         selectionCount += 1
         let selection = selectionCount
         if let bundled = Wallpaper.ecosiaBundled(withID: image.id) {
-            try setCurrent(bundled, downloadedFiles: nil)
+            try setCurrent(bundled, download: nil)
             return
         }
 
         let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
         let files = image.files(for: device)
-        guard !isShowing(wallpaper, savedFrom: files) else { return }
+        guard !hasDownloaded(wallpaper, savedFrom: files) else {
+            // The wallpaper on screen needs nothing.
+            guard store.currentWallpaper.id != wallpaper.id else { return }
+            try setCurrent(wallpaper, download: DownloadedWallpaper(wallpaperID: wallpaper.id, files: files))
+            return
+        }
 
         let staged: [StagedWallpaperImage]
         do {
@@ -136,26 +183,27 @@ final class EcosiaWallpaperManager {
             throw CancellationError()
         }
         try store.replaceImages(with: staged)
-        try setCurrent(wallpaper, downloadedFiles: DownloadedFiles(wallpaperID: wallpaper.id, files: files))
+        try setCurrent(wallpaper, download: DownloadedWallpaper(wallpaperID: wallpaper.id, files: files))
     }
 
     func selectSolid() throws {
         selectionCount += 1
-        try setCurrent(EcosiaSolidWallpaper.wallpaper, downloadedFiles: nil)
+        try setCurrent(EcosiaSolidWallpaper.wallpaper, download: nil)
     }
 
-    /// Picking the wallpaper on screen again needs no download while its images are up to date and on the device.
-    private func isShowing(_ wallpaper: Wallpaper, savedFrom files: WallpaperImageFiles) -> Bool {
-        guard store.currentWallpaper.id == wallpaper.id else { return false }
+    /// A wallpaper picked before needs no download while its images are up to date and on the device.
+    private func hasDownloaded(_ wallpaper: Wallpaper, savedFrom files: WallpaperImageFiles) -> Bool {
         // A newer manifest may list new image files.
-        guard downloadedFiles == DownloadedFiles(wallpaperID: wallpaper.id, files: files) else { return false }
+        guard store.downloadedWallpapers.contains(DownloadedWallpaper(wallpaperID: wallpaper.id, files: files)) else { return false }
         return hasImages(of: wallpaper, savedFrom: files)
     }
 
-    private func setCurrent(_ wallpaper: Wallpaper, downloadedFiles: DownloadedFiles?) throws {
+    private func setCurrent(_ wallpaper: Wallpaper, download: DownloadedWallpaper?) throws {
         try store.setCurrentWallpaper(wallpaper)
-        saveDownloadedFiles(downloadedFiles)
-        store.removeImagesOfOtherWallpapers()
+        currentWallpaperID = wallpaper.id
+        if let download {
+            store.rememberDownload(download)
+        }
     }
 
     // MARK: - Downloaded images
@@ -183,7 +231,7 @@ final class EcosiaWallpaperManager {
         }
 
         let files = image.files(for: device)
-        guard !isShowing(current, savedFrom: files) else { return }
+        guard !hasDownloaded(current, savedFrom: files) else { return }
 
         let selection = selectionCount
         do {
@@ -195,7 +243,7 @@ final class EcosiaWallpaperManager {
                 return
             }
             try store.replaceImages(with: staged)
-            saveDownloadedFiles(DownloadedFiles(wallpaperID: current.id, files: files))
+            store.rememberDownload(DownloadedWallpaper(wallpaperID: current.id, files: files))
         } catch {
             EcosiaLogger.error("Wallpaper image update failed; keeping the last good images: \(error.localizedDescription)")
         }
@@ -206,7 +254,7 @@ final class EcosiaWallpaperManager {
         guard !store.hasImage(named: wallpaper.portraitID) else { return }
 
         do {
-            try setCurrent(.ecosiaForest, downloadedFiles: nil)
+            try setCurrent(.ecosiaForest, download: nil)
         } catch {
             EcosiaLogger.error("Falling back to the default wallpaper failed: \(error.localizedDescription)")
         }
@@ -219,17 +267,17 @@ final class EcosiaWallpaperManager {
         return store.hasImage(named: wallpaper.landscapeID)
     }
 
-    var downloadedFiles: DownloadedFiles? {
-        guard let data = userDefaults.data(forKey: Keys.DownloadedFiles) else { return nil }
-        return try? JSONDecoder().decode(DownloadedFiles.self, from: data)
+    /// The image files of the wallpaper on screen, when it was downloaded.
+    var downloadedFiles: DownloadedWallpaper? {
+        let currentID = store.currentWallpaper.id
+        return store.downloadedWallpapers.first { $0.wallpaperID == currentID }
     }
 
-    private func saveDownloadedFiles(_ downloadedFiles: DownloadedFiles?) {
-        guard let downloadedFiles else {
-            userDefaults.removeObject(forKey: Keys.DownloadedFiles)
-            return
-        }
-        userDefaults.set(try? JSONEncoder().encode(downloadedFiles), forKey: Keys.DownloadedFiles)
+    /// Every downloaded wallpaper keeps its images, so picking it again needs no download and works offline,
+    /// until the picker no longer lists it. The wallpaper on screen keeps its images either way.
+    private func removeDownloadsThePickerNoLongerLists() {
+        let listedIDs = store.downloadedWallpapers.map(\.wallpaperID).filter { catalog.image(withID: $0) != nil }
+        store.removeDownloads(exceptOfWallpaperIDs: Set(listedIDs).union([store.currentWallpaper.id]))
     }
 
     /// A version without a landscape image removes the previous one, so tablets don't keep showing it.

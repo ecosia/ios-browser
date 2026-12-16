@@ -27,6 +27,8 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
     private let emptyManifestData = Data(#"{"items": []}"#.utf8)
     private var mockManifestData = Data()
     private var refreshStartedDuringADownload: Task<Void, Never>?
+    private let kenyaThumbnail = "ecosia-projects/africa/kenya/mobile/kenya_thumbnail.v1.webp"
+    private let topLevelThumbnail = "top-level-image/mobile/top-level-image_thumbnail.v1.webp"
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -47,7 +49,6 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
                                                  now: { [unowned self] in self.now })
         return EcosiaWallpaperManager(remoteSource: remoteSource,
                                       store: store,
-                                      userDefaults: userDefaults,
                                       device: device,
                                       now: { [unowned self] in self.now })
     }
@@ -93,6 +94,10 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         serveImages(device == .tablet ? kenyaTablet : kenyaPhone)
         try await manager.select(kenyaImage(in: manager))
         return manager
+    }
+
+    private func thumbnail(of imageID: String, in manager: EcosiaWallpaperManager) throws -> WallpaperThumbnail {
+        WallpaperThumbnail(try XCTUnwrap(manager.catalog.image(withID: imageID)))
     }
 
     private func kenyaImage(in manager: EcosiaWallpaperManager) -> WallpaperManifestImage {
@@ -145,6 +150,132 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertFalse(hasDebugFolders())
     }
 
+    // MARK: - Thumbnails
+
+    func test_prefetchThumbnails_savesTheThumbnailsOfTheCatalog() async throws {
+        let manager = await loadedManager()
+        serveImage(kenyaThumbnail)
+        serveImage(topLevelThumbnail)
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertTrue(store.hasThumbnail(try thumbnail(of: "kenya", in: manager)))
+        XCTAssertTrue(store.hasThumbnail(try thumbnail(of: "top-level-image", in: manager)))
+    }
+
+    func test_prefetchThumbnails_skipsBundledWallpapers() async {
+        let manager = await loadedManager()
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertEqual(requestCount(for: "abstract-nature/forest/mobile/forest_thumbnail.v1.webp"), 0)
+    }
+
+    func test_prefetchThumbnails_skipsWallpapersThatAreNotAvailableYet() async {
+        let manager = await loadedManager()
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertEqual(requestCount(for: "winter-2026/new-year/mobile/new-year_thumbnail.v1.webp"), 0)
+    }
+
+    func test_prefetchThumbnails_skipsSavedThumbnails() async {
+        let manager = await loadedManager()
+        serveImage(kenyaThumbnail)
+        await manager.prefetchThumbnails()
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertEqual(requestCount(for: kenyaThumbnail), 1)
+    }
+
+    func test_prefetchThumbnails_keepsGoingAfterAFailureAndRetriesItNextTime() async throws {
+        let manager = await loadedManager()
+        serveImage(topLevelThumbnail)
+        await manager.prefetchThumbnails()
+        XCTAssertFalse(store.hasThumbnail(try thumbnail(of: "kenya", in: manager)))
+        XCTAssertTrue(store.hasThumbnail(try thumbnail(of: "top-level-image", in: manager)))
+
+        serveImage(kenyaThumbnail)
+        await manager.prefetchThumbnails()
+
+        XCTAssertTrue(store.hasThumbnail(try thumbnail(of: "kenya", in: manager)))
+    }
+
+    func test_newThumbnailVersion_isDownloadedAndReplacesTheOldOne() async throws {
+        let manager = await loadedManager()
+        serveImage(kenyaThumbnail)
+        await manager.prefetchThumbnails()
+        let olderThumbnail = try thumbnail(of: "kenya", in: manager)
+        let newerPath = "ecosia-projects/africa/kenya/mobile/kenya_thumbnail.v2.webp"
+        serveImage(newerPath)
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "kenya_thumbnail.v1", with: "kenya_thumbnail.v2"))
+        await manager.checkForUpdates()
+
+        await manager.prefetchThumbnails()
+
+        XCTAssertEqual(requestCount(for: newerPath), 1)
+        XCTAssertTrue(store.hasThumbnail(try thumbnail(of: "kenya", in: manager)))
+        XCTAssertFalse(store.hasThumbnail(olderThumbnail))
+    }
+
+    func test_newManifest_removesTheThumbnailsOfWallpapersItNoLongerLists() async throws {
+        let manager = await loadedManager()
+        serveImage(kenyaThumbnail)
+        await manager.prefetchThumbnails()
+        let kenyaThumbnail = try thumbnail(of: "kenya", in: manager)
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "\"id\": \"kenya\"", with: "\"id\": \"nairobi\""))
+
+        await manager.checkForUpdates()
+
+        XCTAssertFalse(store.hasThumbnail(kenyaThumbnail))
+    }
+
+    func test_applicationDidBecomeActive_prefetchesThumbnails() async {
+        let manager = await loadedManager()
+        serveImage(kenyaThumbnail)
+        let prefetched = expectation(description: "Kenya's thumbnail requested")
+        prefetched.assertForOverFulfill = false
+        let kenyaThumbnailURL = WallpaperFixtures.url(kenyaThumbnail)
+        session.onRequest = { url in
+            if url == kenyaThumbnailURL { prefetched.fulfill() }
+        }
+
+        manager.applicationDidBecomeActive()
+
+        await fulfillment(of: [prefetched], timeout: 5)
+    }
+
+    func test_thumbnailImage_showsASavedThumbnailWithoutDownloading() async throws {
+        let manager = await loadedManager()
+        let kenyaThumbnail = try thumbnail(of: "kenya", in: manager)
+        store.thumbnails[kenyaThumbnail.fileName] = WallpaperFixtures.imageData
+
+        let image = await manager.thumbnailImage(kenyaThumbnail)
+
+        XCTAssertNotNil(image)
+        XCTAssertEqual(requestCount(for: self.kenyaThumbnail), 0)
+    }
+
+    func test_thumbnailImage_downloadsAndSavesAMissingThumbnail() async throws {
+        let manager = await loadedManager()
+        serveImage(kenyaThumbnail)
+        let kenyaThumbnail = try thumbnail(of: "kenya", in: manager)
+
+        let image = await manager.thumbnailImage(kenyaThumbnail)
+
+        XCTAssertNotNil(image)
+        XCTAssertTrue(store.hasThumbnail(kenyaThumbnail))
+    }
+
+    func test_thumbnailImage_isNilWhenTheDownloadFails() async throws {
+        let manager = await loadedManager()
+
+        let image = await manager.thumbnailImage(try thumbnail(of: "kenya", in: manager))
+
+        XCTAssertNil(image)
+    }
+
     // MARK: - Selecting
 
     func test_select_onPhoneDownloadsOnlyThePortraitImageAndSetsTheWallpaper() async throws {
@@ -159,6 +290,19 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertFalse(store.hasImage(named: kenya.landscapeID))
         XCTAssertEqual(requestCount(for: kenyaPhoneLandscape), 0)
         XCTAssertEqual(manager.downloadedFiles, .init(wallpaperID: "kenya", files: kenyaPhone))
+    }
+
+    func test_currentWallpaperID_startsFromTheStoreAndFollowsEachSelection() async throws {
+        store.currentWallpaper = .ecosiaForest
+        let manager = await loadedManager()
+        XCTAssertEqual(manager.currentWallpaperID, "forest")
+
+        serveImages(kenyaPhone)
+        try await manager.select(kenyaImage(in: manager))
+        XCTAssertEqual(manager.currentWallpaperID, "kenya")
+
+        try manager.selectSolid()
+        XCTAssertEqual(manager.currentWallpaperID, EcosiaSolidWallpaper.ID)
     }
 
     func test_select_ignoresTheManifestLogoTextColor() async throws {
@@ -290,13 +434,68 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertEqual(store.currentWallpaper.id, EcosiaSolidWallpaper.ID)
     }
 
-    func test_select_removesTheImagesOfThePreviousWallpaper() async throws {
+    func test_select_keepsTheImagesOfThePreviousWallpaper() async throws {
         let manager = try await managerShowingKenya()
 
         try manager.selectSolid()
 
-        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
         XCTAssertNil(manager.downloadedFiles)
+    }
+
+    func test_select_pickingAPreviousWallpaperAgainNeedsNoDownload() async throws {
+        let manager = try await managerShowingKenya()
+        try manager.selectSolid()
+        // Offline.
+        session.respond(to: WallpaperFixtures.url(kenyaPhone.portrait), with: Data(), status: 503)
+
+        try await manager.select(kenyaImage(in: manager))
+
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+        XCTAssertEqual(requestCount(for: kenyaPhone.portrait), 1)
+        XCTAssertEqual(manager.downloadedFiles, .init(wallpaperID: "kenya", files: kenyaPhone))
+    }
+
+    func test_select_keepsTheImagesOfEveryDownloadedWallpaper() async throws {
+        let manager = try await managerShowingKenya()
+        let laterPicks = try ["ethiopia", "spain", "north-america-photo", "snowy-forest", "top-level-image"].map {
+            try XCTUnwrap(manager.catalog.image(withID: $0))
+        }
+
+        for image in laterPicks {
+            serveImages(image.files(for: .phone))
+            try await manager.select(image)
+        }
+
+        XCTAssertEqual(store.downloadedWallpapers.map(\.wallpaperID), laterPicks.reversed().map(\.id) + ["kenya"])
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+        for image in laterPicks {
+            let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
+            XCTAssertTrue(store.hasImage(named: wallpaper.portraitID), image.id)
+        }
+    }
+
+    func test_newManifest_removesTheImagesOfADownloadedWallpaperItNoLongerLists() async throws {
+        let manager = try await managerShowingKenya()
+        let spain = try XCTUnwrap(manager.catalog.image(withID: "spain"))
+        serveImages(spain.files(for: .phone))
+        try await manager.select(spain)
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "\"id\": \"kenya\"", with: "\"id\": \"nairobi\""))
+
+        await manager.checkForUpdates()
+
+        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertEqual(store.downloadedWallpapers.map(\.wallpaperID), ["spain"])
+    }
+
+    func test_newManifest_keepsTheImagesOfTheWallpaperOnScreenWhenItNoLongerListsIt() async throws {
+        let manager = try await managerShowingKenya()
+        expireManifest(serving: try WallpaperFixtures.mockManifestData(replacing: "\"id\": \"kenya\"", with: "\"id\": \"nairobi\""))
+
+        await manager.checkForUpdates()
+
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+        XCTAssertEqual(store.downloadedWallpapers.map(\.wallpaperID), ["kenya"])
     }
 
     func test_select_pickingAnotherWallpaperDuringADownloadKeepsTheLaterPick() async throws {
@@ -471,7 +670,8 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
 
         XCTAssertEqual(store.currentWallpaper.id, "forest")
         XCTAssertNil(manager.downloadedFiles)
-        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertEqual(store.downloadedWallpapers, [.init(wallpaperID: "kenya", files: kenyaPhone)])
+        XCTAssertTrue(store.stagedImages.isEmpty)
     }
 
     func test_refresh_discardsADownloadFinishingAfterTheUserPickedTheSameWallpaperWithNewerImages() async throws {

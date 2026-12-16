@@ -17,6 +17,9 @@ final class HomepageComponentTests: SnapshotBaseTests {
     private let commonWidth: CGFloat = 375
     private let topSiteCellSize = CGSize(width: 100, height: 120)
     private let englishOnlyLocales = [Locale(identifier: "en")]
+    /// Kept for the test case's lifetime: the search bar's text view is freed later than the helper's window, and
+    /// freeing a scroll view after its window is gone crashes whichever test runs next.
+    private var searchBars: [NTPSearchBarView] = []
 
     func testEcosiaCustomizeButton_onWallpaper() {
         SnapshotTestHelper.assertSnapshot(
@@ -185,6 +188,7 @@ private extension HomepageComponentTests {
         searchBar.applyTheme(theme: themeManager.getCurrentTheme(for: .snapshotTestDefaultUUID))
         searchBar.setNeedsLayout()
         searchBar.layoutIfNeeded()
+        searchBars.append(searchBar)
         return searchBar
     }
 

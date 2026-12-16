@@ -318,6 +318,27 @@ final class HomepageSettings: Setting {
     }
 }
 
+final class WallpaperSetting: Setting {
+    private weak var settings: SettingsTableViewController?
+
+    override var accessoryView: UIImageView? {
+        guard let theme else { return nil }
+        return ecosiaDisclosureIndicator(theme: theme)
+    }
+
+    override var accessibilityIdentifier: String? { return "WallpaperSetting" }
+
+    init(settings: SettingsTableViewController) {
+        self.settings = settings
+        super.init(title: NSAttributedString(string: .localized(.wallpaper)))
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        guard let settings else { return }
+        WallpaperPickerSheet.present(from: settings, windowUUID: settings.windowUUID)
+    }
+}
+
 /// Setting option that opens the Ecosia Help Center
 @MainActor
 class HelpCenterSetting: Setting {
