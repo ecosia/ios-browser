@@ -3,8 +3,10 @@ name: Acceptance Test Run
 # Runs MobileBoost Platform tests (the specs in firefox-ios/Ecosia/acceptance-tests) against a
 # simulator build of the chosen branch: builds the app for the iOS Simulator, uploads it to
 # MobileBoost and waits for the run, so the job fails when a test fails or is blocked.
-# Manual only: a run uses MobileBoost devices and takes as long as the tests do. The repository's
-# actions allowlist must include MobileBoostHQ/actions/*@* (the actions live in subfolders).
+# Runs by hand, and weekly on main for the Critical Health Checks (tag chc), next to the BrowserStack
+# run in ecosia/mobile-acceptance-testing (Tuesdays 22:00 UTC) so the two can be compared. A run uses
+# MobileBoost devices and takes as long as the tests do. The repository's actions allowlist must
+# include MobileBoostHQ/actions/*@* (the actions live in subfolders).
 #
 # The build is the Testing configuration CI already builds for the unit and UI tests, so its bundle
 # id is com.ecosia.ecosiaapp.firefox and it talks to the staging backend from STAGING_XCCONFIG.
@@ -20,6 +22,8 @@ on:
         description: 'Comma-separated MobileBoost test ids, instead of or as well as tags'
         required: false
         default: ''
+  schedule:
+    - cron: '0 22 * * 2'  # Tuesdays 22:00 UTC, when BrowserStack runs the iOS Critical Health Checks
 
 permissions: {}
 
@@ -86,9 +90,12 @@ jobs:
           fi
           ditto -c -k --keepParent "$app" Ecosia-simulator.zip
           ls -la Ecosia-simulator.zip
+          # trigger lets a MobileBoost schedule start on the weekly build only ("On build upload",
+          # filtered by metadata trigger: schedule).
           metadata=$(jq -cn --arg branch "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            '{branch: $branch, commit: $commit, workflowRun: $run}')
+            --arg trigger "$GITHUB_EVENT_NAME" \
+            '{branch: $branch, commit: $commit, workflowRun: $run, trigger: $trigger}')
           echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
 
       - name: Upload build to MobileBoost
@@ -115,7 +122,8 @@ jobs:
           organisation-id: ${{ vars.MOBILEBOOST_ORG_ID }}
           build-id: ${{ steps.upload.outputs.build-id }}
           mode: ai-sdet
-          tags: ${{ inputs.tags }}
+          # A scheduled run has no inputs, so it runs the Critical Health Checks.
+          tags: ${{ github.event_name == 'schedule' && 'chc' || inputs.tags }}
           test-ids: ${{ inputs.test-ids }}
           async: 'false'
           timeout-minutes: '150'
