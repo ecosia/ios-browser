@@ -346,13 +346,45 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertEqual(store.currentWallpaper.id, EcosiaSolidWallpaper.ID)
     }
 
-    func test_select_removesTheImagesOfThePreviousWallpaper() async throws {
+    func test_select_keepsTheImagesOfThePreviousWallpaper() async throws {
         let manager = try await managerShowingKenya()
 
         try manager.selectSolid()
 
-        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
         XCTAssertNil(manager.downloadedFiles)
+    }
+
+    func test_select_pickingAPreviousWallpaperAgainNeedsNoDownload() async throws {
+        let manager = try await managerShowingKenya()
+        try manager.selectSolid()
+        // Offline.
+        session.respond(to: WallpaperFixtures.url(kenyaPhone.portrait), with: Data(), status: 503)
+
+        try await manager.select(kenyaImage(in: manager))
+
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+        XCTAssertEqual(requestCount(for: kenyaPhone.portrait), 1)
+        XCTAssertEqual(manager.downloadedFiles, .init(wallpaperID: "kenya", files: kenyaPhone))
+    }
+
+    func test_select_keepsTheImagesOfTheLastFiveDownloadedWallpapers() async throws {
+        let manager = try await managerShowingKenya()
+        let laterPicks = try ["ethiopia", "spain", "north-america-photo", "snowy-forest", "top-level-image"].map {
+            try XCTUnwrap(manager.catalog.image(withID: $0))
+        }
+
+        for image in laterPicks {
+            serveImages(image.files(for: .phone))
+            try await manager.select(image)
+        }
+
+        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertEqual(manager.downloadedWallpapers.map(\.wallpaperID), laterPicks.reversed().map(\.id))
+        for image in laterPicks {
+            let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
+            XCTAssertTrue(store.hasImage(named: wallpaper.portraitID), image.id)
+        }
     }
 
     func test_select_pickingAnotherWallpaperDuringADownloadKeepsTheLaterPick() async throws {
@@ -527,7 +559,8 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
 
         XCTAssertEqual(store.currentWallpaper.id, "forest")
         XCTAssertNil(manager.downloadedFiles)
-        XCTAssertFalse(store.hasImage(named: kenya.portraitID))
+        XCTAssertEqual(manager.downloadedWallpapers, [.init(wallpaperID: "kenya", files: kenyaPhone)])
+        XCTAssertTrue(store.stagedImages.isEmpty)
     }
 
     func test_refresh_discardsADownloadFinishingAfterTheUserPickedTheSameWallpaperWithNewerImages() async throws {

@@ -18,8 +18,11 @@ final class EcosiaWallpaperManager: ObservableObject {
     }
 
     private enum Keys {
-        static let DownloadedFiles = "ecosia.wallpapers.downloadedFiles"
+        static let DownloadedWallpapers = "ecosia.wallpapers.downloadedWallpapers"
     }
+
+    /// How many downloaded wallpapers keep their images, so picking one of them again needs no download and works offline.
+    static let KeptDownloadsCount = 5
 
     @Published private(set) var catalog: WallpaperCatalog = .empty
     @Published private(set) var currentWallpaperID: String
@@ -81,7 +84,7 @@ final class EcosiaWallpaperManager: ObservableObject {
         let storedID = store.currentWallpaper.id
         let isBundled = Wallpaper.ecosiaBundled(withID: storedID) != nil
         let isSolid = storedID == EcosiaSolidWallpaper.ID
-        let isDownloaded = downloadedFiles?.wallpaperID == storedID
+        let isDownloaded = downloadedWallpapers.contains { $0.wallpaperID == storedID }
         return isBundled || isSolid || isDownloaded
     }
 
@@ -132,7 +135,12 @@ final class EcosiaWallpaperManager: ObservableObject {
 
         let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
         let files = image.files(for: device)
-        guard !isShowing(wallpaper, savedFrom: files) else { return }
+        guard !hasDownloaded(wallpaper, savedFrom: files) else {
+            // The wallpaper on screen needs nothing.
+            guard store.currentWallpaper.id != wallpaper.id else { return }
+            try setCurrent(wallpaper, downloadedFiles: DownloadedFiles(wallpaperID: wallpaper.id, files: files))
+            return
+        }
 
         let staged: [StagedWallpaperImage]
         do {
@@ -157,19 +165,21 @@ final class EcosiaWallpaperManager: ObservableObject {
         try setCurrent(EcosiaSolidWallpaper.wallpaper, downloadedFiles: nil)
     }
 
-    /// Picking the wallpaper on screen again needs no download while its images are up to date and on the device.
-    private func isShowing(_ wallpaper: Wallpaper, savedFrom files: WallpaperImageFiles) -> Bool {
-        guard store.currentWallpaper.id == wallpaper.id else { return false }
+    /// A wallpaper picked before needs no download while its images are up to date and on the device.
+    private func hasDownloaded(_ wallpaper: Wallpaper, savedFrom files: WallpaperImageFiles) -> Bool {
         // A newer manifest may list new image files.
-        guard downloadedFiles == DownloadedFiles(wallpaperID: wallpaper.id, files: files) else { return false }
+        guard downloadedWallpapers.contains(DownloadedFiles(wallpaperID: wallpaper.id, files: files)) else { return false }
         return hasImages(of: wallpaper, savedFrom: files)
     }
 
     private func setCurrent(_ wallpaper: Wallpaper, downloadedFiles: DownloadedFiles?) throws {
         try store.setCurrentWallpaper(wallpaper)
         currentWallpaperID = wallpaper.id
-        saveDownloadedFiles(downloadedFiles)
-        store.removeImagesOfOtherWallpapers()
+        if let downloadedFiles {
+            rememberDownload(downloadedFiles)
+        }
+        let keptWallpaperIDs = Set(downloadedWallpapers.map(\.wallpaperID)).union([wallpaper.id])
+        store.removeImages(exceptOfWallpaperIDs: keptWallpaperIDs)
     }
 
     // MARK: - Downloaded images
@@ -197,7 +207,7 @@ final class EcosiaWallpaperManager: ObservableObject {
         }
 
         let files = image.files(for: device)
-        guard !isShowing(current, savedFrom: files) else { return }
+        guard !hasDownloaded(current, savedFrom: files) else { return }
 
         let selection = selectionCount
         do {
@@ -209,7 +219,7 @@ final class EcosiaWallpaperManager: ObservableObject {
                 return
             }
             try store.replaceImages(with: staged)
-            saveDownloadedFiles(DownloadedFiles(wallpaperID: current.id, files: files))
+            rememberDownload(DownloadedFiles(wallpaperID: current.id, files: files))
         } catch {
             EcosiaLogger.error("Wallpaper image update failed; keeping the last good images: \(error.localizedDescription)")
         }
@@ -233,17 +243,22 @@ final class EcosiaWallpaperManager: ObservableObject {
         return store.hasImage(named: wallpaper.landscapeID)
     }
 
+    /// The image files of the wallpaper on screen, when it was downloaded.
     var downloadedFiles: DownloadedFiles? {
-        guard let data = userDefaults.data(forKey: Keys.DownloadedFiles) else { return nil }
-        return try? JSONDecoder().decode(DownloadedFiles.self, from: data)
+        let currentID = store.currentWallpaper.id
+        return downloadedWallpapers.first { $0.wallpaperID == currentID }
     }
 
-    private func saveDownloadedFiles(_ downloadedFiles: DownloadedFiles?) {
-        guard let downloadedFiles else {
-            userDefaults.removeObject(forKey: Keys.DownloadedFiles)
-            return
-        }
-        userDefaults.set(try? JSONEncoder().encode(downloadedFiles), forKey: Keys.DownloadedFiles)
+    /// The downloaded wallpapers whose images are kept, most recently picked first.
+    var downloadedWallpapers: [DownloadedFiles] {
+        guard let data = userDefaults.data(forKey: Keys.DownloadedWallpapers) else { return [] }
+        return (try? JSONDecoder().decode([DownloadedFiles].self, from: data)) ?? []
+    }
+
+    private func rememberDownload(_ downloadedFiles: DownloadedFiles) {
+        let others = downloadedWallpapers.filter { $0.wallpaperID != downloadedFiles.wallpaperID }
+        let kept = Array(([downloadedFiles] + others).prefix(Self.KeptDownloadsCount))
+        userDefaults.set(try? JSONEncoder().encode(kept), forKey: Keys.DownloadedWallpapers)
     }
 
     /// A version without a landscape image removes the previous one, so tablets don't keep showing it.

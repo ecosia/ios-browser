@@ -45,8 +45,7 @@ final class MockEcosiaWallpaperStore: EcosiaWallpaperStore {
         images[name] != nil
     }
 
-    func removeImagesOfOtherWallpapers() {
-        let currentID = currentWallpaper.id
-        images = images.filter { $0.key.hasPrefix(currentID + "_") }
+    func removeImages(exceptOfWallpaperIDs wallpaperIDs: Set<String>) {
+        images = images.filter { name, _ in wallpaperIDs.contains { name.hasPrefix($0 + "_") } }
     }
 }

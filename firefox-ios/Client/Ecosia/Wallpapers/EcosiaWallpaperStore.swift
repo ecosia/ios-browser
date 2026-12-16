@@ -30,7 +30,7 @@ protocol EcosiaWallpaperStore {
     /// Moves staged images into place, which only renames files, so the stored images change together.
     func replaceImages(with staged: [StagedWallpaperImage]) throws
     func discardImages(_ staged: [StagedWallpaperImage])
-    func removeImagesOfOtherWallpapers()
+    func removeImages(exceptOfWallpaperIDs wallpaperIDs: Set<String>)
 }
 
 /// Firefox's wallpaper storage always uses the standard user defaults and file manager.
@@ -155,7 +155,14 @@ struct FirefoxWallpaperStore: EcosiaWallpaperStore {
         }
     }
 
-    func removeImagesOfOtherWallpapers() {
-        WallpaperManager().removeUnusedAssets()
+    /// Each wallpaper's images are in a folder named after its ID, next to Firefox's thumbnails and metadata folders.
+    func removeImages(exceptOfWallpaperIDs wallpaperIDs: Set<String>) {
+        guard let directory = filePaths.wallpaperDirectoryPath() else { return }
+
+        let keptFolders = wallpaperIDs.union([filePaths.thumbnailsKey, filePaths.metadataKey])
+        let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for folder in folders where !keptFolders.contains(folder.lastPathComponent) {
+            try? FileManager.default.removeItem(at: folder)
+        }
     }
 }
