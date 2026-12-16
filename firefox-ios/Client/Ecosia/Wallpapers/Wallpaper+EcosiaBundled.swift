@@ -33,4 +33,14 @@ extension Wallpaper {
     var landscapeID: String {
         fileName(for: UIDeviceDetails.userInterfaceIdiom == .pad ? .iPadLandscape : .iPhoneLandscape)
     }
+
+    /// This device's portrait image. Firefox 162 replaced `portrait` with one property per device.
+    var portrait: UIImage? {
+        image(for: UIDeviceDetails.userInterfaceIdiom == .pad ? .iPadPortrait : .iPhonePortrait)
+    }
+
+    /// This device's landscape image. Firefox 162 replaced `landscape` with one property per device.
+    var landscape: UIImage? {
+        image(for: UIDeviceDetails.userInterfaceIdiom == .pad ? .iPadLandscape : .iPhoneLandscape)
+    }
 }
