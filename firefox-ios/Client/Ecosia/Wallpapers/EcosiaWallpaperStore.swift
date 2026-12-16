@@ -2,8 +2,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Ecosia
 import Foundation
 import Shared
+import UIKit
 
 /// New contents for a stored wallpaper image; `nil` data removes the image.
 struct WallpaperImageUpdate: Sendable {
@@ -17,7 +19,30 @@ struct StagedWallpaperImage: Sendable {
     let fileURL: URL?
 }
 
-/// The parts of Firefox's wallpaper display layer that Ecosia's wallpaper manager writes to.
+/// The manifest files a downloaded wallpaper's images were saved from. Firefox saves the images under fixed names,
+/// so this is what tells a new image version apart.
+struct DownloadedWallpaper: Codable, Equatable {
+    let wallpaperID: String
+    let files: WallpaperImageFiles
+}
+
+/// A picker thumbnail as the manifest lists it. A new version has a new path, so it's saved as a new file.
+struct WallpaperThumbnail: Hashable, Sendable {
+    let wallpaperID: String
+    let path: String
+
+    init(_ image: WallpaperManifestImage) {
+        wallpaperID = image.id
+        path = image.thumbnail
+    }
+
+    var fileName: String {
+        "\(wallpaperID)_\((path as NSString).lastPathComponent)"
+    }
+}
+
+/// Everything Ecosia saves for wallpapers apart from the manifest: the current wallpaper and full-size images,
+/// in Firefox's storage where the NTP reads them, plus the download records, the picker's thumbnails and the debug setting.
 @MainActor
 protocol EcosiaWallpaperStore {
     var currentWallpaper: Wallpaper { get }
@@ -30,13 +55,47 @@ protocol EcosiaWallpaperStore {
     /// Moves staged images into place, which only renames files, so the stored images change together.
     func replaceImages(with staged: [StagedWallpaperImage]) throws
     func discardImages(_ staged: [StagedWallpaperImage])
-    func removeImagesOfOtherWallpapers()
+
+    /// The downloaded wallpapers whose images are kept, most recently picked first.
+    var downloadedWallpapers: [DownloadedWallpaper] { get }
+    /// Records a download whose images are in place as the most recently picked.
+    func rememberDownload(_ download: DownloadedWallpaper)
+    /// Removes the records and images of every downloaded wallpaper except these.
+    func removeDownloads(exceptOfWallpaperIDs wallpaperIDs: Set<String>)
+
+    func hasThumbnail(_ thumbnail: WallpaperThumbnail) -> Bool
+    func thumbnailImage(_ thumbnail: WallpaperThumbnail) -> UIImage?
+    /// Writes away from the main actor; a thumbnail is replaced in one step, so it's never half written.
+    func saveThumbnail(_ data: Data, for thumbnail: WallpaperThumbnail) async throws
+    func removeThumbnails(exceptOf thumbnails: Set<WallpaperThumbnail>)
+
+    var showsDebugAvailabilityFolders: Bool { get }
+    func setShowsDebugAvailabilityFolders(_ isOn: Bool)
 }
 
-/// Firefox's wallpaper storage always uses the standard user defaults and file manager.
-struct FirefoxWallpaperStore: EcosiaWallpaperStore {
+/// Firefox's wallpaper storage always uses the standard user defaults and file manager, so only Ecosia's own data
+/// can be put elsewhere.
+struct EcosiaWallpaperDiskStore: EcosiaWallpaperStore {
     enum StoreError: Error {
         case noImagePath
+        case noThumbnailsDirectory
+    }
+
+    private enum Keys {
+        static let DownloadedWallpapers = "ecosia.wallpapers.downloadedWallpapers"
+        static let ShowsDebugAvailabilityFolders = "ecosia.wallpapers.showsDebugAvailabilityFolders"
+    }
+
+    static var defaultThumbnailsDirectory: URL? {
+        WallpaperRemoteSource.ecosiaDirectoryURL?.appendingPathComponent("thumbnails", isDirectory: true)
+    }
+
+    private let userDefaults: UserDefaults
+    private let thumbnailsDirectory: URL?
+
+    init(userDefaults: UserDefaults = .standard, thumbnailsDirectory: URL? = Self.defaultThumbnailsDirectory) {
+        self.userDefaults = userDefaults
+        self.thumbnailsDirectory = thumbnailsDirectory
     }
 
     /// A stored image that was replaced or removed, and where its previous file is kept.
@@ -155,7 +214,88 @@ struct FirefoxWallpaperStore: EcosiaWallpaperStore {
         }
     }
 
-    func removeImagesOfOtherWallpapers() {
-        WallpaperManager().removeUnusedAssets()
+    // MARK: - Downloads
+
+    var downloadedWallpapers: [DownloadedWallpaper] {
+        guard let data = userDefaults.data(forKey: Keys.DownloadedWallpapers) else { return [] }
+        return (try? JSONDecoder().decode([DownloadedWallpaper].self, from: data)) ?? []
+    }
+
+    func rememberDownload(_ download: DownloadedWallpaper) {
+        let others = downloadedWallpapers.filter { $0.wallpaperID != download.wallpaperID }
+        saveDownloadedWallpapers([download] + others)
+    }
+
+    func removeDownloads(exceptOfWallpaperIDs wallpaperIDs: Set<String>) {
+        let kept = downloadedWallpapers.filter { wallpaperIDs.contains($0.wallpaperID) }
+        // Most activations remove nothing.
+        if kept != downloadedWallpapers {
+            saveDownloadedWallpapers(kept)
+        }
+        removeImageFolders(exceptOfWallpaperIDs: wallpaperIDs)
+    }
+
+    private func saveDownloadedWallpapers(_ downloads: [DownloadedWallpaper]) {
+        userDefaults.set(try? JSONEncoder().encode(downloads), forKey: Keys.DownloadedWallpapers)
+    }
+
+    /// Each wallpaper's images are in a folder named after its ID, next to Firefox's thumbnails and metadata folders.
+    /// Folders without a record go too, such as those of a download that never finished.
+    private func removeImageFolders(exceptOfWallpaperIDs wallpaperIDs: Set<String>) {
+        guard let directory = filePaths.wallpaperDirectoryPath() else { return }
+
+        let keptFolders = wallpaperIDs.union([filePaths.thumbnailsKey, filePaths.metadataKey])
+        for folder in Self.contents(of: directory) where !keptFolders.contains(folder.lastPathComponent) {
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+
+    // MARK: - Debug
+
+    var showsDebugAvailabilityFolders: Bool {
+        userDefaults.bool(forKey: Keys.ShowsDebugAvailabilityFolders)
+    }
+
+    func setShowsDebugAvailabilityFolders(_ isOn: Bool) {
+        userDefaults.set(isOn, forKey: Keys.ShowsDebugAvailabilityFolders)
+    }
+
+    // MARK: - Thumbnails
+
+    func hasThumbnail(_ thumbnail: WallpaperThumbnail) -> Bool {
+        guard let fileURL = fileURL(for: thumbnail) else { return false }
+        return FileManager.default.fileExists(atPath: fileURL.path)
+    }
+
+    func thumbnailImage(_ thumbnail: WallpaperThumbnail) -> UIImage? {
+        guard let fileURL = fileURL(for: thumbnail) else { return nil }
+        return UIImage(contentsOfFile: fileURL.path)
+    }
+
+    func saveThumbnail(_ data: Data, for thumbnail: WallpaperThumbnail) async throws {
+        guard let thumbnailsDirectory, let fileURL = fileURL(for: thumbnail) else { throw StoreError.noThumbnailsDirectory }
+        try await Self.write(data, to: fileURL, in: thumbnailsDirectory)
+    }
+
+    nonisolated private static func write(_ data: Data, to fileURL: URL, in directory: URL) async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: fileURL, options: .atomic)
+    }
+
+    func removeThumbnails(exceptOf thumbnails: Set<WallpaperThumbnail>) {
+        guard let thumbnailsDirectory else { return }
+
+        let keptFiles = Set(thumbnails.map(\.fileName))
+        for file in Self.contents(of: thumbnailsDirectory) where !keptFiles.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    private func fileURL(for thumbnail: WallpaperThumbnail) -> URL? {
+        thumbnailsDirectory?.appendingPathComponent(thumbnail.fileName)
+    }
+
+    private static func contents(of directory: URL) -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
     }
 }

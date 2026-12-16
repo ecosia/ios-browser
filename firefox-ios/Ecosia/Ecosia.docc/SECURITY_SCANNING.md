@@ -17,7 +17,7 @@ The severity of a finding depends on where the affected code ends up. The projec
 
 ## Judging a finding
 
-Aikido often lowers a finding's severity with "Downgraded: Service not internet-connected". That reasoning doesn't hold for code that ships in the app, because a browser processes untrusted web content all the time. The `dompurify` finding fixed in [#1374](https://github.com/ecosia/ios-browser/pull/1374) is the reference case: Aikido showed it as lowered, but DOMPurify sanitizes every page that Reader Mode opens.
+Aikido often lowers a finding's severity with "Downgraded: Service not internet-connected". That reasoning doesn't hold for code that ships in the app, because a browser processes untrusted web content all the time. Before judging severity, check that the package is actually bundled: an npm package listed in `package.json` only reaches the app if a live `require` or `import` in a user script pulls it in. `dompurify` is the reference case: it's declared, but the `ReaderMode.js` and `Summarizer.js` code that requires it is inside block comments, so webpack doesn't bundle it.
 
 For CI-only code, the question is whether the vulnerable code is actually executed and which secrets the job can reach. For code we don't build or run at all, we exclude the path in `.aikido` instead of patching files we don't own.
 
@@ -53,3 +53,4 @@ Some Aikido findings are false positives, so they're ignored in Aikido with a re
 - [#1379](https://github.com/ecosia/ios-browser/pull/1379): fastlane 2.241.1, which also fixed `aws-sdk-core`, `excon` and `jwt`, and removed `httpclient`.
 - [#1381](https://github.com/ecosia/ios-browser/pull/1381): pinned actions, `persist-credentials`, `faraday-http-cache` 2.8.0, the pinned Nimbus script, and the `.aikido` excludes above.
 - `addressable` 2.9.0 → 2.9.1 (CI-only, pulled in by fastlane), the last open Aikido finding after #1381.
+- `dompurify` 3.4.17 → 3.5.0. It isn't bundled into the app (see above); the bump keeps the declared dependency current.

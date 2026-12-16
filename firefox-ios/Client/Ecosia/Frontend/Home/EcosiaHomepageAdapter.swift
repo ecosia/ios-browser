@@ -171,11 +171,7 @@ final class EcosiaHomepageAdapter {
 
     /// Provides the wallpaper configuration for the NTP background
     func getNTPBackgroundConfiguration() -> WallpaperConfiguration {
-        if let debugConfiguration = DebugWallpaperRotation.currentConfiguration() {
-            return debugConfiguration
-        }
-
-        return Self.storedConfiguration(isTablet: UIDevice.current.userInterfaceIdiom == .pad)
+        Self.storedConfiguration(isTablet: UIDevice.current.userInterfaceIdiom == .pad)
     }
 
     /// Nonisolated so the impact tiles can read the stored images off the main thread.

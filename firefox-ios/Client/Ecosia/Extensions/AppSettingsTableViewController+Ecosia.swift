@@ -70,7 +70,8 @@ extension AppSettingsTableViewController {
 
     func getCustomizationSection() -> [SettingSection] {
         var customizationSettings: [Setting] = [
-            HomepageSettings(settings: self, settingsDelegate: settingsDelegate)
+            HomepageSettings(settings: self, settingsDelegate: settingsDelegate),
+            WallpaperSetting(settings: self)
         ]
 
         /* Ecosia: inactiveTabs / TabsSetting were removed from Firefox; both the NimbusFeatureFlagID
@@ -105,7 +106,7 @@ extension AppSettingsTableViewController {
             ToggleDefaultBrowserPromo(settings: self),
             ShowWelcomeScreen(settings: self),
             ToggleImpactIntro(settings: self),
-            ToggleWallpaperRotation(settings: self),
+            ToggleWallpaperAvailabilityFolders(settings: self),
             ChangeSearchCount(settings: self),
             ResetSearchCount(settings: self),
             ResetDefaultBrowserNudgeCard(settings: self),
