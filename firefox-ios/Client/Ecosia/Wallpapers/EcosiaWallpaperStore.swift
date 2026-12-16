@@ -39,6 +39,12 @@ struct FirefoxWallpaperStore: EcosiaWallpaperStore {
         case noImagePath
     }
 
+    /// A stored image that was replaced or removed, and where its previous file is kept.
+    private struct ReplacedImage {
+        let path: URL
+        let previousFile: URL?
+    }
+
     private var filePaths: WallpaperFilePathProvider {
         WallpaperFilePathProvider(with: FileManager.default)
     }
@@ -90,41 +96,53 @@ struct FirefoxWallpaperStore: EcosiaWallpaperStore {
     }
 
     func replaceImages(with staged: [StagedWallpaperImage]) throws {
+        var replaced: [ReplacedImage] = []
         do {
             for image in staged {
-                try replaceImage(image)
+                replaced.append(try replaceImage(image))
             }
         } catch {
+            // Puts the previous files back, so the stored images never mix two versions.
+            replaced.reversed().forEach(restore)
             Self.removeTemporaryFiles(staged)
             throw error
         }
+        for previousFile in replaced.compactMap(\.previousFile) {
+            try? FileManager.default.removeItem(at: previousFile)
+        }
     }
 
-    private func replaceImage(_ image: StagedWallpaperImage) throws {
+    /// Keeps the stored file next to the new one until every image is in place.
+    private func replaceImage(_ image: StagedWallpaperImage) throws -> ReplacedImage {
         guard let path = filePaths.imagePathWith(name: image.name) else { throw StoreError.noImagePath }
 
-        if let fileURL = image.fileURL {
-            try replaceFile(at: path, with: fileURL)
-        } else {
-            try removeFile(at: path)
-        }
-    }
+        let previousFile = path.appendingPathExtension("previous")
+        // A replacement interrupted before it finished may have left one behind.
+        try? FileManager.default.removeItem(at: previousFile)
 
-    private func replaceFile(at path: URL, with fileURL: URL) throws {
-        // `replaceItemAt` needs a file to replace.
+        // Without a stored file there's nothing to keep.
         guard FileManager.default.fileExists(atPath: path.path) else {
-            try FileManager.default.moveItem(at: fileURL, to: path)
-            return
+            if let fileURL = image.fileURL {
+                try FileManager.default.moveItem(at: fileURL, to: path)
+            }
+            return ReplacedImage(path: path, previousFile: nil)
         }
-        _ = try FileManager.default.replaceItemAt(path, withItemAt: fileURL)
+
+        if let fileURL = image.fileURL {
+            _ = try FileManager.default.replaceItemAt(path,
+                                                      withItemAt: fileURL,
+                                                      backupItemName: previousFile.lastPathComponent,
+                                                      options: .withoutDeletingBackupItem)
+        } else {
+            try FileManager.default.moveItem(at: path, to: previousFile)
+        }
+        return ReplacedImage(path: path, previousFile: previousFile)
     }
 
-    private func removeFile(at path: URL) throws {
-        do {
-            try FileManager.default.removeItem(at: path)
-        } catch CocoaError.fileNoSuchFile {
-            // Already gone.
-        }
+    private func restore(_ replaced: ReplacedImage) {
+        try? FileManager.default.removeItem(at: replaced.path)
+        guard let previousFile = replaced.previousFile else { return }
+        try? FileManager.default.moveItem(at: previousFile, to: replaced.path)
     }
 
     func discardImages(_ staged: [StagedWallpaperImage]) {

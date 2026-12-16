@@ -256,6 +256,24 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertTrue(store.stagedImages.isEmpty)
     }
 
+    func test_select_failedDownloadOfAReplacedPickIsCancelled() async throws {
+        let manager = await loadedManager()
+        let kenyaPortraitURL = WallpaperFixtures.url(kenyaPhone.portrait)
+        session.onRequest = { @MainActor url in
+            guard url == kenyaPortraitURL else { return }
+            do {
+                try manager.selectSolid()
+            } catch {
+                XCTFail("Selecting solid failed: \(error)")
+            }
+        }
+
+        let kenyaResult = await Task { try await manager.select(kenyaImage(in: manager)) }.result
+
+        XCTAssertThrowsError(try kenyaResult.get()) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertEqual(store.currentWallpaper.id, EcosiaSolidWallpaper.ID)
+    }
+
     func test_select_pickingTheSameWallpaperAgainDuringADownloadKeepsTheLaterImages() async throws {
         let manager = await loadedManager()
         let olderKenya = kenyaImage(in: manager)
