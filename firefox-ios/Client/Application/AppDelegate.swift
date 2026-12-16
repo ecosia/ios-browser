@@ -326,6 +326,8 @@ class AppDelegate: UIResponder,
         /* Ecosia: disabled firefox wallpapers
         updateWallpaperMetadata()
          */
+        // Ecosia: wallpapers come from Ecosia's manifest
+        EcosiaWallpaperManager.shared.applicationDidBecomeActive()
         loadBackgroundTabs()
         ingestFirefoxSuggestions(in: application)
 
