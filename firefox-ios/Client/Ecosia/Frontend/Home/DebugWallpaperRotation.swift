@@ -5,9 +5,9 @@
 import UIKit
 import Common
 
-/// Hidden Debug setting that rotates the NTP between the bundled default wallpaper (the CDN's
-/// "ecosia-forest"), the "senegal" project and "wood" wallpapers from the CDN, and a plain
-/// background every 20 seconds, to check how NTP elements look on each of them.
+/// Hidden Debug setting that rotates the NTP between the bundled Forest wallpaper, the "senegal"
+/// project and "wood" wallpapers from the CDN, and Solid every 20 seconds, to check how NTP
+/// elements look on each of them.
 /// The CDN wallpapers' colours match the CDN metadata (`metadata/v1/wallpapers.json`).
 @MainActor
 enum DebugWallpaperRotation {
@@ -18,7 +18,7 @@ enum DebugWallpaperRotation {
     private static let cdnWallpapers = [senegal, wood]
 
     static let rotation = WallpaperRotation(
-        wallpapers: [.ecosiaDefault, senegal, wood, .baseWallpaper],
+        wallpapers: [.ecosiaForest, senegal, wood, EcosiaSolidWallpaper.wallpaper],
         interval: 20
     )
 
