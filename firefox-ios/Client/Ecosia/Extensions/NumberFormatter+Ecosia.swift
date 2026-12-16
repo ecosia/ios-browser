@@ -5,20 +5,25 @@
 import Foundation
 
 extension NumberFormatter {
-    static func ecosiaCurrency(withoutEuroSymbol: Bool = false) -> NumberFormatter {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencySymbol = withoutEuroSymbol ? "" : "€"
-        formatter.maximumFractionDigits = 0
-        formatter.usesGroupingSeparator = true
-        formatter.currencyGroupingSeparator = ","
-        return formatter
+    static func ecosiaCurrency(locale: Locale) -> NumberFormatter {
+        ecosiaWholeNumber(style: .currency, currencyCode: "EUR", locale: locale)
     }
 
-    static func ecosiaDecimalNumberFormatter() -> NumberFormatter {
+    static func ecosiaDecimal(locale: Locale) -> NumberFormatter {
+        ecosiaWholeNumber(style: .decimal, locale: locale)
+    }
+
+    private static func ecosiaWholeNumber(style: NumberFormatter.Style,
+                                          currencyCode: String? = nil,
+                                          locale: Locale) -> NumberFormatter {
         let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.usesGroupingSeparator = true
+        formatter.locale = locale
+        formatter.numberStyle = style
+        if let currencyCode {
+            formatter.currencyCode = currencyCode
+        }
+        // Set last: a currency code brings its own fraction digits (2 for EUR).
+        formatter.maximumFractionDigits = 0
         return formatter
     }
 }
