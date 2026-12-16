@@ -16,7 +16,7 @@ final class EcosiaWallpaperManager {
         let files: WallpaperImageFiles
     }
 
-    enum Keys {
+    private enum Keys {
         static let DownloadedFiles = "ecosia.wallpapers.downloadedFiles"
     }
 
@@ -90,6 +90,7 @@ final class EcosiaWallpaperManager {
 
     // MARK: - Selecting
 
+    /// Throws `CancellationError` when a later pick replaced this one, which callers shouldn't show as a failure.
     func select(_ image: WallpaperManifestImage) async throws {
         selectionCount += 1
         let selection = selectionCount
@@ -101,10 +102,14 @@ final class EcosiaWallpaperManager {
         let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
         let files = image.files(for: device)
         let images = try await remoteSource.fetchImages(files)
+        let staged = try await store.stageImages(imageUpdates(images, for: wallpaper))
         // The user may have picked another wallpaper, or this one again, while this one downloaded.
-        guard selection == selectionCount else { throw CancellationError() }
-        try write(images, for: wallpaper)
-        try setCurrent(wallpaper, downloadedFiles: files)
+        guard selection == selectionCount else {
+            store.discardImages(staged)
+            throw CancellationError()
+        }
+        try store.replaceImages(with: staged)
+        try setCurrent(wallpaper, downloadedFiles: DownloadedFiles(wallpaperID: wallpaper.id, files: files))
     }
 
     func selectSolid() throws {
@@ -112,9 +117,9 @@ final class EcosiaWallpaperManager {
         try setCurrent(EcosiaSolidWallpaper.wallpaper, downloadedFiles: nil)
     }
 
-    private func setCurrent(_ wallpaper: Wallpaper, downloadedFiles files: WallpaperImageFiles?) throws {
+    private func setCurrent(_ wallpaper: Wallpaper, downloadedFiles: DownloadedFiles?) throws {
         try store.setCurrentWallpaper(wallpaper)
-        saveDownloadedFiles(files, for: wallpaper)
+        saveDownloadedFiles(downloadedFiles)
         store.removeImagesOfOtherWallpapers()
     }
 
@@ -125,22 +130,17 @@ final class EcosiaWallpaperManager {
         return try? JSONDecoder().decode(DownloadedFiles.self, from: data)
     }
 
-    private func saveDownloadedFiles(_ files: WallpaperImageFiles?, for wallpaper: Wallpaper) {
-        guard let files else {
+    private func saveDownloadedFiles(_ downloadedFiles: DownloadedFiles?) {
+        guard let downloadedFiles else {
             userDefaults.removeObject(forKey: Keys.DownloadedFiles)
             return
         }
-        let record = DownloadedFiles(wallpaperID: wallpaper.id, files: files)
-        userDefaults.set(try? JSONEncoder().encode(record), forKey: Keys.DownloadedFiles)
+        userDefaults.set(try? JSONEncoder().encode(downloadedFiles), forKey: Keys.DownloadedFiles)
     }
 
-    private func write(_ images: WallpaperImages, for wallpaper: Wallpaper) throws {
-        try store.writeImage(images.portrait, named: wallpaper.portraitID)
-        // A version without a landscape image must not leave the previous one showing on tablets.
-        guard let landscape = images.landscape else {
-            try store.removeImage(named: wallpaper.landscapeID)
-            return
-        }
-        try store.writeImage(landscape, named: wallpaper.landscapeID)
+    /// A version without a landscape image removes the previous one, so tablets don't keep showing it.
+    private func imageUpdates(_ images: WallpaperImages, for wallpaper: Wallpaper) -> [WallpaperImageUpdate] {
+        [WallpaperImageUpdate(name: wallpaper.portraitID, data: images.portrait),
+         WallpaperImageUpdate(name: wallpaper.landscapeID, data: images.landscape)]
     }
 }
