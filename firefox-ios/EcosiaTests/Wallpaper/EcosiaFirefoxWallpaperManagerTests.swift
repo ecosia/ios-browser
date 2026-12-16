@@ -8,7 +8,7 @@ import XCTest
 @testable import Client
 
 // The wallpapers feature must never be user-facing; these tests guard against regressions.
-final class EcosiaWallpaperManagerTests: XCTestCase {
+final class EcosiaFirefoxWallpaperManagerTests: XCTestCase {
     override func tearDown() {
         UserDefaults.standard.removeObject(forKey: PrefsKeys.Wallpapers.ThumbnailsAvailable)
         super.tearDown()

@@ -7,7 +7,7 @@ import XCTest
 @testable import Ecosia
 
 @MainActor
-final class EcosiaRemoteWallpaperManagerTests: XCTestCase {
+final class EcosiaWallpaperManagerTests: XCTestCase {
 
     private let session = MockRoutingURLSession()
     private let store = MockEcosiaWallpaperStore()
