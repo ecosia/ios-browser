@@ -6,8 +6,9 @@ import SwiftUI
 import Common
 
 /// A SwiftUI view that loads and caches remote images
-/// Provides smooth transitions and persistent caching across view reloads, and shows cached images offline
-public struct EcosiaCachedAsyncImage<Content: View, Placeholder: View>: View {
+/// Provides smooth transitions and persistent caching across view reloads
+@available(iOS 16.0, *)
+struct EcosiaCachedAsyncImage<Content: View, Placeholder: View>: View {
     private let url: URL?
     private let content: (Image) -> Content
     private let placeholder: () -> Placeholder
@@ -15,7 +16,7 @@ public struct EcosiaCachedAsyncImage<Content: View, Placeholder: View>: View {
 
     @StateObject private var loader: ImageCacheLoader
 
-    public init(
+    init(
         url: URL?,
         transition: AnyTransition = .opacity,
         @ViewBuilder content: @escaping (Image) -> Content,
@@ -30,7 +31,7 @@ public struct EcosiaCachedAsyncImage<Content: View, Placeholder: View>: View {
         _loader = StateObject(wrappedValue: ImageCacheLoader(url: url))
     }
 
-    public var body: some View {
+    var body: some View {
         ZStack {
             // Placeholder layer
             if url == nil {
@@ -126,7 +127,7 @@ public final class ImageCacheLoader: ObservableObject {
                     EcosiaLogger.accounts.debug("Image load cancelled, retrying once")
                     await loadImageWithRetry(from: url, request: request, isRetry: true)
                 } else if !Task.isCancelled {
-                    EcosiaLogger.accounts.debug("Failed to load image: \(error.localizedDescription)")
+                    EcosiaLogger.accounts.debug("Failed to load avatar image: \(error.localizedDescription)")
                 }
             }
         }
@@ -136,30 +137,6 @@ public final class ImageCacheLoader: ObservableObject {
 }
 
 extension ImageCacheLoader {
-
-    /// Best effort: caches each image that isn't cached yet and skips any that fail, so calling it again retries only those.
-    public static func prefetch(_ urls: [URL]) async {
-        await prefetch(urls, session: URLSession.shared, cache: cache)
-    }
-
-    static func prefetch(_ urls: [URL], session: URLSessionProtocol, cache: URLCache) async {
-        for url in urls {
-            let request = URLRequest(url: url)
-            guard cache.cachedResponse(for: request) == nil else { continue }
-
-            do {
-                let (data, response) = try await session.data(from: url)
-                guard let httpResponse = response as? HTTPURLResponse else { continue }
-                // An error page would otherwise stay cached in place of the image.
-                guard (200..<300).contains(httpResponse.statusCode) else { continue }
-                // So would a broken file.
-                guard UIImage(data: data) != nil else { continue }
-                cache.storeCachedResponse(CachedURLResponse(response: httpResponse, data: data), for: request)
-            } catch {
-                EcosiaLogger.debug("Prefetching an image failed: \(error.localizedDescription)")
-            }
-        }
-    }
 
     public static func clearCache(for url: URL?) async throws {
         guard let url else { return }

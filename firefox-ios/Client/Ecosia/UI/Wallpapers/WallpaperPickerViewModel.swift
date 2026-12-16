@@ -7,6 +7,7 @@ import Common
 import Ecosia
 import Foundation
 import Redux
+import UIKit
 
 @MainActor
 final class WallpaperPickerViewModel: ObservableObject {
@@ -19,7 +20,8 @@ final class WallpaperPickerViewModel: ObservableObject {
 
         enum Thumbnail: Equatable {
             case bundled(assetName: String)
-            case remote(URL?)
+            /// Saved on the device once downloaded, so the picker works offline.
+            case downloaded(WallpaperThumbnail?)
             case solid
         }
 
@@ -110,7 +112,7 @@ final class WallpaperPickerViewModel: ObservableObject {
             return Entry(id: "folder-\(folder.id)",
                          kind: .folder(folder),
                          title: Self.localizedTitle(folder.title),
-                         thumbnail: images.first.map { thumbnail(for: $0) } ?? .remote(nil),
+                         thumbnail: images.first.map { thumbnail(for: $0) } ?? .downloaded(nil),
                          photoCount: showsPhotoCount ? images.count : nil)
         }
     }
@@ -131,7 +133,11 @@ final class WallpaperPickerViewModel: ObservableObject {
         if let assetName = Wallpaper.ecosiaBundled(withID: image.id)?.bundledAssetName {
             return .bundled(assetName: assetName)
         }
-        return .remote(manager.thumbnailURL(for: image))
+        return .downloaded(WallpaperThumbnail(image))
+    }
+
+    func thumbnailImage(_ thumbnail: WallpaperThumbnail) async -> UIImage? {
+        await manager.thumbnailImage(thumbnail)
     }
 
     /// A manifest title without a bundled translation shows as its raw key.

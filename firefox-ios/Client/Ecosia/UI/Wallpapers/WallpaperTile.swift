@@ -47,13 +47,8 @@ struct WallpaperTile: View {
             } else {
                 theme.tileBackground
             }
-        case .remote(let url):
-            // Cached on disk, so tiles seen once still show offline.
-            EcosiaCachedAsyncImage(url: url) { loaded in
-                loaded.resizable().scaledToFill()
-            } placeholder: {
-                theme.tileBackground
-            }
+        case .downloaded(let thumbnail):
+            DownloadedThumbnail(thumbnail: thumbnail, placeholder: theme.tileBackground)
         case .solid:
             theme.solid
         }
@@ -96,6 +91,29 @@ struct WallpaperTile: View {
     }
 }
 
+/// Shows the placeholder until the thumbnail is read from the device, or downloaded when it's missing.
+private struct DownloadedThumbnail: View {
+    let thumbnail: WallpaperThumbnail?
+    let placeholder: Color
+    @EnvironmentObject private var viewModel: WallpaperPickerViewModel
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true)
+            } else {
+                placeholder
+            }
+        }
+        // Runs again whenever the tile reappears, so a failed download is retried.
+        .task(id: thumbnail) {
+            guard let thumbnail else { return }
+            image = await viewModel.thumbnailImage(thumbnail)
+        }
+    }
+}
+
 #Preview {
     let theme = WallpaperPickerTheme()
     let forest = WallpaperPickerViewModel.Entry(
@@ -109,7 +127,7 @@ struct WallpaperTile: View {
         id: "folder-africa",
         kind: .folder(WallpaperManifestFolder(id: "africa", title: "africa", items: [])),
         title: "Africa",
-        thumbnail: .remote(nil),
+        thumbnail: .downloaded(nil),
         photoCount: 6
     )
     let solid = WallpaperPickerViewModel.Entry(id: "solid", kind: .solid, title: "Solid", thumbnail: .solid, photoCount: nil)

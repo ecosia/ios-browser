@@ -4,25 +4,43 @@
 
 import XCTest
 @testable import Client
+@testable import Ecosia
 
 @MainActor
-final class FirefoxWallpaperStoreTests: XCTestCase {
+final class EcosiaWallpaperDiskStoreTests: XCTestCase {
 
-    private let store = FirefoxWallpaperStore()
+    private let suiteName = "EcosiaWallpaperDiskStoreTests-\(UUID().uuidString)"
+    private lazy var thumbnailsDirectory = FileManager.default.temporaryDirectory
+        .appendingPathComponent(suiteName, isDirectory: true)
+    private lazy var store = EcosiaWallpaperDiskStore(userDefaults: UserDefaults(suiteName: suiteName)!,
+                                                      thumbnailsDirectory: thumbnailsDirectory)
     private let filePaths = WallpaperFilePathProvider(with: FileManager.default)
-    /// Without a portrait or landscape suffix, the name is also the image's folder.
+    /// Without a portrait or landscape suffix, the name is also the image's folder and wallpaper ID.
     private var imageName = ""
 
     override func setUp() {
         super.setUp()
-        imageName = "firefoxWallpaperStoreTests\(UUID().uuidString)"
+        imageName = "ecosiaWallpaperDiskStoreTests\(UUID().uuidString)"
     }
 
     override func tearDown() {
         if let folder = filePaths.folderPath(forKey: imageName) {
             try? FileManager.default.removeItem(at: folder)
         }
+        try? FileManager.default.removeItem(at: thumbnailsDirectory)
+        UserDefaults().removePersistentDomain(forName: suiteName)
         super.tearDown()
+    }
+
+    private func thumbnail(_ id: String, version: Int = 1) -> WallpaperThumbnail {
+        WallpaperThumbnail(WallpaperManifestImage(id: id,
+                                                  title: id,
+                                                  thumbnail: "\(id)/mobile/\(id)_thumbnail.v\(version).webp",
+                                                  phone: WallpaperImageFiles(portrait: "\(id)_phone_portrait.v1.webp")))
+    }
+
+    private func download(_ id: String) -> DownloadedWallpaper {
+        DownloadedWallpaper(wallpaperID: id, files: WallpaperImageFiles(portrait: "\(id)_phone_portrait.v1.webp"))
     }
 
     private var storedData: Data? {
@@ -91,5 +109,63 @@ final class FirefoxWallpaperStoreTests: XCTestCase {
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
         XCTAssertNil(storedData)
+    }
+
+    // MARK: - Downloads
+
+    func test_rememberDownload_putsTheLatestFirstWithoutDuplicates() {
+        store.rememberDownload(download("kenya"))
+        store.rememberDownload(download("spain"))
+
+        store.rememberDownload(download("kenya"))
+
+        XCTAssertEqual(store.downloadedWallpapers, [download("kenya"), download("spain")])
+    }
+
+    func test_removeDownloads_removesTheRecordsAndImagesOfTheOthers() async throws {
+        try store.replaceImages(with: try await store.stageImages([WallpaperImageUpdate(name: imageName, data: Data("image".utf8))]))
+        store.rememberDownload(download(imageName))
+        store.rememberDownload(download("kept"))
+
+        store.removeDownloads(exceptOfWallpaperIDs: ["kept"])
+
+        XCTAssertEqual(store.downloadedWallpapers, [download("kept")])
+        XCTAssertFalse(store.hasImage(named: imageName))
+    }
+
+    func test_removeDownloads_keepsTheRecordsAndImagesOfTheGivenWallpapers() async throws {
+        try store.replaceImages(with: try await store.stageImages([WallpaperImageUpdate(name: imageName, data: Data("image".utf8))]))
+        store.rememberDownload(download(imageName))
+
+        store.removeDownloads(exceptOfWallpaperIDs: [imageName])
+
+        XCTAssertEqual(store.downloadedWallpapers, [download(imageName)])
+        XCTAssertTrue(store.hasImage(named: imageName))
+    }
+
+    // MARK: - Thumbnails
+
+    func test_saveThumbnail_savesItInTheThumbnailsDirectory() async throws {
+        try await store.saveThumbnail(WallpaperFixtures.imageData, for: thumbnail("kenya"))
+
+        XCTAssertTrue(store.hasThumbnail(thumbnail("kenya")))
+        XCTAssertNotNil(store.thumbnailImage(thumbnail("kenya")))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: thumbnailsDirectory.appendingPathComponent("kenya_kenya_thumbnail.v1.webp").path))
+    }
+
+    func test_hasThumbnail_isFalseForANewVersion() async throws {
+        try await store.saveThumbnail(WallpaperFixtures.imageData, for: thumbnail("kenya"))
+
+        XCTAssertFalse(store.hasThumbnail(thumbnail("kenya", version: 2)))
+    }
+
+    func test_removeThumbnails_removesAllButTheGivenThumbnails() async throws {
+        try await store.saveThumbnail(WallpaperFixtures.imageData, for: thumbnail("kenya"))
+        try await store.saveThumbnail(WallpaperFixtures.imageData, for: thumbnail("spain"))
+
+        store.removeThumbnails(exceptOf: [thumbnail("spain")])
+
+        XCTAssertFalse(store.hasThumbnail(thumbnail("kenya")))
+        XCTAssertTrue(store.hasThumbnail(thumbnail("spain")))
     }
 }

@@ -42,7 +42,6 @@ final class WallpaperPickerViewModelTests: XCTestCase {
                                                  now: { [unowned self] in self.now })
         return EcosiaWallpaperManager(remoteSource: remoteSource,
                                       store: store,
-                                      userDefaults: userDefaults,
                                       device: .phone,
                                       now: { [unowned self] in self.now })
     }
@@ -224,7 +223,7 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         XCTAssertEqual(english[String.Key.wallpaperTitleNorthAmerica.rawValue], "North America")
     }
 
-    func test_thumbnail_isBundledForForestAndResolvedAgainstTheManifestURLOtherwise() async throws {
+    func test_thumbnail_isBundledForForestAndDownloadedOtherwise() async throws {
         let (viewModel, _) = await makeLoadedViewModel()
         let abstractNature = try XCTUnwrap(folder("abstract-nature", in: viewModel.rootEntries))
         let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
@@ -233,7 +232,8 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         let spain = viewModel.entries(inFolderWithID: projects.id)[1]
 
         XCTAssertEqual(forest.thumbnail, .bundled(assetName: try XCTUnwrap(Wallpaper.ecosiaForest.bundledAssetName)))
-        XCTAssertEqual(spain.thumbnail, .remote(WallpaperFixtures.url("ecosia-projects/europe/spain/mobile/spain_thumbnail.v1.webp")))
+        guard case .image(let spainImage) = spain.kind else { return XCTFail("Spain isn't an image: \(spain.kind)") }
+        XCTAssertEqual(spain.thumbnail, .downloaded(WallpaperThumbnail(spainImage)))
     }
 }
 

@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Foundation
+import UIKit
 @testable import Client
 
 final class MockEcosiaWallpaperStore: EcosiaWallpaperStore {
@@ -45,7 +46,40 @@ final class MockEcosiaWallpaperStore: EcosiaWallpaperStore {
         images[name] != nil
     }
 
-    func removeImages(exceptOfWallpaperIDs wallpaperIDs: Set<String>) {
+    // MARK: - Downloads
+
+    private(set) var downloadedWallpapers: [DownloadedWallpaper] = []
+
+    func rememberDownload(_ download: DownloadedWallpaper) {
+        downloadedWallpapers = [download] + downloadedWallpapers.filter { $0.wallpaperID != download.wallpaperID }
+    }
+
+    func removeDownloads(exceptOfWallpaperIDs wallpaperIDs: Set<String>) {
+        downloadedWallpapers = downloadedWallpapers.filter { wallpaperIDs.contains($0.wallpaperID) }
         images = images.filter { name, _ in wallpaperIDs.contains { name.hasPrefix($0 + "_") } }
+    }
+
+    // MARK: - Thumbnails
+
+    /// Saved thumbnails by file name.
+    var thumbnails: [String: Data] = [:]
+    var saveThumbnailError: Error?
+
+    func hasThumbnail(_ thumbnail: WallpaperThumbnail) -> Bool {
+        thumbnails[thumbnail.fileName] != nil
+    }
+
+    func thumbnailImage(_ thumbnail: WallpaperThumbnail) -> UIImage? {
+        thumbnails[thumbnail.fileName].flatMap(UIImage.init(data:))
+    }
+
+    func saveThumbnail(_ data: Data, for thumbnail: WallpaperThumbnail) async throws {
+        if let saveThumbnailError { throw saveThumbnailError }
+        thumbnails[thumbnail.fileName] = data
+    }
+
+    func removeThumbnails(exceptOf kept: Set<WallpaperThumbnail>) {
+        let keptFiles = Set(kept.map(\.fileName))
+        thumbnails = thumbnails.filter { keptFiles.contains($0.key) }
     }
 }

@@ -11,7 +11,7 @@ import Redux
 @testable import Client
 
 /// The catalog comes from a saved manifest, so nothing is fetched. Remote thumbnails are on another host than the
-/// manifest, so they have no URL and render as the tile placeholder. Forest is bundled, so its thumbnail is a real image.
+/// manifest, so they can't be downloaded and render as the tile placeholder. Forest is bundled, so its thumbnail is a real image.
 final class NTPWallpaperPickerSnapshotTests: SnapshotBaseTests {
 
     private static let EnglishOnly = [Locale(identifier: "en")]
@@ -94,7 +94,7 @@ private extension NTPWallpaperPickerSnapshotTests {
                                                  session: session,
                                                  userDefaults: userDefaults,
                                                  manifestFileURL: manifestFileURL)
-        let manager = EcosiaWallpaperManager(remoteSource: remoteSource, store: store, userDefaults: userDefaults, device: .phone)
+        let manager = EcosiaWallpaperManager(remoteSource: remoteSource, store: store, device: .phone)
         return WallpaperPickerViewModel(windowUUID: .snapshotTestDefaultUUID,
                                         manager: manager,
                                         dispatchStore: NoopDispatchStore())
