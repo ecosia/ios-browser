@@ -80,8 +80,10 @@ final class NTPImpactGlassBackgroundView: UIView {
     private weak var cachedWallpaperView: WallpaperBackgroundView?
     /// Identifies the latest `loadCurrentWallpaper` call, so an older call that finishes later does not overwrite its result.
     private var latestLoadID = UUID()
-    /// The window size when the blurred image was last loaded, so an iPad rotation or resize reloads it.
+    /// The window size the blurred image was loaded for, so only a window change can trigger an iPad reload.
     private var loadedWindowSize: CGSize?
+    /// The orientation the blurred image was picked for, so a resize that keeps it doesn't reload.
+    private var loadedIsLandscape: Bool?
 
     // MARK: - Public API
 
@@ -113,7 +115,7 @@ final class NTPImpactGlassBackgroundView: UIView {
         super.layoutSubviews()
         liveBlurView.frame = bounds
         tintView.frame = bounds
-        reloadIfWindowSizeChanged()
+        reloadIfOrientationChanged()
         syncImageToWallpaperCoordinates()
     }
 
@@ -155,6 +157,7 @@ final class NTPImpactGlassBackgroundView: UIView {
         let loadID = UUID()
         latestLoadID = loadID
         loadedWindowSize = window?.bounds.size
+        loadedIsLandscape = isLandscape
 
         // Detached so reading the stored image and blurring it stay off the main thread.
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -192,17 +195,21 @@ final class NTPImpactGlassBackgroundView: UIView {
         syncImageToWallpaperCoordinates()
     }
 
-    /// The NTP swaps its iPad image between portrait and landscape when the window changes shape,
+    /// The NTP swaps its iPad image between portrait and landscape when the iPad rotates,
     /// so the tiles reload theirs too. Phones always show the portrait image, so they skip this.
-    private func reloadIfWindowSizeChanged() {
+    private func reloadIfOrientationChanged() {
         guard UIDevice.current.userInterfaceIdiom == .pad else { return }
         guard let windowSize = window?.bounds.size else { return }
         // No size recorded yet, because any load so far ran before the view had a window and used the current orientation.
-        guard let loadedWindowSize else {
+        guard let previousWindowSize = loadedWindowSize else {
             loadedWindowSize = windowSize
             return
         }
-        guard windowSize != loadedWindowSize else { return }
+        // Other layout passes leave the window as it was; the NTP only re-picks its image when the window changes.
+        guard windowSize != previousWindowSize else { return }
+        loadedWindowSize = windowSize
+        // A Split View or Stage Manager resize keeps the orientation, and with it the image.
+        guard UIDevice.current.orientation.isLandscape != loadedIsLandscape else { return }
         loadCurrentWallpaper()
     }
 
