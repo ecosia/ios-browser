@@ -217,6 +217,59 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertNil(manager.downloadedFiles)
     }
 
+    func test_select_pickingTheCurrentWallpaperAgainDoesNotDownload() async throws {
+        let manager = try await managerShowingKenya(device: .tablet)
+
+        try await manager.select(kenyaImage(in: manager))
+
+        XCTAssertEqual(requestCount(for: kenyaTablet.portrait), 1)
+        XCTAssertEqual(requestCount(for: try XCTUnwrap(kenyaTablet.landscape)), 1)
+        XCTAssertEqual(store.setCurrentWallpaperCallCount, 1)
+    }
+
+    func test_select_pickingTheCurrentWallpaperAgainDownloadsMissingImages() async throws {
+        let manager = try await managerShowingKenya(device: .tablet)
+        store.images[kenya.landscapeID] = nil
+
+        try await manager.select(kenyaImage(in: manager))
+
+        XCTAssertEqual(requestCount(for: try XCTUnwrap(kenyaTablet.landscape)), 2)
+        XCTAssertTrue(store.hasImage(named: kenya.landscapeID))
+    }
+
+    func test_select_pickingTheCurrentWallpaperAgainDownloadsANewImageVersion() async throws {
+        let manager = try await managerShowingKenya()
+        let newerFiles = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v3.webp")
+        serveImages(newerFiles)
+
+        try await manager.select(kenyaImage(in: manager, files: newerFiles))
+
+        XCTAssertEqual(requestCount(for: newerFiles.portrait), 1)
+        XCTAssertEqual(manager.downloadedFiles?.files, newerFiles)
+    }
+
+    func test_select_pickingTheCurrentWallpaperDuringAnotherDownloadKeepsTheCurrentOne() async throws {
+        let manager = try await managerShowingKenya()
+        let spain = try XCTUnwrap(manager.catalog.image(withID: "spain"))
+        let kenyaAgain = kenyaImage(in: manager)
+        serveImages(spain.files(for: .phone))
+        let spainPortraitURL = WallpaperFixtures.url(spain.files(for: .phone).portrait)
+        session.onRequest = { @MainActor url in
+            guard url == spainPortraitURL else { return }
+            do {
+                try await manager.select(kenyaAgain)
+            } catch {
+                XCTFail("Picking the current wallpaper again failed: \(error)")
+            }
+        }
+
+        let spainResult = await Task { try await manager.select(spain) }.result
+
+        XCTAssertThrowsError(try spainResult.get()) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertEqual(store.currentWallpaper.id, "kenya")
+        XCTAssertEqual(manager.downloadedFiles?.files, kenyaPhone)
+    }
+
     func test_selectSolid_storesItsOwnID() throws {
         let manager = makeManager()
 
