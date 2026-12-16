@@ -60,6 +60,29 @@ final class FirefoxWallpaperStoreTests: XCTestCase {
         XCTAssertNoThrow(try store.replaceImages(with: staged))
     }
 
+    func test_replaceImages_failedReplacementRestoresThePreviousImages() async throws {
+        try store.replaceImages(with: try await store.stageImages([WallpaperImageUpdate(name: imageName, data: Data("old".utf8))]))
+        var staged = try await store.stageImages([WallpaperImageUpdate(name: imageName, data: Data("new".utf8))])
+        // A staged file that has gone missing makes the second replacement fail; the landscape image shares the portrait's folder.
+        let missingFile = FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID().uuidString)")
+        staged.append(StagedWallpaperImage(name: imageName + WallpaperFilenameIdentifiers.landscape, fileURL: missingFile))
+
+        XCTAssertThrowsError(try store.replaceImages(with: staged))
+
+        XCTAssertEqual(storedData, Data("old".utf8))
+        let folder = try XCTUnwrap(filePaths.folderPath(forKey: imageName))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [imageName])
+    }
+
+    func test_replaceImages_removingAnImageLeavesNoPreviousFile() async throws {
+        try store.replaceImages(with: try await store.stageImages([WallpaperImageUpdate(name: imageName, data: Data("old".utf8))]))
+
+        try store.replaceImages(with: try await store.stageImages([WallpaperImageUpdate(name: imageName, data: nil)]))
+
+        let folder = try XCTUnwrap(filePaths.folderPath(forKey: imageName))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+    }
+
     func test_discardImages_removesTheStagedFiles() async throws {
         let staged = try await store.stageImages([WallpaperImageUpdate(name: imageName, data: Data("new".utf8))])
         let fileURL = try XCTUnwrap(staged.first?.fileURL)

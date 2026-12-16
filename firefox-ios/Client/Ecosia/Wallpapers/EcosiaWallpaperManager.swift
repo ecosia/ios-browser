@@ -101,8 +101,15 @@ final class EcosiaWallpaperManager {
 
         let wallpaper = Wallpaper(id: image.id, textColor: nil, cardColor: nil, logoTextColor: nil)
         let files = image.files(for: device)
-        let images = try await remoteSource.fetchImages(files)
-        let staged = try await store.stageImages(imageUpdates(images, for: wallpaper))
+        let staged: [StagedWallpaperImage]
+        do {
+            let images = try await remoteSource.fetchImages(files)
+            staged = try await store.stageImages(imageUpdates(images, for: wallpaper))
+        } catch {
+            // A pick the user already replaced doesn't report its failure.
+            guard selection == selectionCount else { throw CancellationError() }
+            throw error
+        }
         // The user may have picked another wallpaper, or this one again, while this one downloaded.
         guard selection == selectionCount else {
             store.discardImages(staged)
