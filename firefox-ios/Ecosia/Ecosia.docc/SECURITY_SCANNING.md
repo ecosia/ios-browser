@@ -53,3 +53,4 @@ Some Aikido findings are false positives, so they're ignored in Aikido with a re
 - [#1379](https://github.com/ecosia/ios-browser/pull/1379): fastlane 2.241.1, which also fixed `aws-sdk-core`, `excon` and `jwt`, and removed `httpclient`.
 - [#1381](https://github.com/ecosia/ios-browser/pull/1381): pinned actions, `persist-credentials`, `faraday-http-cache` 2.8.0, the pinned Nimbus script, and the `.aikido` excludes above.
 - `addressable` 2.9.0 → 2.9.1 (CI-only, pulled in by fastlane), the last open Aikido finding after #1381.
+- `dompurify` 3.4.17 → 3.5.0, bundled into the Reader Mode and Summarizer user scripts.
