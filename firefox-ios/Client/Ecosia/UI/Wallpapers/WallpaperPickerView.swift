@@ -44,7 +44,7 @@ struct WallpaperPickerView: View {
     }
 }
 
-private struct WallpaperGridScreen: View {
+struct WallpaperGridScreen: View {
     static let HeaderButtonSize: CGFloat = 44
 
     let title: String
@@ -54,6 +54,12 @@ private struct WallpaperGridScreen: View {
     @EnvironmentObject private var viewModel: WallpaperPickerViewModel
     @SwiftUI.Environment(\.dismiss) private var dismiss
     @State private var theme = WallpaperPickerTheme()
+
+    init(title: String, folderID: String?, onClose: @escaping () -> Void) {
+        self.title = title
+        self.folderID = folderID
+        self.onClose = onClose
+    }
 
     private var isRoot: Bool { folderID == nil }
 

@@ -19,4 +19,7 @@ localization, and asset catalogs; changes to those inputs also run snapshot test
 | NTP search bar | `Client/Ecosia/UI/NTP/SearchBar/**` | `HomepageComponentTests.testNTPSearchBar_resting` | all locales, light + dark |
 | Pinned top site cell | `Client/Ecosia/Frontend/Home/TopSites/**` | `HomepageComponentTests.testTopSiteItemCell_pinned` | en, light + dark |
 | Omnibox upload drawer | `Ecosia/UI/NTP/Upload/**` | `NTPOmniboxUploadDrawerSnapshotTests.testOmniboxUploadDrawerSheet` | all locales, light + dark |
+| Wallpaper picker (top level) | `Client/Ecosia/UI/Wallpapers/**` | `NTPWallpaperPickerSnapshotTests.testWallpaperPicker_topLevel` | en, light + dark |
+| Wallpaper picker (Ecosia Projects folder) | `Client/Ecosia/UI/Wallpapers/**` | `NTPWallpaperPickerSnapshotTests.testWallpaperPicker_ecosiaProjects` | en, light + dark |
+| Wallpaper picker (downloading photo) | `Client/Ecosia/UI/Wallpapers/**` | `NTPWallpaperPickerSnapshotTests.testWallpaperPicker_folderWithADownloadingPhoto` | en, light + dark |
 <!-- snapshot-coverage-map:end -->
