@@ -42,7 +42,7 @@ struct WallpaperThumbnail: Hashable, Sendable {
 }
 
 /// Everything Ecosia saves for wallpapers apart from the manifest: the current wallpaper and full-size images,
-/// in Firefox's storage where the NTP reads them, plus the download records and the picker's thumbnails.
+/// in Firefox's storage where the NTP reads them, plus the download records, the picker's thumbnails and the debug setting.
 @MainActor
 protocol EcosiaWallpaperStore {
     var currentWallpaper: Wallpaper { get }
@@ -68,6 +68,9 @@ protocol EcosiaWallpaperStore {
     /// Writes away from the main actor; a thumbnail is replaced in one step, so it's never half written.
     func saveThumbnail(_ data: Data, for thumbnail: WallpaperThumbnail) async throws
     func removeThumbnails(exceptOf thumbnails: Set<WallpaperThumbnail>)
+
+    var showsDebugAvailabilityFolders: Bool { get }
+    func setShowsDebugAvailabilityFolders(_ isOn: Bool)
 }
 
 /// Firefox's wallpaper storage always uses the standard user defaults and file manager, so only Ecosia's own data
@@ -80,6 +83,7 @@ struct EcosiaWallpaperDiskStore: EcosiaWallpaperStore {
 
     private enum Keys {
         static let DownloadedWallpapers = "ecosia.wallpapers.downloadedWallpapers"
+        static let ShowsDebugAvailabilityFolders = "ecosia.wallpapers.showsDebugAvailabilityFolders"
     }
 
     static var defaultThumbnailsDirectory: URL? {
@@ -244,6 +248,16 @@ struct EcosiaWallpaperDiskStore: EcosiaWallpaperStore {
         for folder in Self.contents(of: directory) where !keptFolders.contains(folder.lastPathComponent) {
             try? FileManager.default.removeItem(at: folder)
         }
+    }
+
+    // MARK: - Debug
+
+    var showsDebugAvailabilityFolders: Bool {
+        userDefaults.bool(forKey: Keys.ShowsDebugAvailabilityFolders)
+    }
+
+    func setShowsDebugAvailabilityFolders(_ isOn: Bool) {
+        userDefaults.set(isOn, forKey: Keys.ShowsDebugAvailabilityFolders)
     }
 
     // MARK: - Thumbnails

@@ -89,7 +89,7 @@ extension AppSettingsTableViewController {
             ToggleDefaultBrowserPromo(settings: self),
             ShowWelcomeScreen(settings: self),
             ToggleImpactIntro(settings: self),
-            ToggleWallpaperRotation(settings: self),
+            ToggleWallpaperAvailabilityFolders(settings: self),
             ChangeSearchCount(settings: self),
             ResetSearchCount(settings: self),
             ResetDefaultBrowserNudgeCard(settings: self),

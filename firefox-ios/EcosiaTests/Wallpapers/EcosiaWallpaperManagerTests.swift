@@ -138,6 +138,18 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertNil(manager.catalog.image(withID: "first-snow"))
     }
 
+    func test_showsDebugAvailabilityFolders_addsAndRemovesTheTestFolders() async {
+        let manager = await loadedManager()
+        let hasDebugFolders = { manager.catalog.items.contains { $0.id.hasPrefix("debug_") } }
+        XCTAssertFalse(hasDebugFolders())
+
+        manager.showsDebugAvailabilityFolders = true
+        XCTAssertTrue(hasDebugFolders())
+
+        manager.showsDebugAvailabilityFolders = false
+        XCTAssertFalse(hasDebugFolders())
+    }
+
     // MARK: - Thumbnails
 
     func test_prefetchThumbnails_savesTheThumbnailsOfTheCatalog() async throws {

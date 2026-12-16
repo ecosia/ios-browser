@@ -35,6 +35,15 @@ final class EcosiaWallpaperManager: ObservableObject {
         refreshCatalog()
     }
 
+    /// Hidden debug setting that adds availability test folders to the catalog.
+    var showsDebugAvailabilityFolders: Bool {
+        get { store.showsDebugAvailabilityFolders }
+        set {
+            store.setShowsDebugAvailabilityFolders(newValue)
+            refreshCatalog()
+        }
+    }
+
     // MARK: - App lifecycle
 
     /// Runs on every app activation: the day may have changed, and the manifest may be over a day old.
@@ -83,7 +92,10 @@ final class EcosiaWallpaperManager: ObservableObject {
             catalog = .empty
             return
         }
-        catalog = WallpaperCatalog(manifest: manifest, date: now())
+        // One date for both, so the test folders are dated around the day the catalog is built for.
+        let date = now()
+        let shownManifest = showsDebugAvailabilityFolders ? manifest.addingDebugAvailabilityFolders(around: date) : manifest
+        catalog = WallpaperCatalog(manifest: shownManifest, date: date)
         removeDownloadsThePickerNoLongerLists()
         store.removeThumbnails(exceptOf: Set(catalogThumbnails))
     }

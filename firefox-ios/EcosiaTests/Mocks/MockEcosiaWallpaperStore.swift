@@ -59,6 +59,14 @@ final class MockEcosiaWallpaperStore: EcosiaWallpaperStore {
         images = images.filter { name, _ in wallpaperIDs.contains { name.hasPrefix($0 + "_") } }
     }
 
+    // MARK: - Debug
+
+    private(set) var showsDebugAvailabilityFolders = false
+
+    func setShowsDebugAvailabilityFolders(_ isOn: Bool) {
+        showsDebugAvailabilityFolders = isOn
+    }
+
     // MARK: - Thumbnails
 
     /// Saved thumbnails by file name.
