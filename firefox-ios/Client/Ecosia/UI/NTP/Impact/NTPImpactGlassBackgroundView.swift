@@ -80,6 +80,8 @@ final class NTPImpactGlassBackgroundView: UIView {
     private weak var cachedWallpaperView: WallpaperBackgroundView?
     /// Identifies the latest `loadCurrentWallpaper` call, so an older call that finishes later does not overwrite its result.
     private var latestLoadID = UUID()
+    /// The window size when the blurred image was last loaded, so an iPad rotation or resize reloads it.
+    private var loadedWindowSize: CGSize?
 
     // MARK: - Public API
 
@@ -111,6 +113,7 @@ final class NTPImpactGlassBackgroundView: UIView {
         super.layoutSubviews()
         liveBlurView.frame = bounds
         tintView.frame = bounds
+        reloadIfWindowSizeChanged()
         syncImageToWallpaperCoordinates()
     }
 
@@ -151,7 +154,9 @@ final class NTPImpactGlassBackgroundView: UIView {
         let radius = Self.blurRadius
         let loadID = UUID()
         latestLoadID = loadID
+        loadedWindowSize = window?.bounds.size
 
+        // Detached so reading the stored image and blurring it stay off the main thread.
         Task.detached(priority: .userInitiated) { [weak self] in
             let configuration = debugConfiguration ?? EcosiaHomepageAdapter.storedConfiguration(isTablet: isTablet)
             let source = isLandscape ? configuration.landscapeImage : configuration.portraitImage
@@ -167,7 +172,11 @@ final class NTPImpactGlassBackgroundView: UIView {
 
             let blurred = source.gaussianBlurred(radius: radius)
             await MainActor.run { [weak self] in
-                guard let blurred else { return }
+                // Without a blur, clear the image rather than keep the previous wallpaper's.
+                guard let blurred else {
+                    self?.clearBlurredImage(loadID: loadID)
+                    return
+                }
                 Self.blurCache.setObject(blurred, forKey: source)
                 self?.apply(blurredImage: blurred, loadID: loadID)
             }
@@ -181,6 +190,20 @@ final class NTPImpactGlassBackgroundView: UIView {
         guard loadID == latestLoadID else { return }
         backgroundImageView.image = blurredImage
         syncImageToWallpaperCoordinates()
+    }
+
+    /// The NTP swaps its iPad image between portrait and landscape when the window changes shape,
+    /// so the tiles reload theirs too. Phones always show the portrait image, so they skip this.
+    private func reloadIfWindowSizeChanged() {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        guard let windowSize = window?.bounds.size else { return }
+        // No size recorded yet, because any load so far ran before the view had a window and used the current orientation.
+        guard let loadedWindowSize else {
+            loadedWindowSize = windowSize
+            return
+        }
+        guard windowSize != loadedWindowSize else { return }
+        loadCurrentWallpaper()
     }
 
     /// Without a wallpaper image, only the live blur and tint show.
@@ -262,7 +285,8 @@ extension NTPImpactGlassBackgroundView: Notifiable {
                 self?.loadCurrentWallpaper()
             }
         case WallpaperRotation.didRotate:
-            // The rotation shows a different image; the cache stays valid because it is keyed by image.
+            // The rotation shows a different image. The cache is kept: it is keyed by image instance,
+            // so it only matches the bundled and debug images, which keep the same instance.
             Task { @MainActor [weak self] in
                 self?.loadCurrentWallpaper()
             }
