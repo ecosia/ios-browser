@@ -54,7 +54,8 @@ extension AppSettingsTableViewController {
 
     func getCustomizationSection() -> [SettingSection] {
         var customizationSettings: [Setting] = [
-            HomepageSettings(settings: self, settingsDelegate: settingsDelegate)
+            HomepageSettings(settings: self, settingsDelegate: settingsDelegate),
+            WallpaperSetting(settings: self)
         ]
 
         /* Ecosia: inactiveTabs / TabsSetting removed in Firefox upgrade; re-add if Nimbus adds flag

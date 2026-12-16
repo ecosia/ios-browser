@@ -149,6 +149,19 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertEqual(manager.downloadedFiles, .init(wallpaperID: "kenya", files: kenyaPhone))
     }
 
+    func test_currentWallpaperID_startsFromTheStoreAndFollowsEachSelection() async throws {
+        store.currentWallpaper = .ecosiaForest
+        let manager = await loadedManager()
+        XCTAssertEqual(manager.currentWallpaperID, "forest")
+
+        serveImages(kenyaPhone)
+        try await manager.select(kenyaImage(in: manager))
+        XCTAssertEqual(manager.currentWallpaperID, "kenya")
+
+        try manager.selectSolid()
+        XCTAssertEqual(manager.currentWallpaperID, EcosiaSolidWallpaper.ID)
+    }
+
     func test_select_ignoresTheManifestLogoTextColor() async throws {
         let manager = try await managerShowingKenya()
 

@@ -7,7 +7,7 @@ import Ecosia
 
 /// Fills Firefox's wallpaper display layer from Ecosia's wallpaper manifest (rules in ecosia/core `wallpapers/README.md`).
 @MainActor
-final class EcosiaWallpaperManager {
+final class EcosiaWallpaperManager: ObservableObject {
     static let shared = EcosiaWallpaperManager()
 
     /// The image files a downloaded current wallpaper was saved from, to spot a new image version.
@@ -20,7 +20,8 @@ final class EcosiaWallpaperManager {
         static let DownloadedFiles = "ecosia.wallpapers.downloadedFiles"
     }
 
-    private(set) var catalog: WallpaperCatalog = .empty
+    @Published private(set) var catalog: WallpaperCatalog = .empty
+    @Published private(set) var currentWallpaperID: String
 
     let device: WallpaperDevice
     private let remoteSource: WallpaperRemoteSource
@@ -41,6 +42,7 @@ final class EcosiaWallpaperManager {
         self.userDefaults = userDefaults
         self.device = device
         self.now = now
+        currentWallpaperID = store.currentWallpaper.id
         refreshCatalog()
     }
 
@@ -93,6 +95,10 @@ final class EcosiaWallpaperManager {
         catalog = WallpaperCatalog(manifest: manifest, date: now())
     }
 
+    func thumbnailURL(for image: WallpaperManifestImage) -> URL? {
+        remoteSource.imageURL(for: image.thumbnail)
+    }
+
     // MARK: - Selecting
 
     /// Throws `CancellationError` when a later pick replaced this one, which callers shouldn't show as a failure.
@@ -141,6 +147,7 @@ final class EcosiaWallpaperManager {
 
     private func setCurrent(_ wallpaper: Wallpaper, downloadedFiles: DownloadedFiles?) throws {
         try store.setCurrentWallpaper(wallpaper)
+        currentWallpaperID = wallpaper.id
         saveDownloadedFiles(downloadedFiles)
         store.removeImagesOfOtherWallpapers()
     }
