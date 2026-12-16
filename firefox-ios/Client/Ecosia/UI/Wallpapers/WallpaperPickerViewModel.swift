@@ -6,6 +6,7 @@ import Combine
 import Common
 import Ecosia
 import Foundation
+import Redux
 
 @MainActor
 final class WallpaperPickerViewModel: ObservableObject {
@@ -43,12 +44,15 @@ final class WallpaperPickerViewModel: ObservableObject {
 
     let windowUUID: WindowUUID
     private let manager: EcosiaWallpaperManager
-    private var catalog: WallpaperCatalog = .empty
+    private let dispatchStore: DispatchStore
     private var cancellables: Set<AnyCancellable> = []
 
-    init(windowUUID: WindowUUID, manager: EcosiaWallpaperManager = .shared) {
+    init(windowUUID: WindowUUID,
+         manager: EcosiaWallpaperManager = .shared,
+         dispatchStore: DispatchStore = store) {
         self.windowUUID = windowUUID
         self.manager = manager
+        self.dispatchStore = dispatchStore
         currentWallpaperID = manager.currentWallpaperID
         manager.$currentWallpaperID
             .sink { [weak self] in self?.currentWallpaperID = $0 }
@@ -56,7 +60,6 @@ final class WallpaperPickerViewModel: ObservableObject {
         manager.$catalog
             .sink { [weak self] catalog in
                 guard let self else { return }
-                self.catalog = catalog
                 rootEntries = makeRootEntries(for: catalog)
             }
             .store(in: &cancellables)
@@ -64,7 +67,7 @@ final class WallpaperPickerViewModel: ObservableObject {
 
     /// Read from the current catalog, so an open folder follows a newer manifest; empty once the folder is gone.
     func entries(inFolderWithID id: String) -> [Entry] {
-        guard let folder = Self.folder(withID: id, in: catalog.items) else { return [] }
+        guard let folder = Self.folder(withID: id, in: manager.catalog.items) else { return [] }
         return folder.items.map { entry(for: $0, showsPhotoCount: true) }
     }
 
@@ -157,7 +160,8 @@ final class WallpaperPickerViewModel: ObservableObject {
                 try await manager.select(image)
                 refreshHomepage()
             } catch is CancellationError {
-                // A later selection replaced this one.
+                // A later selection replaced this one and owns the spinner, even when it picked the same photo.
+                return
             } catch {
                 EcosiaLogger.error("Wallpaper selection failed: \(error.localizedDescription)")
                 failedImageID = image.id
@@ -180,11 +184,12 @@ final class WallpaperPickerViewModel: ObservableObject {
     }
 
     private func refreshHomepage() {
+        // The wallpaper is shared by every window, so every homepage updates. The middleware loads the configuration itself.
         let action = WallpaperAction(
-            wallpaperConfiguration: WallpaperConfiguration(wallpaper: WallpaperManager().currentWallpaper),
-            windowUUID: windowUUID,
+            wallpaperConfiguration: WallpaperConfiguration(),
+            windowUUID: .unavailable,
             actionType: WallpaperActionType.wallpaperSelected
         )
-        store.dispatch(action)
+        dispatchStore.dispatch(action)
     }
 }

@@ -46,7 +46,6 @@ struct WallpaperPickerView: View {
 
 private struct WallpaperGridScreen: View {
     static let HeaderButtonSize: CGFloat = 44
-    static let HeaderGlyphSize: CGFloat = 17
 
     let title: String
     /// `nil` for the first screen, which lists the catalog's top level.
@@ -77,7 +76,7 @@ private struct WallpaperGridScreen: View {
     private var header: some View {
         ZStack {
             Text(title)
-                .font(.headline.weight(.semibold))
+                .font(.ecosia(size: .ecosia.font._1l, weight: .semibold))
                 .foregroundColor(theme.textPrimary)
                 .lineLimit(1)
                 .padding(.horizontal, Self.HeaderButtonSize + .ecosia.space._m)
@@ -98,7 +97,7 @@ private struct WallpaperGridScreen: View {
     private func headerButton(systemName: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: Self.HeaderGlyphSize, weight: .medium))
+                .font(.ecosia(size: .ecosia.font._1l, weight: .medium))
                 .foregroundColor(theme.headerButtonContent)
                 .frame(width: Self.HeaderButtonSize, height: Self.HeaderButtonSize)
                 .background(Circle().fill(theme.headerButtonBackground))
@@ -123,10 +122,10 @@ private struct WallpaperGridScreen: View {
 
     private var loadError: some View {
         VStack(alignment: .leading, spacing: .ecosia.space._2s) {
-            Text(String.localized(.wallpaperLoadErrorTitle))
+            EcosiaText(.wallpaperLoadErrorTitle)
                 .font(.ecosia(size: .ecosia.font._s, weight: .bold))
                 .foregroundColor(theme.error)
-            Text(String.localized(.wallpaperLoadErrorMessage))
+            EcosiaText(.wallpaperLoadErrorMessage)
                 .font(.ecosia(size: .ecosia.font._s))
                 .foregroundColor(theme.textPrimary)
         }

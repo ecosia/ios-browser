@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Common
 import Ecosia
 import SwiftUI
 
@@ -92,4 +93,28 @@ struct WallpaperTile: View {
                 .padding(.ecosia.space._1s)
         }
     }
+}
+
+#Preview {
+    let theme = WallpaperPickerTheme()
+    let forest = WallpaperPickerViewModel.Entry(
+        id: "image-forest",
+        kind: .image(WallpaperPickerViewModel.OfflineImage),
+        title: "Forest",
+        thumbnail: .bundled(assetName: Wallpaper.ecosiaForest.bundledAssetName ?? ""),
+        photoCount: nil
+    )
+    let folder = WallpaperPickerViewModel.Entry(
+        id: "folder-africa",
+        kind: .folder(WallpaperManifestFolder(id: "africa", title: "africa", items: [])),
+        title: "Africa",
+        thumbnail: .remote(nil),
+        photoCount: 6
+    )
+    let solid = WallpaperPickerViewModel.Entry(id: "solid", kind: .solid, title: "Solid", thumbnail: .solid, photoCount: nil)
+    LazyVGrid(columns: WallpaperTile.Columns, spacing: .ecosia.space._m) {
+        ForEach([forest, folder, solid]) { WallpaperTile(entry: $0, theme: theme) }
+    }
+    .padding(.ecosia.space._m)
+    .environmentObject(WallpaperPickerViewModel(windowUUID: WindowUUID()))
 }

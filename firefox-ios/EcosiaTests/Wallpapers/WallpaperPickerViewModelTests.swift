@@ -4,6 +4,7 @@
 
 import Combine
 import Common
+import Redux
 import XCTest
 @testable import Client
 @testable import Ecosia
@@ -13,6 +14,7 @@ final class WallpaperPickerViewModelTests: XCTestCase {
 
     private let session = MockRoutingURLSession()
     private let store = MockEcosiaWallpaperStore()
+    private let dispatchStore = MockWallpaperDispatchStore()
     private let suiteName = "WallpaperPickerViewModelTests-\(UUID().uuidString)"
     private lazy var manifestFileURL = FileManager.default.temporaryDirectory
         .appendingPathComponent(suiteName, isDirectory: true)
@@ -49,7 +51,7 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         session.respond(to: WallpaperFixtures.manifestURL, with: mockManifestData)
         let manager = makeManager()
         await manager.checkForUpdates()
-        return (WallpaperPickerViewModel(windowUUID: .XCTestDefaultUUID, manager: manager), manager)
+        return (WallpaperPickerViewModel(windowUUID: .XCTestDefaultUUID, manager: manager, dispatchStore: dispatchStore), manager)
     }
 
     private func folder(_ id: String, in entries: [WallpaperPickerViewModel.Entry]) -> WallpaperManifestFolder? {
@@ -141,6 +143,50 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.rootEntries.dropLast().contains { viewModel.isSelected($0) })
     }
 
+    func test_selectSolid_updatesTheHomepageOfEveryWindow() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+
+        viewModel.select(try solidEntry(in: viewModel))
+
+        let action = try XCTUnwrap(dispatchStore.dispatchedActions.last as? WallpaperAction)
+        XCTAssertEqual(action.actionType as? WallpaperActionType, .wallpaperSelected)
+        XCTAssertEqual(action.windowUUID, .unavailable)
+    }
+
+    func test_select_pickingTheSamePhotoAgainDuringItsDownloadKeepsTheSpinner() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+        let kenyaPortraitURL = WallpaperFixtures.url("ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v2.webp")
+        session.respond(to: kenyaPortraitURL, with: WallpaperFixtures.imageData)
+        let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
+        let africa = try XCTUnwrap(folder("africa", in: viewModel.entries(inFolderWithID: projects.id)))
+        let kenya = try XCTUnwrap(viewModel.entries(inFolderWithID: africa.id).first)
+        let (secondDownloadGate, openSecondDownload) = AsyncStream.makeStream(of: Void.self)
+        let secondDownloadStarted = expectation(description: "the second download started")
+        session.onRequest = { @MainActor [session] url in
+            guard url == kenyaPortraitURL else { return }
+            if session.requestCount(for: url) == 1 {
+                viewModel.select(kenya)
+            } else {
+                secondDownloadStarted.fulfill()
+                for await _ in secondDownloadGate { break }
+            }
+        }
+        let spinnerCleared = expectation(description: "the spinner was cleared")
+        let observation = viewModel.$downloadingImageID.dropFirst().sink { if $0 == nil { spinnerCleared.fulfill() } }
+
+        viewModel.select(kenya)
+        await fulfillment(of: [secondDownloadStarted], timeout: 1)
+        // The first download has been replaced; give it time to finish before checking the spinner.
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(viewModel.downloadingImageID, "kenya")
+
+        openSecondDownload.yield()
+        await fulfillment(of: [spinnerCleared], timeout: 1)
+        observation.cancel()
+        XCTAssertTrue(viewModel.isSelected(kenya))
+        XCTAssertNil(viewModel.failedImageID)
+    }
+
     func test_select_aFailedDownloadShowsTheErrorAndKeepsTheSelection() async throws {
         let (viewModel, _) = await makeLoadedViewModel()
         let solid = try solidEntry(in: viewModel)
@@ -188,5 +234,13 @@ final class WallpaperPickerViewModelTests: XCTestCase {
 
         XCTAssertEqual(forest.thumbnail, .bundled(assetName: try XCTUnwrap(Wallpaper.ecosiaForest.bundledAssetName)))
         XCTAssertEqual(spain.thumbnail, .remote(WallpaperFixtures.url("ecosia-projects/europe/spain/mobile/spain_thumbnail.v1.webp")))
+    }
+}
+
+private final class MockWallpaperDispatchStore: DispatchStore {
+    private(set) var dispatchedActions: [Action] = []
+
+    func dispatch(_ action: Action) {
+        dispatchedActions.append(action)
     }
 }
