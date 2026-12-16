@@ -5,7 +5,7 @@
 import SwiftUI
 
 /// A view that displays localized text based on a given key.
-struct EcosiaText: View {
+public struct EcosiaText: View {
     /// The key used to retrieve the localized string.
     let key: String.Key
     /// An optional comment that provides additional context for the localization.
@@ -16,12 +16,12 @@ struct EcosiaText: View {
     /// - Parameters:
     ///   - key: The key used to retrieve the localized string.
     ///   - comment: An optional comment that provides additional context for the localization. Default is an empty string.
-    init(_ key: String.Key, comment: String = "") {
+    public init(_ key: String.Key, comment: String = "") {
         self.key = key
         self.comment = comment
     }
 
-    var body: some View {
+    public var body: some View {
         if let parsed = try? AttributedString(markdown: .localized(key)) {
             Text(parsed)
         } else {

@@ -57,10 +57,15 @@ public final class WallpaperRemoteSource {
         return URLSession(configuration: configuration)
     }()
 
-    nonisolated public static var defaultManifestFileURL: URL? {
+    /// Where Ecosia keeps the wallpaper downloads that Firefox doesn't read; the full-size images stay where Firefox's NTP reads them.
+    nonisolated public static var ecosiaDirectoryURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("ecosia-wallpapers", isDirectory: true)
-            .appendingPathComponent(WallpaperManifest.FileName)
+            .appendingPathComponent("ecosia", isDirectory: true)
+            .appendingPathComponent("wallpapers", isDirectory: true)
+    }
+
+    nonisolated public static var defaultManifestFileURL: URL? {
+        ecosiaDirectoryURL?.appendingPathComponent(WallpaperManifest.FileName)
     }
 
     nonisolated public func imageURL(for path: String) -> URL? {
@@ -142,7 +147,8 @@ public final class WallpaperRemoteSource {
         return try await WallpaperImages(portrait: portrait, landscape: landscape)
     }
 
-    nonisolated private func fetchImage(_ path: String) async throws -> Data {
+    /// Fetches an image from the manifest's CDN and checks it decodes, so a broken file is never saved.
+    nonisolated public func fetchImage(_ path: String) async throws -> Data {
         guard let url = imageURL(for: path) else { throw DownloadError.invalidPath(path) }
         let data = try await fetch(url)
         guard UIImage(data: data) != nil else { throw DownloadError.notAnImage(url) }
