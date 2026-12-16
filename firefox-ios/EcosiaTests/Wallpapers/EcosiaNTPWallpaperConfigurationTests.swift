@@ -39,6 +39,14 @@ final class EcosiaNTPWallpaperConfigurationTests: XCTestCase {
         XCTAssertTrue(configuration.hasImage)
     }
 
+    func test_storedEcosiaDefault_showsForestUnderForestsID() {
+        let configuration = EcosiaHomepageAdapter.configuration(for: .ecosiaDefault, isTablet: false, storedImage: { _ in nil })
+
+        XCTAssertEqual(configuration.id, Wallpaper.ecosiaForest.id)
+        XCTAssertNotNil(configuration.portraitImage)
+        XCTAssertTrue(configuration.hasImage)
+    }
+
     func test_phone_showsThePortraitImageInLandscape() {
         let configuration = EcosiaHomepageAdapter.configuration(for: kenya, isTablet: false, storedImage: storedImage)
 

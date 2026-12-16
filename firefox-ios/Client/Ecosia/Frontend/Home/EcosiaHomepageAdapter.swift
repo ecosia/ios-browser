@@ -192,8 +192,9 @@ final class EcosiaHomepageAdapter {
         if wallpaper.id == EcosiaSolidWallpaper.ID {
             return solidConfiguration
         }
-        if wallpaper.bundledAssetName != nil {
-            return configuration(forBundled: wallpaper)
+        // Bundled wallpapers are found by manifest ID, so a stored Firefox `ecosia-default` shows as Forest under Forest's ID.
+        if let bundled = Wallpaper.ecosiaBundled(withID: wallpaper.id) {
+            return configuration(forBundled: bundled)
         }
         // Forest shows while downloaded images are missing, until the wallpaper manager downloads them again.
         guard let portraitImage = storedImage(wallpaper.portraitID) else {
