@@ -99,6 +99,12 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         manager.catalog.image(withID: "kenya")!
     }
 
+    /// Kenya as a newer manifest would list it, with `files` on both phones and tablets.
+    private func kenyaImage(in manager: EcosiaWallpaperManager, files: WallpaperImageFiles) -> WallpaperManifestImage {
+        let kenya = kenyaImage(in: manager)
+        return WallpaperManifestImage(id: kenya.id, title: kenya.title, thumbnail: kenya.thumbnail, phone: files, tablet: files)
+    }
+
     // MARK: - Manifest
 
     func test_checkForUpdates_buildsTheCatalog() async {
@@ -173,6 +179,34 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertFalse(store.hasImage(named: kenya.portraitID))
     }
 
+    func test_select_failedImageWriteKeepsThePreviousImages() async throws {
+        let manager = try await managerShowingKenya(device: .tablet)
+        let previousImages = store.images
+        let newerFiles = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_tablet_portrait.v2.webp",
+                                             landscape: "ecosia-projects/africa/kenya/mobile/kenya_tablet_landscape.v2.webp")
+        serveImages(newerFiles)
+        store.stageImagesError = CocoaError(.fileWriteOutOfSpace)
+
+        do {
+            try await manager.select(kenyaImage(in: manager, files: newerFiles))
+            XCTFail("Expected the failed write to fail the selection")
+        } catch {}
+
+        XCTAssertEqual(store.images, previousImages)
+        XCTAssertEqual(manager.downloadedFiles?.files, kenyaTablet)
+    }
+
+    func test_select_versionWithoutALandscapeImageRemovesThePreviousOne() async throws {
+        let manager = try await managerShowingKenya(device: .tablet)
+        let portraitOnly = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_tablet_portrait.v2.webp")
+        serveImages(portraitOnly)
+
+        try await manager.select(kenyaImage(in: manager, files: portraitOnly))
+
+        XCTAssertTrue(store.hasImage(named: kenya.portraitID))
+        XCTAssertFalse(store.hasImage(named: kenya.landscapeID))
+    }
+
     func test_select_bundledWallpaperDoesNotDownload() async throws {
         let manager = await loadedManager()
 
@@ -219,13 +253,14 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         XCTAssertEqual(store.currentWallpaper.id, EcosiaSolidWallpaper.ID)
         XCTAssertFalse(store.hasImage(named: kenya.portraitID))
         XCTAssertNil(manager.downloadedFiles)
+        XCTAssertTrue(store.stagedImages.isEmpty)
     }
 
     func test_select_pickingTheSameWallpaperAgainDuringADownloadKeepsTheLaterImages() async throws {
         let manager = await loadedManager()
         let olderKenya = kenyaImage(in: manager)
         let newerFiles = WallpaperImageFiles(portrait: "ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v3.webp")
-        let newerKenya = WallpaperManifestImage(id: olderKenya.id, title: olderKenya.title, thumbnail: olderKenya.thumbnail, phone: newerFiles)
+        let newerKenya = kenyaImage(in: manager, files: newerFiles)
         serveImages(kenyaPhone)
         serveImages(newerFiles)
         let olderPortraitURL = WallpaperFixtures.url(kenyaPhone.portrait)
@@ -242,6 +277,7 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
 
         XCTAssertThrowsError(try olderResult.get())
         XCTAssertEqual(manager.downloadedFiles?.files, newerFiles)
+        XCTAssertTrue(store.stagedImages.isEmpty)
     }
 
     // MARK: - Downloaded images
@@ -316,7 +352,7 @@ final class EcosiaWallpaperManagerTests: XCTestCase {
         let manager = try await managerShowingKenya(device: .tablet)
         expireManifest(serving: emptyManifestData)
         await manager.checkForUpdates()
-        try store.removeImage(named: kenya.landscapeID)
+        store.images[kenya.landscapeID] = nil
 
         await manager.refreshDownloadedImages()
 

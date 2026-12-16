@@ -9,6 +9,8 @@ final class MockEcosiaWallpaperStore: EcosiaWallpaperStore {
     var currentWallpaper: Wallpaper = .baseWallpaper
     var hasStoredWallpaper = false
     var images: [String: Data] = [:]
+    var stageImagesError: Error?
+    private(set) var stagedImages: [URL: Data] = [:]
     private(set) var setCurrentWallpaperCallCount = 0
 
     func setCurrentWallpaper(_ wallpaper: Wallpaper) throws {
@@ -17,16 +19,30 @@ final class MockEcosiaWallpaperStore: EcosiaWallpaperStore {
         setCurrentWallpaperCallCount += 1
     }
 
-    func writeImage(_ data: Data, named name: String) throws {
-        images[name] = data
+    func stageImages(_ updates: [WallpaperImageUpdate]) async throws -> [StagedWallpaperImage] {
+        if let stageImagesError { throw stageImagesError }
+        return updates.map { update in
+            guard let data = update.data else { return StagedWallpaperImage(name: update.name, fileURL: nil) }
+            let fileURL = URL(fileURLWithPath: "/staged/\(UUID().uuidString)")
+            stagedImages[fileURL] = data
+            return StagedWallpaperImage(name: update.name, fileURL: fileURL)
+        }
+    }
+
+    func replaceImages(with staged: [StagedWallpaperImage]) throws {
+        for image in staged {
+            images[image.name] = image.fileURL.flatMap { stagedImages.removeValue(forKey: $0) }
+        }
+    }
+
+    func discardImages(_ staged: [StagedWallpaperImage]) {
+        for fileURL in staged.compactMap(\.fileURL) {
+            stagedImages[fileURL] = nil
+        }
     }
 
     func hasImage(named name: String) -> Bool {
         images[name] != nil
-    }
-
-    func removeImage(named name: String) throws {
-        images[name] = nil
     }
 
     func removeImagesOfOtherWallpapers() {
