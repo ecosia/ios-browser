@@ -11,8 +11,10 @@ extension WallpaperManifest {
     func addingDebugAvailabilityFolders(around date: Date, timeZone: TimeZone = .current) -> WallpaperManifest {
         guard let sample = items.images.first else { return self }
 
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
         let day: (Int) -> WallpaperDay = { offset in
-            let shifted = Calendar(identifier: .gregorian).date(byAdding: .day, value: offset, to: date) ?? date
+            let shifted = calendar.date(byAdding: .day, value: offset, to: date) ?? date
             return WallpaperDay(shifted, timeZone: timeZone)
         }
         let cases: [(name: String, available: WallpaperAvailability)] = [

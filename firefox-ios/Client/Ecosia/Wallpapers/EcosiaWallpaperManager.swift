@@ -100,8 +100,10 @@ final class EcosiaWallpaperManager {
             catalog = .empty
             return
         }
-        let shownManifest = showsDebugAvailabilityFolders ? manifest.addingDebugAvailabilityFolders(around: now()) : manifest
-        catalog = WallpaperCatalog(manifest: shownManifest, date: now())
+        // One date for both, so the test folders are dated around the day the catalog is built for.
+        let date = now()
+        let shownManifest = showsDebugAvailabilityFolders ? manifest.addingDebugAvailabilityFolders(around: date) : manifest
+        catalog = WallpaperCatalog(manifest: shownManifest, date: date)
     }
 
     // MARK: - Selecting
