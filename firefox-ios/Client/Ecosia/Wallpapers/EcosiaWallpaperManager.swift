@@ -27,6 +27,7 @@ final class EcosiaWallpaperManager {
     private let store: EcosiaWallpaperStore
     private let userDefaults: UserDefaults
     private let now: () -> Date
+    private var downloadedImagesRefresh: Task<Void, Never>?
     /// Counts the user's picks, so a download can tell that a later pick, even of the same wallpaper, replaced it.
     private var selectionCount = 0
 
@@ -49,7 +50,10 @@ final class EcosiaWallpaperManager {
     func applicationDidBecomeActive() {
         saveDefaultWallpaperIfNeeded()
         refreshCatalog()
-        Task { await checkForUpdates() }
+        Task {
+            await refreshDownloadedImages()
+            await checkForUpdates()
+        }
     }
 
     func saveDefaultWallpaperIfNeeded() {
@@ -78,6 +82,7 @@ final class EcosiaWallpaperManager {
     func checkForUpdates() async {
         guard await remoteSource.updateManifestIfOutdated() else { return }
         refreshCatalog()
+        await refreshDownloadedImages()
     }
 
     private func refreshCatalog() {
@@ -141,6 +146,58 @@ final class EcosiaWallpaperManager {
     }
 
     // MARK: - Downloaded images
+
+    /// Downloads a new image version of the current wallpaper, which shows from the next NTP, or falls back to the default when its images are gone.
+    func refreshDownloadedImages() async {
+        // Refreshes run one after another, each with the catalog as it is when it starts.
+        let previousRefresh = downloadedImagesRefresh
+        let refresh = Task {
+            await previousRefresh?.value
+            await refreshCurrentWallpaperImages()
+        }
+        downloadedImagesRefresh = refresh
+        await refresh.value
+    }
+
+    private func refreshCurrentWallpaperImages() async {
+        let current = store.currentWallpaper
+        // Bundled and solid wallpapers have nothing to download.
+        guard downloadedFiles?.wallpaperID == current.id else { return }
+
+        guard let image = catalog.image(withID: current.id) else {
+            fallBackToDefaultIfNTPCannotShow(current)
+            return
+        }
+
+        let files = image.files(for: device)
+        guard !isShowing(current, savedFrom: files) else { return }
+
+        let selection = selectionCount
+        do {
+            let images = try await remoteSource.fetchImages(files)
+            let staged = try await store.stageImages(imageUpdates(images, for: current))
+            // The user may have picked another wallpaper, or this one again with newer images, while this one downloaded.
+            guard selection == selectionCount else {
+                store.discardImages(staged)
+                return
+            }
+            try store.replaceImages(with: staged)
+            saveDownloadedFiles(DownloadedFiles(wallpaperID: current.id, files: files))
+        } catch {
+            EcosiaLogger.error("Wallpaper image update failed; keeping the last good images: \(error.localizedDescription)")
+        }
+    }
+
+    /// A removed or expired wallpaper keeps showing as long as the NTP can show it, which needs only the portrait image.
+    private func fallBackToDefaultIfNTPCannotShow(_ wallpaper: Wallpaper) {
+        guard !store.hasImage(named: wallpaper.portraitID) else { return }
+
+        do {
+            try setCurrent(.ecosiaForest, downloadedFiles: nil)
+        } catch {
+            EcosiaLogger.error("Falling back to the default wallpaper failed: \(error.localizedDescription)")
+        }
+    }
 
     private func hasImages(of wallpaper: Wallpaper, savedFrom files: WallpaperImageFiles) -> Bool {
         guard store.hasImage(named: wallpaper.portraitID) else { return false }
