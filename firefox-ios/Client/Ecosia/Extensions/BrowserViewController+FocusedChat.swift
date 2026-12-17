@@ -38,10 +38,8 @@ final class FocusedChatChrome {
     /// glass can appear and disappear with focused chat.
     let controlsGroup: UIVisualEffectView = .build()
     let closeButton: UIButton = .build()
-    /// Opens a native menu with the way to tabs, a new tab, search and the app menu.
+    /// Opens a native menu with the way to tabs, a new tab and the app menu.
     let moreButton: UIButton = .build()
-    /// Keeps the bars up from the moment search is picked until overlay mode starts.
-    var isStartingSearch = false
     /// A back swipe from the screen edge, for when the web view has no page to go back to.
     let edgeSwipe = FocusedChatEdgeSwipe()
     let statusBarStrip: UIView = .build()
@@ -99,6 +97,16 @@ final class FocusedChatChrome {
             : (inverse, primary)
     }
 
+    /// Shows or hides the pill's glass. It appears and disappears through its effect, since fading an effect view
+    /// breaks how it draws. Glass ignores the layer's corner radius and loses any other shape once a press or the
+    /// menu reshapes it, so the capsule is its corner configuration, set with the effect.
+    func showControlsGlass(_ isShown: Bool) {
+        controlsGroup.effect = isShown ? Self.controlsEffect : nil
+        if #available(iOS 26.0, *) {
+            controlsGroup.cornerConfiguration = .capsule()
+        }
+    }
+
     /// The glass of the pill, or a blur before iOS 26.
     static var controlsEffect: UIVisualEffect {
         if #available(iOS 26.0, *) {
@@ -154,9 +162,9 @@ final class FocusedChatTransition {
         direction == .entering ? UX.maximumHoldWhenEntering : UX.maximumHoldWhenLeaving
     }
 
-    /// Only a page load in the same tab is carried; a tab switch, a variant change or search starts at once.
-    static func carries(animated: Bool, isSameTab: Bool, isStartingSearch: Bool, isPageLoading: Bool) -> Bool {
-        animated && isSameTab && !isStartingSearch && isPageLoading
+    /// Only a page load in the same tab is carried; a tab switch or a variant change starts at once.
+    static func carries(animated: Bool, isSameTab: Bool, isPageLoading: Bool) -> Bool {
+        animated && isSameTab && isPageLoading
     }
 }
 
@@ -446,14 +454,12 @@ extension BrowserViewController {
         let selectedWebView = selectedTab?.webView
         let shouldApply = selectedTab?.ecosiaIsFocusedChat == true
             && !addressToolbarContainer.inOverlayMode
-            && !chrome.isStartingSearch
         guard shouldApply != chrome.isApplied else {
             if shouldApply { observePageBackground(of: selectedWebView, chrome: chrome) }
             return
         }
         let isCarried = FocusedChatTransition.carries(animated: animated,
                                                       isSameTab: isSameTab,
-                                                      isStartingSearch: chrome.isStartingSearch,
                                                       isPageLoading: selectedWebView?.isLoading == true)
             && beginFocusedChatTransition(shouldApply ? .entering : .leaving, chrome: chrome)
         if !isCarried {
@@ -627,30 +633,11 @@ extension BrowserViewController {
                 let isPrivate = self.tabManager.selectedTab?.isPrivate ?? false
                 self.openBlankNewTab(focusLocationField: false, isPrivate: isPrivate)
             },
-            UIAction(title: String.localized(.search),
-                     image: UIImage.templateImageNamed(StandardImageIdentifiers.Large.search)) { [weak self] _ in
-                self?.focusedChatStartSearch()
-            },
             UIAction(title: String.LegacyAppMenu.Toolbar.MenuButtonAccessibilityLabel,
                      image: UIImage.templateImageNamed("elipsis")) { [weak self] _ in
                 self?.didTapOnMenu(button: nil)
             },
         ])
-    }
-
-    /// Brings the bars back and starts editing the address, as tapping the address bar would. Leaving overlay
-    /// mode without loading anything returns to focused chat through `ecosiaUpdateAddressToolbarVisibility`.
-    private func focusedChatStartSearch() {
-        let chrome = ecosiaFocusedChat
-        chrome.isStartingSearch = true
-        ecosiaUpdateFocusedChat()
-        store.dispatch(ToolbarAction(windowUUID: windowUUID, actionType: ToolbarActionType.didStartEditingUrl))
-        // From here overlay mode keeps the bars up; if it didn't start, focused chat comes back
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.ecosiaFocusedChat.isStartingSearch = false
-            self.ecosiaUpdateFocusedChat()
-        }
     }
 
     // MARK: - Transition
@@ -787,10 +774,10 @@ extension BrowserViewController {
         let safeArea = view.safeAreaLayoutGuide
         let size = FocusedChatChrome.UX.controlSize
         let group = chrome.controlsGroup
-        group.layer.cornerRadius = size / 2
-        group.layer.cornerCurve = .continuous
         if #unavailable(iOS 26.0) {
-            // A blur only takes the rounded corners when clipped; glass draws its own shape
+            // A blur only takes the rounded corners when clipped; glass gets its shape with its effect
+            group.layer.cornerRadius = size / 2
+            group.layer.cornerCurve = .continuous
             group.clipsToBounds = true
         }
         group.isHidden = true
@@ -1012,8 +999,7 @@ extension BrowserViewController {
             if chrome.homeIndicatorSpacer.isHidden == isApplied {
                 chrome.homeIndicatorSpacer.isHidden = !isApplied
             }
-            // Glass appears and disappears through its effect: fading an effect view breaks how it draws
-            chrome.controlsGroup.effect = isApplied ? FocusedChatChrome.controlsEffect : nil
+            chrome.showControlsGlass(isApplied)
             chrome.controls.forEach { $0.alpha = isApplied ? 1 : 0 }
             self.view.layoutIfNeeded()
         }

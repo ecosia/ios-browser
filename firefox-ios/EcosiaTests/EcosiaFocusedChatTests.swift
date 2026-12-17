@@ -142,35 +142,24 @@ final class EcosiaFocusedChatTests: XCTestCase {
     func testAPageLoadInTheSameTabIsCarried() {
         XCTAssertTrue(FocusedChatTransition.carries(animated: true,
                                                     isSameTab: true,
-                                                    isStartingSearch: false,
                                                     isPageLoading: true))
     }
 
     func testATabSwitchIsNotCarried() {
         XCTAssertFalse(FocusedChatTransition.carries(animated: true,
                                                      isSameTab: false,
-                                                     isStartingSearch: false,
-                                                     isPageLoading: true))
-    }
-
-    func testStartingSearchIsNotCarried() {
-        XCTAssertFalse(FocusedChatTransition.carries(animated: true,
-                                                     isSameTab: true,
-                                                     isStartingSearch: true,
                                                      isPageLoading: true))
     }
 
     func testAChangeWithoutAPageLoadIsNotCarried() {
         XCTAssertFalse(FocusedChatTransition.carries(animated: true,
                                                      isSameTab: true,
-                                                     isStartingSearch: false,
                                                      isPageLoading: false))
     }
 
     func testAnInstantChangeIsNotCarried() {
         XCTAssertFalse(FocusedChatTransition.carries(animated: false,
                                                      isSameTab: true,
-                                                     isStartingSearch: false,
                                                      isPageLoading: true))
     }
 
