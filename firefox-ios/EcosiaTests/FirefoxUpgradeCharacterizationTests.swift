@@ -120,11 +120,12 @@ final class FirefoxUpgradeCharacterizationTests: XCTestCase {
 
     // MARK: - 3. NTP impact counter
 
-    /// Counter values are formatted with a forced "," grouping separator and an explicit currency symbol,
-    /// so the rendered figures are stable regardless of device locale.
-    func testImpactCounterFormatsValuesWithStableGroupingAndCurrencySymbol() {
-        let treesTitle = ClimateImpactInfo.totalTrees(value: 1234).title
-        let investedTitle = ClimateImpactInfo.totalInvested(value: 1234).title
+    /// Counter values are grouped in the app language's number format, and only the invested counter shows
+    /// the euro symbol. English pins the format, so the expected figures don't depend on the device.
+    func testImpactCounterFormatsValuesWithGroupingAndCurrencySymbol() {
+        let english = Locale.ecosiaNumberFormat(appLanguage: "en")
+        let treesTitle = ClimateImpactInfo.totalTrees(value: 1234).title(numberFormat: english)
+        let investedTitle = ClimateImpactInfo.totalInvested(value: 1234).title(numberFormat: english)
 
         XCTAssertTrue(treesTitle.contains("1,234"), "Got \(treesTitle)")
         XCTAssertFalse(treesTitle.contains("€"), "The tree counter must not render a currency symbol")

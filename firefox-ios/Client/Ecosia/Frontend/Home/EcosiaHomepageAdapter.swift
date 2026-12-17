@@ -171,53 +171,51 @@ final class EcosiaHomepageAdapter {
 
     /// Provides the wallpaper configuration for the NTP background
     func getNTPBackgroundConfiguration() -> WallpaperConfiguration {
-        if let debugConfiguration = DebugWallpaperRotation.currentConfiguration() {
-            return debugConfiguration
+        Self.storedConfiguration(isTablet: UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
+    /// Nonisolated so the impact tiles can read the stored images off the main thread.
+    nonisolated static func storedConfiguration(isTablet: Bool) -> WallpaperConfiguration {
+        let storageUtility = WallpaperStorageUtility()
+        return configuration(for: WallpaperManager().currentWallpaper,
+                             isTablet: isTablet,
+                             storedImage: { try? storageUtility.fetchImageNamed($0) })
+    }
+
+    nonisolated static func configuration(for wallpaper: Wallpaper,
+                                          isTablet: Bool,
+                                          storedImage: (String) -> UIImage?) -> WallpaperConfiguration {
+        if wallpaper.id == EcosiaSolidWallpaper.ID {
+            return solidConfiguration
         }
-
-        let wallpaperManager = WallpaperManager()
-        let currentWallpaper = wallpaperManager.currentWallpaper
-
-        var portraitImage: UIImage?
-        var landscapeImage: UIImage?
-
-        // Try to load bundled asset first if available
-        if let bundledAssetName = currentWallpaper.bundledAssetName {
-            portraitImage = UIImage(named: bundledAssetName)
-            landscapeImage = UIImage(named: bundledAssetName)
+        // Bundled wallpapers are found by manifest ID, so a stored Firefox `ecosia-default` shows as Forest under Forest's ID.
+        if let bundled = Wallpaper.ecosiaBundled(withID: wallpaper.id) {
+            return configuration(forBundled: bundled)
         }
-
-        // If no bundled asset, try to load downloaded images
-        if portraitImage == nil || landscapeImage == nil {
-            let storageUtility = WallpaperStorageUtility()
-            portraitImage = try? storageUtility.fetchImageNamed(
-                currentWallpaper.fileName(for: .current(isLandscape: false))
-            )
-            landscapeImage = try? storageUtility.fetchImageNamed(
-                currentWallpaper.fileName(for: .current(isLandscape: true))
-            )
+        // Forest shows while downloaded images are missing, until the wallpaper manager downloads them again.
+        guard let portraitImage = storedImage(wallpaper.portraitID) else {
+            return configuration(forBundled: .ecosiaForest)
         }
-
-        // Fallback to default bundled background if nothing loaded
-        if portraitImage == nil {
-            // Ecosia: load from Ecosia framework bundle where the asset now lives
-            portraitImage = .ecosia(named: "ntpBackground")
-            landscapeImage = .ecosia(named: "ntpBackground")
-        }
-
+        // Phones never use a landscape image; tablets fall back to portrait when the wallpaper has none.
+        let landscapeImage = isTablet ? (storedImage(wallpaper.landscapeID) ?? portraitImage) : portraitImage
         return WallpaperConfiguration(
-            id: currentWallpaper.id,
+            id: wallpaper.id,
             landscapeImage: landscapeImage,
             portraitImage: portraitImage,
-            textColor: currentWallpaper.textColor,
-            cardColor: currentWallpaper.cardColor,
-            logoTextColor: currentWallpaper.logoTextColor,
-            hasImage: portraitImage != nil || landscapeImage != nil
+            textColor: wallpaper.textColor,
+            cardColor: wallpaper.cardColor,
+            logoTextColor: wallpaper.logoTextColor,
+            hasImage: true
         )
     }
 
+    /// Solid has no image, so the NTP shows its decorative background colour with the plain-background header and no fade.
+    nonisolated static var solidConfiguration: WallpaperConfiguration {
+        WallpaperConfiguration(id: EcosiaSolidWallpaper.ID, hasImage: false)
+    }
+
     /// A wallpaper without a bundled image, or whose image fails to load, shows the plain background.
-    static func configuration(forBundled wallpaper: Wallpaper) -> WallpaperConfiguration {
+    nonisolated static func configuration(forBundled wallpaper: Wallpaper) -> WallpaperConfiguration {
         guard let assetName = wallpaper.bundledAssetName,
               let image = UIImage.ecosia(named: assetName) else {
             return WallpaperConfiguration(hasImage: false)
@@ -231,18 +229,6 @@ final class EcosiaHomepageAdapter {
             logoTextColor: wallpaper.logoTextColor,
             hasImage: true
         )
-    }
-}
-
-extension WallpaperImageType {
-    /// The image for this device's idiom in the given orientation.
-    @MainActor
-    static func current(isLandscape: Bool,
-                        idiom: UIUserInterfaceIdiom = UIDevice.current.userInterfaceIdiom) -> WallpaperImageType {
-        if idiom == .pad {
-            return isLandscape ? .iPadLandscape : .iPadPortrait
-        }
-        return isLandscape ? .iPhoneLandscape : .iPhonePortrait
     }
 }
 
@@ -265,4 +251,10 @@ extension WallpaperConfiguration {
                   logoTextColor: logoTextColor,
                   hasImage: hasImage)
     }
+
+    /// The portrait image, which Ecosia sets for iPhone and iPad alike.
+    var portraitImage: UIImage? { iPhonePortraitImage }
+
+    /// The landscape image, which Ecosia sets for iPhone and iPad alike.
+    var landscapeImage: UIImage? { iPhoneLandscapeImage }
 }

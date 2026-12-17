@@ -78,6 +78,12 @@ final class NTPImpactGlassBackgroundView: UIView {
 
     private var scrollViewObservation: NSKeyValueObservation?
     private weak var cachedWallpaperView: WallpaperBackgroundView?
+    /// Identifies the latest `loadCurrentWallpaper` call, so an older call that finishes later does not overwrite its result.
+    private var latestLoadID = UUID()
+    /// The window size the blurred image was loaded for, so only a window change can trigger an iPad reload.
+    private var loadedWindowSize: CGSize?
+    /// The orientation the blurred image was picked for, so a resize that keeps it doesn't reload.
+    private var loadedIsLandscape: Bool?
 
     // MARK: - Public API
 
@@ -109,6 +115,7 @@ final class NTPImpactGlassBackgroundView: UIView {
         super.layoutSubviews()
         liveBlurView.frame = bounds
         tintView.frame = bounds
+        reloadIfOrientationChanged()
         syncImageToWallpaperCoordinates()
     }
 
@@ -139,36 +146,77 @@ final class NTPImpactGlassBackgroundView: UIView {
 
     // MARK: - Public API
 
-    /// Fetches the current wallpaper from `WallpaperManager`, blurs it at 24 px (cached),
-    /// and updates the view. Safe to call every time `applyTheme` runs.
+    /// Blurs the image the NTP shows behind the tiles at 24 px (cached) and updates the view.
+    /// Safe to call every time `applyTheme` runs.
     func loadCurrentWallpaper() {
-        let wallpaper = WallpaperManager().currentWallpaper
-        let imageType = WallpaperImageType.current(isLandscape: UIDevice.current.orientation.isLandscape)
+        let isTablet = UIDevice.current.userInterfaceIdiom == .pad
+        // Matches `WallpaperBackgroundView`, which picks the image by device orientation.
+        let isLandscape = UIDevice.current.orientation.isLandscape
         let radius = Self.blurRadius
+        let loadID = UUID()
+        latestLoadID = loadID
+        loadedWindowSize = window?.bounds.size
+        loadedIsLandscape = isLandscape
 
+        // Detached so reading the stored image and blurring it stay off the main thread.
         Task.detached(priority: .userInitiated) { [weak self] in
-            let source: UIImage? = wallpaper.image(for: imageType)
-            guard let source else { return }
+            let configuration = EcosiaHomepageAdapter.storedConfiguration(isTablet: isTablet)
+            let source = isLandscape ? configuration.landscapeImage : configuration.portraitImage
+            guard let source else {
+                await MainActor.run { [weak self] in self?.clearBlurredImage(loadID: loadID) }
+                return
+            }
 
             if let cached = await MainActor.run(body: { Self.blurCache.object(forKey: source) }) {
-                await MainActor.run { [weak self] in self?.apply(blurredImage: cached) }
+                await MainActor.run { [weak self] in self?.apply(blurredImage: cached, loadID: loadID) }
                 return
             }
 
             let blurred = source.gaussianBlurred(radius: radius)
             await MainActor.run { [weak self] in
-                guard let blurred else { return }
+                // Without a blur, clear the image rather than keep the previous wallpaper's.
+                guard let blurred else {
+                    self?.clearBlurredImage(loadID: loadID)
+                    return
+                }
                 Self.blurCache.setObject(blurred, forKey: source)
-                self?.apply(blurredImage: blurred)
+                self?.apply(blurredImage: blurred, loadID: loadID)
             }
         }
     }
 
     // MARK: - Private
 
-    private func apply(blurredImage: UIImage) {
+    private func apply(blurredImage: UIImage, loadID: UUID) {
+        // A newer load has started; its result wins.
+        guard loadID == latestLoadID else { return }
         backgroundImageView.image = blurredImage
         syncImageToWallpaperCoordinates()
+    }
+
+    /// The NTP swaps its iPad image between portrait and landscape when the iPad rotates,
+    /// so the tiles reload theirs too. Phones always show the portrait image, so they skip this.
+    private func reloadIfOrientationChanged() {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        guard let windowSize = window?.bounds.size else { return }
+        // No size recorded yet, because any load so far ran before the view had a window and used the current orientation.
+        guard let previousWindowSize = loadedWindowSize else {
+            loadedWindowSize = windowSize
+            return
+        }
+        // Other layout passes leave the window as it was; the NTP only re-picks its image when the window changes.
+        guard windowSize != previousWindowSize else { return }
+        loadedWindowSize = windowSize
+        // A Split View or Stage Manager resize keeps the orientation, and with it the image.
+        guard UIDevice.current.orientation.isLandscape != loadedIsLandscape else { return }
+        loadCurrentWallpaper()
+    }
+
+    /// Without a wallpaper image, only the live blur and tint show.
+    private func clearBlurredImage(loadID: UUID) {
+        // A newer load has started; its result wins.
+        guard loadID == latestLoadID else { return }
+        backgroundImageView.image = nil
     }
 
     /// Shifts the inner image so the visible portion aligns with the wallpaper behind the row.
@@ -235,11 +283,15 @@ final class NTPImpactGlassBackgroundView: UIView {
 
 extension NTPImpactGlassBackgroundView: Notifiable {
     nonisolated func handleNotifications(_ notification: Notification) {
-        guard notification.name == .WallpaperDidChange else { return }
-        Task { @MainActor [weak self] in
-            Self.blurCache.removeAllObjects()
-            self?.cachedWallpaperView = nil
-            self?.loadCurrentWallpaper()
+        switch notification.name {
+        case .WallpaperDidChange:
+            Task { @MainActor [weak self] in
+                Self.blurCache.removeAllObjects()
+                self?.cachedWallpaperView = nil
+                self?.loadCurrentWallpaper()
+            }
+        default:
+            break
         }
     }
 }

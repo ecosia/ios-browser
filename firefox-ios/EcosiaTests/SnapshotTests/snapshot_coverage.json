@@ -84,6 +84,30 @@
       ],
       "snapshotTest": "NTPOmniboxUploadDrawerSnapshotTests.testOmniboxUploadDrawerSheet",
       "localesThemes": "all locales, light + dark"
+    },
+    {
+      "area": "Wallpaper picker (top level)",
+      "sources": [
+        "firefox-ios/Client/Ecosia/UI/Wallpapers/**"
+      ],
+      "snapshotTest": "NTPWallpaperPickerSnapshotTests.testWallpaperPicker_topLevel",
+      "localesThemes": "en, light + dark"
+    },
+    {
+      "area": "Wallpaper picker (Ecosia Projects folder)",
+      "sources": [
+        "firefox-ios/Client/Ecosia/UI/Wallpapers/**"
+      ],
+      "snapshotTest": "NTPWallpaperPickerSnapshotTests.testWallpaperPicker_ecosiaProjects",
+      "localesThemes": "en, light + dark"
+    },
+    {
+      "area": "Wallpaper picker (downloading photo)",
+      "sources": [
+        "firefox-ios/Client/Ecosia/UI/Wallpapers/**"
+      ],
+      "snapshotTest": "NTPWallpaperPickerSnapshotTests.testWallpaperPicker_folderWithADownloadingPhoto",
+      "localesThemes": "en, light + dark"
     }
   ]
 }

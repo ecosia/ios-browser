@@ -46,6 +46,12 @@
           "themes": ["all"]
         },
         {
+          "name": "NTPWallpaperPickerSnapshotTests",
+          "devices": ["iPhone 16 Pro"],
+          "locales": ["en"],
+          "themes": ["all"]
+        },
+        {
           "name": "NTPOmniboxUploadDrawerSnapshotTests",
           "runSeparately": true,
           "devices": ["iPhone 16 Pro"],
