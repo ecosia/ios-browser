@@ -449,6 +449,8 @@ extension BrowserViewController {
     /// Hides or shows the browser chrome to match the selected tab. Called whenever the selected tab's URL
     /// changes or another tab is selected.
     func ecosiaUpdateFocusedChat(animated: Bool = true) {
+        // Setting up focused chat adds views, so it must never be what loads this controller's view
+        guard isViewLoaded else { return }
         let chrome = ecosiaFocusedChat
         observeSelectedWebViewURL(chrome)
         let selectedTab = tabManager.selectedTab
