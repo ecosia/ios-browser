@@ -118,6 +118,11 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
 
     var customBackgroundColor: UIColor?
 
+    /// Glass over a wallpaper image, or a solid card on the plain background.
+    var glassAppearance: NTPGlassAppearance = .wallpaper
+
+    private var currentTheme: Theme?
+
     // MARK: - Initialization
 
     init(info: ClimateImpactInfo) {
@@ -226,21 +231,52 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
     }
 
     func applyTheme(theme: Theme) {
-        let ecosia = (theme.colors as? EcosiaThemeColourPalette)?.ecosia
-        backgroundColor = .clear
-        layer.borderWidth = UX.glassBorderWidth
-        layer.borderColor = (ecosia?.borderGlassStatic ?? EcosiaColor.White.withAlphaComponent(0x3D / 255.0)).cgColor
-        glassBackground.applyTheme(theme: theme)
-        glassBackground.loadCurrentWallpaper()
-        titleLabel.textColor = .white
-        subtitleLabel.textColor = .white
-        imageView.tintColor = .white
+        currentTheme = theme
+        switch glassAppearance {
+        case .wallpaper: applyGlassStyle(theme: theme)
+        case .themed: applySolidStyle(theme: theme)
+        }
         // Re-apply content to ensure rows added after initial layout are fully populated.
         imageView.image = info.image
         imageContainer.isHidden = info.image == nil
         imageView.accessibilityIdentifier = info.imageAccessibilityIdentifier
         setTitle(info.title())
         subtitleLabel.text = info.subtitle
+    }
+
+    private func applyGlassStyle(theme: Theme) {
+        let ecosia = (theme.colors as? EcosiaThemeColourPalette)?.ecosia
+        glassBackground.isHidden = false
+        backgroundColor = .clear
+        layer.borderWidth = UX.glassBorderWidth
+        layer.borderColor = (ecosia?.borderGlassStatic ?? EcosiaColor.White.withAlphaComponent(0x3D / 255.0)).cgColor
+        glassBackground.applyTheme(theme: theme)
+        glassBackground.loadCurrentWallpaper()
+        setContentColor(.white)
+    }
+
+    /// Matches the solid NTP header buttons.
+    private func applySolidStyle(theme: Theme) {
+        glassBackground.isHidden = true
+        backgroundColor = theme.colors.ecosia.backgroundElevation1
+        layer.borderWidth = 0
+        setContentColor(theme.colors.ecosia.textPrimary)
+    }
+
+    private func setContentColor(_ color: UIColor) {
+        titleLabel.textColor = color
+        subtitleLabel.textColor = color
+        imageView.tintColor = color
+    }
+
+    private func setHighlighted(_ highlighted: Bool) {
+        switch glassAppearance {
+        case .wallpaper:
+            glassBackground.setHighlighted(highlighted)
+        case .themed:
+            guard let ecosia = currentTheme?.colors.ecosia else { return }
+            backgroundColor = highlighted ? ecosia.buttonBackgroundSecondaryActive : ecosia.backgroundElevation1
+        }
     }
 
     private func setTitle(_ title: String) {
@@ -280,25 +316,21 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
         addGestureRecognizer(tap)
     }
 
-    // MARK: - Touch Highlight (mirrors NTPGlassButtonStyle pressed state)
-
-    // Ecosia: Provide the same glass-active pressed feedback as EcosiaCustomizeButton.
-    // The tintView steps from buttonBgGlassStatic (32 %) to buttonBgGlassStaticActive (64 %)
-    // while the finger is down, exactly matching NTPGlassButtonStyle's behaviour.
+    // MARK: - Touch Highlight (mirrors the NTP header buttons' pressed state)
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
-        glassBackground.setHighlighted(true)
+        setHighlighted(true)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesEnded(touches, with: event)
-        glassBackground.setHighlighted(false)
+        setHighlighted(false)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesCancelled(touches, with: event)
-        glassBackground.setHighlighted(false)
+        setHighlighted(false)
     }
 
     // MARK: - Actions
