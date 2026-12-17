@@ -43,9 +43,11 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         self == .hideBarsWithPagePatch
     }
 
-    /// Whether a page at `url` is shown as focused chat under the current variant.
-    public static func isFocusedChat(_ url: URL?) -> Bool {
-        current.hidesBrowserChrome && url?.isEcosiaAIChat == true
+    /// Whether a tab is shown as focused chat. The web view's URL wins: it already holds a load that hasn't committed.
+    public static func isFocusedChat(tabURL: URL?,
+                                     webViewURL: URL?,
+                                     variant: AnswerExperienceVariant = .current) -> Bool {
+        variant.hidesBrowserChrome && (webViewURL ?? tabURL)?.isEcosiaAIChat == true
     }
 
     /// The page patch: stands in for removing AI Chat's header in the web product.

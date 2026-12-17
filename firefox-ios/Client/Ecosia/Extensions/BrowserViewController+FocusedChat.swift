@@ -38,6 +38,9 @@ final class FocusedChatChrome {
     var homeIndicatorSpacerHeightConstraint: NSLayoutConstraint?
     var closeButtonLeadingConstraint: NSLayoutConstraint?
     var closeButtonTrailingConstraint: NSLayoutConstraint?
+    /// The selected tab's web view, whose URL changes as soon as a load starts, before the tab's URL does.
+    weak var observedWebView: WKWebView?
+    var urlObservation: NSKeyValueObservation?
     var pageBackgroundObservation: NSKeyValueObservation?
     /// Lives as long as the window's `BrowserViewController`; its block holds that controller weakly.
     var variantObserver: NSObjectProtocol?
@@ -46,7 +49,7 @@ final class FocusedChatChrome {
 extension Tab {
     /// Whether this tab's page is shown as focused chat under the current answer experience variant.
     var ecosiaIsFocusedChat: Bool {
-        AnswerExperienceVariant.isFocusedChat(url)
+        AnswerExperienceVariant.isFocusedChat(tabURL: url, webViewURL: webView?.url)
     }
 }
 
@@ -97,9 +100,10 @@ extension BrowserViewController {
     /// Hides or shows the browser chrome to match the selected tab. Called whenever the selected tab's URL
     /// changes or another tab is selected.
     func ecosiaUpdateFocusedChat(animated: Bool = true) {
+        let chrome = ecosiaFocusedChat
+        observeSelectedWebViewURL(chrome)
         let shouldApply = tabManager.selectedTab?.ecosiaIsFocusedChat == true
             && !addressToolbarContainer.inOverlayMode
-        let chrome = ecosiaFocusedChat
         guard shouldApply != chrome.isApplied else { return }
         chrome.isApplied = shouldApply
 
@@ -111,7 +115,8 @@ extension BrowserViewController {
         }
         view.bringSubviewToFront(chrome.statusBarStrip)
         view.bringSubviewToFront(chrome.closeButton)
-        animateFocusedChatChrome(isApplied: shouldApply, animated: animated, chrome: chrome)
+        // Entering is instant so no frame shows the bars on the way in; leaving slides them back as before
+        animateFocusedChatChrome(isApplied: shouldApply, animated: animated && !shouldApply, chrome: chrome)
     }
 
     // MARK: - Close button
@@ -187,6 +192,18 @@ extension BrowserViewController {
         let theme = themeManager.getCurrentTheme(for: windowUUID)
         chrome.closeButton.backgroundColor = theme.colors.layerSurfaceLow
         chrome.closeButton.tintColor = theme.colors.iconPrimary
+    }
+
+    /// An AI Chat load changes the web view's URL right away, while the tab's URL waits for the page to commit.
+    private func observeSelectedWebViewURL(_ chrome: FocusedChatChrome) {
+        let webView = AnswerExperienceVariant.current.hidesBrowserChrome ? tabManager.selectedTab?.webView : nil
+        guard chrome.observedWebView !== webView || webView == nil else { return }
+        chrome.observedWebView = webView
+        chrome.urlObservation = webView?.observe(\.url) { [weak self] _, _ in
+            ensureMainThread {
+                self?.ecosiaUpdateFocusedChat()
+            }
+        }
     }
 
     private func observePageBackground(of webView: WKWebView?, chrome: FocusedChatChrome) {

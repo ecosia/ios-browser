@@ -453,6 +453,10 @@ extension BrowserViewController {
     /// search bar takes the input there.
     /// - Parameter isShowingCenterSearchBar: Firefox's condition; read from the current lens when `nil`.
     func ecosiaUpdateAddressToolbarVisibility(isShowingCenterSearchBar: Bool? = nil) {
+        // An AI Chat load from the NTP swaps in the web view before the page commits (answer experience prototype)
+        if !ecosiaIsFocusedChatApplied, tabManager.selectedTab?.ecosiaIsFocusedChat == true {
+            ecosiaUpdateFocusedChat()
+        }
         let isShowingCenterSearchBar = isShowingCenterSearchBar
             ?? browserViewControllerLens?.homepageSearchBarState.isShowingCenterSearchBar
             ?? false

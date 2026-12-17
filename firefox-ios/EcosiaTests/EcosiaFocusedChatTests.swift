@@ -1,0 +1,54 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Ecosia
+import XCTest
+@testable import Client
+
+@MainActor
+final class EcosiaFocusedChatTests: XCTestCase {
+
+    private var aiChatURL: URL { EcosiaEnvironment.current.urlProvider.aiChat(origin: .omnibox) }
+    private var homeURL: URL { URL(string: "internal://local/about/home")! }
+
+    private var searchURL: URL {
+        var components = URLComponents(url: aiChatURL, resolvingAgainstBaseURL: false)!
+        components.path = "/search"
+        components.query = "q=trees"
+        return components.url!
+    }
+
+    // MARK: - Focused chat
+
+    func testAIChatIsFocusedChatWhenAVariantHidesTheBars() {
+        for variant in [AnswerExperienceVariant.hideBars, .hideBarsWithPagePatch] {
+            XCTAssertTrue(
+                AnswerExperienceVariant.isFocusedChat(tabURL: aiChatURL, webViewURL: aiChatURL, variant: variant),
+                "\(variant)"
+            )
+        }
+    }
+
+    func testAIChatIsNotFocusedChatWithTheVariantOff() {
+        XCTAssertFalse(AnswerExperienceVariant.isFocusedChat(tabURL: aiChatURL, webViewURL: aiChatURL, variant: .off))
+    }
+
+    func testAnAIChatLoadIsFocusedChatBeforeThePageCommits() {
+        XCTAssertTrue(AnswerExperienceVariant.isFocusedChat(tabURL: homeURL, webViewURL: aiChatURL, variant: .hideBars))
+    }
+
+    func testLeavingAIChatEndsFocusedChatBeforeTheNextPageCommits() {
+        XCTAssertFalse(AnswerExperienceVariant.isFocusedChat(tabURL: aiChatURL, webViewURL: homeURL, variant: .hideBars))
+    }
+
+    func testAnAIChatTabWhoseWebViewHasNoURLYetIsFocusedChat() {
+        XCTAssertTrue(AnswerExperienceVariant.isFocusedChat(tabURL: aiChatURL, webViewURL: nil, variant: .hideBars))
+    }
+
+    func testOtherEcosiaPagesAreNotFocusedChat() {
+        XCTAssertFalse(
+            AnswerExperienceVariant.isFocusedChat(tabURL: searchURL, webViewURL: searchURL, variant: .hideBarsWithPagePatch)
+        )
+    }
+}
