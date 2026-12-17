@@ -159,5 +159,5 @@ struct WallpaperGridScreen: View {
 }
 
 #Preview {
-    WallpaperPickerView(viewModel: WallpaperPickerViewModel(windowUUID: WindowUUID()), onClose: {})
+    WallpaperPickerView(viewModel: WallpaperPickerViewModel(windowUUID: WindowUUID(), analyticsLabel: .settings), onClose: {})
 }

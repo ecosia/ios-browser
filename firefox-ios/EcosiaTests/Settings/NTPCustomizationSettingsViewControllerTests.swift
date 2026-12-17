@@ -33,6 +33,15 @@ final class NTPCustomizationSettingsViewControllerTests: XCTestCase {
     }
 
     @MainActor
+    func testGenerateSettings_wallpaperSettingReportsTheCustomisationPanel() throws {
+        let subject = createSubject()
+
+        let wallpaperSetting = try XCTUnwrap(subject.generateSettings().first?.children.first as? WallpaperSetting)
+
+        XCTAssertEqual(wallpaperSetting.analyticsLabel, .customisationPanel)
+    }
+
+    @MainActor
     func testGenerateSettings_showOnHomepageSectionKeepsShortcutsAndClimateImpact() throws {
         let subject = createSubject()
 

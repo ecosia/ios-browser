@@ -321,6 +321,7 @@ final class HomepageSettings: Setting {
 final class WallpaperSetting: Setting {
     private weak var settings: SettingsTableViewController?
     private let showsIcon: Bool
+    let analyticsLabel: Analytics.Label.WallpaperPicker
 
     override var accessoryView: UIImageView? {
         guard let theme else { return nil }
@@ -333,8 +334,11 @@ final class WallpaperSetting: Setting {
         NSAttributedString(string: .localized(.wallpaperSettingSubtitle))
     }
 
-    init(settings: SettingsTableViewController, showsIcon: Bool = false) {
+    init(settings: SettingsTableViewController,
+         analyticsLabel: Analytics.Label.WallpaperPicker,
+         showsIcon: Bool = false) {
         self.settings = settings
+        self.analyticsLabel = analyticsLabel
         self.showsIcon = showsIcon
         super.init(title: NSAttributedString(string: .localized(.wallpaper)))
     }
@@ -348,7 +352,7 @@ final class WallpaperSetting: Setting {
 
     override func onClick(_ navigationController: UINavigationController?) {
         guard let settings else { return }
-        WallpaperPickerSheet.present(from: settings, windowUUID: settings.windowUUID)
+        WallpaperPickerSheet.present(from: settings, windowUUID: settings.windowUUID, analyticsLabel: analyticsLabel)
     }
 }
 
