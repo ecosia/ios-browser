@@ -250,18 +250,11 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
     // MARK: - ThemeApplicable
 
     func applyTheme(theme: Theme) {
-        rotatingTitleLabel.textColor = titleColor(theme: theme)
+        rotatingTitleLabel.textColor = glassAppearance.contentColor(for: theme)
         impactRows.forEach { $0.glassAppearance = glassAppearance }
         tilesStack.arrangedSubviews.forEach { view in
             (view as? Themeable)?.applyTheme()
             (view as? ThemeApplicable)?.applyTheme(theme: theme)
-        }
-    }
-
-    private func titleColor(theme: Theme) -> UIColor {
-        switch glassAppearance {
-        case .wallpaper: return theme.colors.ecosia.textStaticLight
-        case .themed: return theme.colors.ecosia.textPrimary
         }
     }
 

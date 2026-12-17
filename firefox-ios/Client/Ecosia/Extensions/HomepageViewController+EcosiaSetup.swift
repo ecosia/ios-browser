@@ -407,6 +407,7 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
         ecosiaAdapter?.updateTheme(theme)
         ntpSearchBar?.applyTheme(theme: theme)
         ntpSearchBarBackdrop?.applyTheme(theme: theme)
+        reconfigureEcosiaNTPItems()
     }
 
     /// Refreshes the Ecosia snapshot so the UI updates
@@ -448,7 +449,7 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
         topSiteCell.ecosiaGlassAppearance = ecosiaNTPGlassAppearance
     }
 
-    /// The impact and top sites tiles take their glass appearance when configured, so a change has to reconfigure them.
+    /// The impact and top sites tiles take their glass appearance and theme when configured, so a change to either has to reconfigure them.
     private func reconfigureEcosiaNTPItems() {
         guard let dataSource else { return }
         var snapshot = dataSource.snapshot()

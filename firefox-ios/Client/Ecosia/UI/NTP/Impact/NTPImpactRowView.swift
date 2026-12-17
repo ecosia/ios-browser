@@ -236,6 +236,7 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
         case .wallpaper: applyGlassStyle(theme: theme)
         case .themed: applySolidStyle(theme: theme)
         }
+        setContentColor(glassAppearance.contentColor(for: theme))
         // Re-apply content to ensure rows added after initial layout are fully populated.
         imageView.image = info.image
         imageContainer.isHidden = info.image == nil
@@ -252,7 +253,6 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
         layer.borderColor = (ecosia?.borderGlassStatic ?? EcosiaColor.White.withAlphaComponent(0x3D / 255.0)).cgColor
         glassBackground.applyTheme(theme: theme)
         glassBackground.loadCurrentWallpaper()
-        setContentColor(.white)
     }
 
     /// Matches the solid NTP header buttons.
@@ -260,7 +260,6 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
         glassBackground.isHidden = true
         backgroundColor = theme.colors.ecosia.backgroundElevation1
         layer.borderWidth = 0
-        setContentColor(theme.colors.ecosia.textPrimary)
     }
 
     private func setContentColor(_ color: UIColor) {
