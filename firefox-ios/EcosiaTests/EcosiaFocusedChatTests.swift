@@ -52,6 +52,22 @@ final class EcosiaFocusedChatTests: XCTestCase {
         )
     }
 
+    // MARK: - Page patch
+
+    func testSwitchingThePagePatchOnOrOffNeedsARefresh() {
+        XCTAssertTrue(AnswerExperienceVariant.needsPagePatchRefresh(from: .hideBars, to: .hideBarsWithPagePatch))
+        XCTAssertTrue(AnswerExperienceVariant.needsPagePatchRefresh(from: .hideBarsWithPagePatch, to: .off))
+        XCTAssertTrue(AnswerExperienceVariant.needsPagePatchRefresh(from: .off, to: .hideBarsWithPagePatch))
+    }
+
+    func testSwitchingWithoutThePagePatchNeedsNoRefresh() {
+        XCTAssertFalse(AnswerExperienceVariant.needsPagePatchRefresh(from: .off, to: .hideBars))
+        XCTAssertFalse(AnswerExperienceVariant.needsPagePatchRefresh(from: .hideBars, to: .off))
+        XCTAssertFalse(
+            AnswerExperienceVariant.needsPagePatchRefresh(from: .hideBarsWithPagePatch, to: .hideBarsWithPagePatch)
+        )
+    }
+
     // MARK: - Strip colour
 
     func testStripsKeepTheThemeColourWhileThePageLoads() {

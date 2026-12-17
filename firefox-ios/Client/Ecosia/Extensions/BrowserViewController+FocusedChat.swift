@@ -47,6 +47,7 @@ final class FocusedChatChrome {
     var backgroundWebViewColor: UIColor?
     var pageBackgroundObservation: NSKeyValueObservation?
     var pageLoadingObservation: NSKeyValueObservation?
+    var variant = AnswerExperienceVariant.current
     /// Lives as long as the window's `BrowserViewController`; its block holds that controller weakly.
     var variantObserver: NSObjectProtocol?
 
@@ -90,7 +91,7 @@ extension BrowserViewController {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.ecosiaUpdateFocusedChat(animated: false)
+                self?.handleAnswerExperienceVariantChange()
             }
         }
         return chrome
@@ -267,6 +268,35 @@ extension BrowserViewController {
         chrome.statusBarStrip.backgroundColor = color
         chrome.homeIndicatorSpacer.backgroundColor = color
         setNeedsStatusBarAppearanceUpdate()
+    }
+
+    private func handleAnswerExperienceVariantChange() {
+        let chrome = ecosiaFocusedChat
+        let previous = chrome.variant
+        chrome.variant = AnswerExperienceVariant.current
+        if AnswerExperienceVariant.needsPagePatchRefresh(from: previous, to: chrome.variant) {
+            refreshAnswerExperiencePagePatch()
+        }
+        ecosiaUpdateFocusedChat(animated: false)
+        if chrome.isApplied {
+            updateCloseButtonPosition(chrome)
+        }
+    }
+
+    /// Re-injects every tab's user scripts, which adds or drops the page patch, and reloads only AI Chat pages.
+    private func refreshAnswerExperiencePagePatch() {
+        let backgroundAudio = featureFlagsProvider.isEnabled(.backgroundAudio)
+            && BackgroundAudioHelper.isEnabled(profile.prefs)
+        for tab in tabManager.tabs {
+            guard let webView = tab.webView else { continue }
+            UserScriptManager.shared.injectUserScriptsIntoWebView(webView,
+                                                                   nightMode: tab.nightMode,
+                                                                   noImageMode: tab.noImageMode,
+                                                                   backgroundAudio: backgroundAudio)
+            if webView.url?.isEcosiaAIChat == true {
+                tab.reload()
+            }
+        }
     }
 
     /// Slides the bars off (address toolbar towards its edge, navigation toolbar down) and fades them while the

@@ -50,6 +50,12 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         variant.hidesBrowserChrome && (webViewURL ?? tabURL)?.isEcosiaAIChat == true
     }
 
+    /// Whether switching variants adds or removes the page patch, so open AI Chat pages need reloading.
+    public static func needsPagePatchRefresh(from old: AnswerExperienceVariant,
+                                             to new: AnswerExperienceVariant) -> Bool {
+        old.hasPagePatch != new.hasPagePatch
+    }
+
     /// The page patch: stands in for removing AI Chat's header in the web product.
     /// Runs at document start in the main frame of every page, and applies only on AI Chat paths,
     /// including path changes made without a page load.

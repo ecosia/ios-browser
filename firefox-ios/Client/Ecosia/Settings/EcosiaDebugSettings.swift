@@ -382,8 +382,7 @@ final class AnalyticsStagingUrlSetting: HiddenSetting {
     }
 }
 
-/// Picks the answer experience variant (AI Chat prototype). The page patch reaches pages loaded in tabs opened
-/// after the change, or after a relaunch.
+/// Picks the answer experience variant (AI Chat prototype).
 final class AnswerExperienceVariantSetting: HiddenSetting {
 
     override var title: NSAttributedString? {
@@ -396,7 +395,7 @@ final class AnswerExperienceVariantSetting: HiddenSetting {
 
     override func onClick(_ navigationController: UINavigationController?) {
         let sheet = UIAlertController(title: "Answer experience variant",
-                                      message: "The page patch applies to tabs opened after the change, or after a relaunch.",
+                                      message: "Open AI Chat pages reload when the page patch is switched on or off.",
                                       preferredStyle: .actionSheet)
         AnswerExperienceVariant.allCases.forEach { variant in
             let title = variant == AnswerExperienceVariant.current ? "✓ \(variant.title)" : variant.title
