@@ -86,15 +86,22 @@ public final class FileUploadService: Sendable {
         log(.info, "Starting upload mimeType=\(file.mimeType) size=\(file.data.count)")
         do {
             try await refreshEAIST()
-            let authSessionCookie = await FileUploadAuthCookieSync.syncAuthSessionCookieToSharedStorage()
+            let webSessionCookies = await FileUploadAuthCookieSync.syncWebSessionCookiesToSharedStorage()
             let fileId: String
             do {
-                fileId = try await uploadWithCurrentAccessToken(file, authSessionCookie: authSessionCookie)
+                fileId = try await uploadWithCurrentAccessToken(file, webSessionCookies: webSessionCookies)
             } catch Error.unexpectedResponse(let response) where response.step == .presign && response.statusCode == 401 {
                 // The token can expire while the picker is open: renew once and retry, like `AccountsService` does.
                 log(.info, "Presign rejected the access token, renewing credentials and retrying once")
                 try await authenticationService.renewCredentials(trigger: "fileUpload401")
-                fileId = try await uploadWithCurrentAccessToken(file, authSessionCookie: authSessionCookie)
+                do {
+                    fileId = try await uploadWithCurrentAccessToken(file, webSessionCookies: webSessionCookies)
+                } catch Error.unexpectedResponse(let response) where response.step == .presign && response.statusCode == 401 {
+                    EcosiaLogger.network.sentry("File upload presign still unauthorized after renewing credentials",
+                                                tags: [WebSessionCookies.sentryTag: webSessionCookies.state],
+                                                extra: ["response": response.description])
+                    throw Error.unexpectedResponse(response)
+                }
             }
             log(.info, "Upload succeeded fileId=\(fileId)")
             return fileId
@@ -107,7 +114,7 @@ public final class FileUploadService: Sendable {
     /// One upload attempt with the access token currently held by the authentication service.
     private func uploadWithCurrentAccessToken(
         _ file: FileUploadInput,
-        authSessionCookie: HTTPCookie?
+        webSessionCookies: WebSessionCookies
     ) async throws -> String {
         let accessToken = try await validAccessToken()
         FileUploadAuthDiagnostics.logAccessTokenScopes(
@@ -115,7 +122,7 @@ public final class FileUploadService: Sendable {
             grantedScope: authenticationService.grantedScope
         )
         return try await withUploadTimeout(timeout) {
-            try await self.uploadSingleFile(file, accessToken: accessToken, authSessionCookie: authSessionCookie)
+            try await self.uploadSingleFile(file, accessToken: accessToken, webSessionCookies: webSessionCookies)
         }
     }
 
@@ -127,7 +134,7 @@ public final class FileUploadService: Sendable {
             return FileUploadResult(fileIds: Array(repeating: nil, count: files.count), errors: [error])
         }
 
-        let authSessionCookie = await FileUploadAuthCookieSync.syncAuthSessionCookieToSharedStorage()
+        let webSessionCookies = await FileUploadAuthCookieSync.syncWebSessionCookiesToSharedStorage()
         let accessToken: String
         do {
             accessToken = try await validAccessToken()
@@ -151,7 +158,7 @@ public final class FileUploadService: Sendable {
                             try await self.uploadSingleFile(
                                 file,
                                 accessToken: accessToken,
-                                authSessionCookie: authSessionCookie
+                                webSessionCookies: webSessionCookies
                             )
                         }
                         return (index, .success(fileId))
@@ -216,16 +223,16 @@ public final class FileUploadService: Sendable {
     private func uploadSingleFile(
         _ file: FileUploadInput,
         accessToken: String,
-        authSessionCookie: HTTPCookie?
+        webSessionCookies: WebSessionCookies
     ) async throws -> String {
-        let presign = try await fetchPresignedURL(accessToken: accessToken, authSessionCookie: authSessionCookie)
+        let presign = try await fetchPresignedURL(accessToken: accessToken, webSessionCookies: webSessionCookies)
         try await putFile(file, to: presign.uploadURL)
         return presign.fileId
     }
 
-    private func fetchPresignedURL(accessToken: String, authSessionCookie: HTTPCookie?) async throws -> PresignResponse {
-        log(.info, "Requesting presigned URL (EASC attached=\(authSessionCookie != nil))")
-        let request = FilePresignRequest(accessToken: accessToken, authSessionCookie: authSessionCookie)
+    private func fetchPresignedURL(accessToken: String, webSessionCookies: WebSessionCookies) async throws -> PresignResponse {
+        log(.info, "Requesting presigned URL (web session cookies: \(webSessionCookies.state))")
+        let request = FilePresignRequest(accessToken: accessToken, webSessionCookies: webSessionCookies.all)
         let (data, response) = try await client.perform(request)
         guard response?.statusCode == 200 else {
             let unexpected = UnexpectedResponse(step: .presign, response: response)

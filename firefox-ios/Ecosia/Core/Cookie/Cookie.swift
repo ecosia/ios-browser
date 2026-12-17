@@ -20,6 +20,8 @@ public enum Cookie: String, CaseIterable {
     case aiFreeSearching = "ECNOAI"
     // https://ecosia.atlassian.net/wiki/spaces/DEV/pages/4128796/Cookies#EASC
     case authSession = "EASC"
+    // https://ecosia.atlassian.net/wiki/spaces/DEV/pages/4382425090/2026-02-12+-+Server-Side+Session+Management+with+ElastiCache
+    case sessionId = "__Http-ESID"
 
     // MARK: - URLProvider Management
 
@@ -84,8 +86,8 @@ public enum Cookie: String, CaseIterable {
             return AIOverviewsCookieHandler()
         case .aiFreeSearching:
             return AIFreeSearchingCookieHandler()
-        case .authSession:
-            return AuthSessionCookieHandler()
+        case .authSession, .sessionId:
+            return AuthSessionCookieHandler(cookie: self)
         }
     }
 
@@ -122,6 +124,10 @@ public enum Cookie: String, CaseIterable {
         let removedCookieTypes = receivedCookieTypes.subtracting(currentCookieTypes)
         receivedCookieTypes = currentCookieTypes
         removedCookieTypes.forEach { $0.handler.removed(in: cookieStore) }
+        // Posted once when both go together, so that it triggers a single check
+        if !removedCookieTypes.isDisjoint(with: [.authSession, .sessionId]) {
+            NotificationCenter.default.post(name: .EcosiaAuthSessionCookieRemoved, object: nil)
+        }
         return removedCookieTypes
     }
 
@@ -175,7 +181,7 @@ public enum Cookie: String, CaseIterable {
     }
 }
 
-private extension HTTPCookie {
+extension HTTPCookie {
     /// WebKit can still list a cookie for a moment after its expiry
     func isExpired(at date: Date) -> Bool {
         expiresDate.map { $0 <= date } ?? false

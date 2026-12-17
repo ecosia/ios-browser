@@ -38,21 +38,6 @@ final class CookieTests: XCTestCase {
         XCTAssertNil(Cookie(invalidNameCookie))
     }
 
-    func testAuthSessionCookie_ignoresOtherEnvironmentsCookies() {
-        let otherEnvironment = HTTPCookie(properties: [.name: "EASC", .domain: ".ecosia-staging.xyz", .path: "/", .value: "other"])!
-        let currentEnvironment = HTTPCookie(properties: [.name: "EASC", .domain: ".ecosia.org", .path: "/", .value: "current"])!
-
-        XCTAssertEqual(Cookie.authSessionCookie(in: [otherEnvironment, currentEnvironment])?.value, "current")
-        XCTAssertNil(Cookie.authSessionCookie(in: [otherEnvironment]))
-    }
-
-    func testAuthSessionCookie_ignoresExpiredCookie() {
-        let expired = HTTPCookie(properties: [.name: "EASC", .domain: ".ecosia.org", .path: "/", .value: "session",
-                                              .expires: Date().addingTimeInterval(-10)])!
-
-        XCTAssertNil(Cookie.authSessionCookie(in: [expired]))
-    }
-
     func testReceived_whenCookieDisappears_reportsItRemoved() {
         let cookieStore = MockHTTPCookieStore()
         let easc = HTTPCookie(properties: [.name: "EASC", .domain: ".ecosia.org", .path: "/", .value: "session"])!
@@ -62,6 +47,35 @@ final class CookieTests: XCTestCase {
         let removed = Cookie.received([ecfg], in: cookieStore)
 
         XCTAssertEqual(removed, [.authSession])
+    }
+
+    func testReceived_whenESIDDisappears_postsRemovalWhileEASCRemains() {
+        let cookieStore = MockHTTPCookieStore()
+        let easc = HTTPCookie(properties: [.name: "EASC", .domain: ".ecosia.org", .path: "/", .value: "session"])!
+        let esid = HTTPCookie(properties: [.name: "__Http-ESID", .domain: ".ecosia.org", .path: "/", .value: "session", .secure: true])!
+        Cookie.received([easc, esid], in: cookieStore)
+        let removalPosted = expectation(forNotification: .EcosiaAuthSessionCookieRemoved, object: nil)
+
+        let removed = Cookie.received([easc], in: cookieStore)
+
+        XCTAssertEqual(removed, [.sessionId])
+        wait(for: [removalPosted], timeout: 1)
+    }
+
+    func testReceived_whenEASCAndESIDDisappearTogether_postsRemovalOnce() {
+        let cookieStore = MockHTTPCookieStore()
+        let easc = HTTPCookie(properties: [.name: "EASC", .domain: ".ecosia.org", .path: "/", .value: "session"])!
+        let esid = HTTPCookie(properties: [.name: "__Http-ESID", .domain: ".ecosia.org", .path: "/", .value: "session", .secure: true])!
+        Cookie.received([easc, esid], in: cookieStore)
+        var removalCount = 0
+        let observer = NotificationCenter.default.addObserver(forName: .EcosiaAuthSessionCookieRemoved, object: nil, queue: nil) { _ in
+            removalCount += 1
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        Cookie.received([], in: cookieStore)
+
+        XCTAssertEqual(removalCount, 1)
     }
 
     func testReceived_onFirstCall_reportsNothingRemoved() {

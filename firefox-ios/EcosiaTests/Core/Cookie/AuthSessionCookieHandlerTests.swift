@@ -73,9 +73,31 @@ final class AuthSessionCookieHandlerTests: XCTestCase {
         storage.setCookie(easc)
         defer { storage.deleteCookie(easc) }
 
-        AuthSessionCookieHandler().removed(in: MockHTTPCookieStore())
+        AuthSessionCookieHandler(cookie: .authSession).removed(in: MockHTTPCookieStore())
 
         XCTAssertFalse((storage.cookies ?? []).contains { $0.name == Cookie.authSession.rawValue })
+    }
+
+    func testRemoved_leavesTheOtherSessionCookiesMirror() {
+        let storage = HTTPCookieStorage.shared
+        let esid = makeCookie(name: Cookie.sessionId.rawValue, value: "live-session", domain: ".ecosia.org")
+        storage.setCookie(esid)
+        defer { storage.deleteCookie(esid) }
+
+        AuthSessionCookieHandler(cookie: .authSession).removed(in: MockHTTPCookieStore())
+
+        XCTAssertTrue((storage.cookies ?? []).contains { $0.name == Cookie.sessionId.rawValue })
+    }
+
+    func testReceived_mirrorsESIDAndClearFromSharedStorageRemovesIt() {
+        let storage = HTTPCookieStorage.shared
+        let esid = makeCookie(name: Cookie.sessionId.rawValue, value: "session", domain: ".ecosia.org")
+
+        AuthSessionCookieHandler(cookie: .sessionId).received(esid, in: MockHTTPCookieStore())
+        XCTAssertTrue((storage.cookies ?? []).contains { $0.name == Cookie.sessionId.rawValue })
+
+        AuthSessionCookieHandler.clearFromSharedStorage()
+        XCTAssertFalse((storage.cookies ?? []).contains { $0.name == Cookie.sessionId.rawValue })
     }
 
     private func makeCookie(name: String, value: String, domain: String) -> HTTPCookie {
@@ -84,6 +106,7 @@ final class AuthSessionCookieHandlerTests: XCTestCase {
             .value: value,
             .domain: domain,
             .path: "/",
+            .secure: true,
             .expires: Date(timeIntervalSinceNow: 60 * 60),
         ])!
     }
