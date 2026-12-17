@@ -289,10 +289,12 @@ extension BrowserViewController {
             && BackgroundAudioHelper.isEnabled(profile.prefs)
         for tab in tabManager.tabs {
             guard let webView = tab.webView else { continue }
-            UserScriptManager.shared.injectUserScriptsIntoWebView(webView,
-                                                                   nightMode: tab.nightMode,
-                                                                   noImageMode: tab.noImageMode,
-                                                                   backgroundAudio: backgroundAudio)
+            UserScriptManager.shared.injectUserScriptsIntoWebView(
+                webView,
+                nightMode: tab.nightMode,
+                noImageMode: tab.noImageMode,
+                backgroundAudio: backgroundAudio
+            )
             if webView.url?.isEcosiaAIChat == true {
                 tab.reload()
             }
