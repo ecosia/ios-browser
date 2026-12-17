@@ -113,7 +113,7 @@ Everything else is Ecosia-owned:
 - `Client/Ecosia/Extensions/BrowserViewController+FocusedChat.swift`
 - `Ecosia/AIChat/AnswerExperienceVariant.swift`
 - the debug setting
-- one condition in `ecosiaUpdateAddressToolbarVisibility`, and one in `ecosiaHomepageStatusBarStyle`
+- one condition in `ecosiaUpdateAddressToolbarVisibility` (which also starts focused chat when an AI Chat load replaces the new tab page), and one in `ecosiaHomepageStatusBarStyle`
 
 The core edits are small, but they sit in the files Firefox changes most. Firefox 162 alone removed `shouldHideAddressToolbar()`. Two risks matter more than the size of the edits:
 - If Firefox's tab-scroll refactor (`tabScrollRefactorFeature`) is turned on, the scroll gate needs adding to `TabScrollHandler` as well.
@@ -127,3 +127,15 @@ The core edits are small, but they sit in the files Firefox changes most. Firefo
 - **Smooth transition:** not solved by this step.
   - The enter transition is fast but shows a blank frame and a toolbar flicker. The web view's bottom inset also needed a native fix to stay stable after the animation.
   - These point to the next exploration: AI Chat as its own screen, or a web-to-native bridge that lets the page tell the app when it's ready.
+
+## Follow-up: stories 1, 2, 3 and 9
+
+Built on 17 Dec 2026 in a separate branch on top of this one, from the user stories for the next steps. Not yet checked on a device: findings follow from the Firebase build.
+
+| Story | Change |
+| --- | --- |
+| 1. No bars on the way in | Focused chat follows the selected web view's URL, which changes as soon as an AI Chat load starts, instead of waiting for the page to commit. Entering is instant; leaving still slides the bars back. |
+| 2. No white flash | While focused chat waits for AI Chat to load, the web view is transparent over the theme's background, and the strips use that colour. They take the page's colour once it has loaded. |
+| 3. Input on the keyboard | No keyboard spacer in focused chat, so WebKit places the chat input, as Firefox already does on Google's AI page (FXIOS-15487). |
+| 9. Page patch applies at once | Switching the page patch on or off re-injects every tab's user scripts and reloads only open AI Chat pages. The "×" moves to match. |
+
