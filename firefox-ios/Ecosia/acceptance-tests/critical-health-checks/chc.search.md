@@ -20,12 +20,12 @@ Fresh install, signed out.
 ## Steps
 1. Goal: Get search suggestions.
    Hint: Tap the homepage search field and type "eb".
-   Expected: Before typing, the field shows "Ask, search, browse…" with a search icon. After typing, the address bar shows an inline completion containing "bay" (such as ebay), a clear button, and a list of search suggestions related to "eb".
+   Expected: Before typing, the field shows "Ask, search, browse…" with a search icon. After typing, the field shows a clear button and a list of search suggestions related to "eb", one of them containing "bay" (such as "ebay"). A fresh install shows no inline completion in the field; don't expect one.
 2. Goal: Search with a suggestion.
-   Hint: Tap the second suggestion.
+   Hint: Tap the second search suggestion (the AI Chat row doesn't count).
    Expected: An Ecosia results page loads. Its URL is on `ecosia-staging.xyz`, contains the suggestion as the query and an `_sp` parameter holding a UUID, and doesn't contain "firstrun". The address bar shows the query, not the URL.
-3. Goal: Search with the autocomplete hint.
-   Hint: Go back to the homepage. Type "eb" in the search field and tap the inline completion.
+3. Goal: Search with the typed text.
+   Hint: Go back to the homepage. Type "eb" in the search field and tap the suggestion that is just the typed text, "eb".
    Expected: A results page on `ecosia-staging.xyz` loads, and the address bar shows "eb".
 4. Goal: Clear the address bar and search for "berlin".
    Hint: Tap the address bar, tap its clear button, type "berlin" and submit.

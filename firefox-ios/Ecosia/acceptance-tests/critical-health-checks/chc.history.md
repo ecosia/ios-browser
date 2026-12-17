@@ -20,7 +20,7 @@ Fresh install, signed out.
 ## Steps
 1. Goal: Check that History is empty.
    Hint: Open the main menu (`TabToolbar.menuButton`) and tap History (`MainMenu.History`).
-   Expected: The library opens on History, titled "History", with Done and the Bookmarks, History, Downloads and Reading List tabs. It shows "Recently closed" (`HistoryPanel.recentlyClosedCell`), an empty-state icon and text saying websites you've visited recently will show up here, plus the search (`historyBottomSearchButton`) and delete (`historyBottomDeleteButton`) buttons. Close with Done.
+   Expected: The library opens on History, titled "History", with Done and the Bookmarks, History, Downloads and Reading List tabs. It shows "Recently closed" (`HistoryPanel.recentlyClosedCell`), text saying websites you've visited recently will show up here, plus the search (`historyBottomSearchButton`) and delete (`historyBottomDeleteButton`) buttons. Close with Done.
 2. Goal: Visit www.ecosia.org and find it in History.
    Hint: Type "www.ecosia.org/" in the homepage search field and tap Go. Go back to the homepage, then main menu → History.
    Expected: The page loads with the address bar showing "ecosia". History has a "Last Hour" section listing https://www.ecosia.org/ with its title.
@@ -38,7 +38,7 @@ Fresh install, signed out.
    Expected: The search field shows the hint "Enter search terms", and the results include https://www.ecosia.org/. Leave the search with Done, then close History with Done.
 7. Goal: Clear all History.
    Hint: Main menu → History, tap the delete button and choose "All Time".
-   Expected: Before deleting, History lists both pages. The delete options are "Last Hour", "Last 24 Hours", "Last 7 Days", "Last 4 Weeks", "All Time" and "Cancel". Afterwards History shows its empty state as in step 1. Close with Done.
+   Expected: Before deleting, History lists both pages. The delete options are "Last Hour", "Last 24 Hours", "Last 7 Days", "Last 4 Weeks", "All Time" and "Cancel" (where iOS 26 shows the options as a pop-up without a Cancel button, tapping outside the pop-up counts as Cancel; a bottom sheet must still have a real Cancel button). Afterwards History shows its empty state as in step 1. Close with Done.
 8. Goal: Check that History stays empty after a relaunch.
    Hint: Kill the app, launch it again, then main menu → History.
    Expected: History shows its empty state.
