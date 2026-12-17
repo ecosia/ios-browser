@@ -156,6 +156,10 @@ Built on 17 Dec 2026 on the same branch. Not yet checked on a device: findings f
 | 8. Debug readout | Debug switch "Focused chat readout", off by default. It shows the web view's share of the screen's height and the last 5 times from the AI Chat load starting (the tap) to WebKit's first draw, newest first. |
 | 10. Warm-up while typing | With a variant on, focusing the NTP omnibox creates one web view, never on screen and never a tab. It uses the tab's data store and loads only a local page with a preconnect hint to the Ecosia host, so no request is sent and nothing reaches tabs or history. It's released when typing ends. Openings within 60 s of a warm-up show a "w" in the readout; debug switch "Focused chat warm-up" (on by default) turns it off, to time openings both ways. |
 
+After the first device check (17 Dec 2026):
+- **"…" menu icons:** Tabs and Search showed black in dark mode while New tab and Menu were white. All four are now template images, so they take the menu's text colour.
+- **Glass pill:** the × and the "…" now share one Liquid Glass pill, × first, as in Christian's mockup, instead of two white circles. Each button is a 44 pt target. The glass follows the page, not the app: light glass with dark symbols on a light page, dark glass with light symbols on a dark one. It still sits top-left in Hide bars and top-right with the page patch. Before iOS 26 it's a blur. The mockup's new chat button stays with the web page, which already has one.
+
 Calls made along the way:
 - **First draw** comes from WebKit's private `_webView:renderingProgressDidChange:` callback (first visually non-empty layout). Fine for this demo build, not for the App Store. If it doesn't fire, the transition falls back to the end of the load and a time cap (2 s in, 0.6 s out), and the readout shows dashes instead of times.
 - **New origin value** `quickaction_app`: the web team needs to know before testers use the quick action.

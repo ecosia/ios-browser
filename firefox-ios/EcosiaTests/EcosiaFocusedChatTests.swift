@@ -97,25 +97,25 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertEqual(FocusedChatChrome.contrastRatio(.black, .white), 21, accuracy: 0.01)
     }
 
-    func testButtonsAreLightOnADarkPage() {
+    func testSymbolsAreLightOnADarkPage() {
         let colors = FocusedChatChrome.controlColors(pageColor: darkPage, primary: .white, inverse: darkText)
 
-        XCTAssertEqual(colors.fill, .white)
-        XCTAssertEqual(colors.symbol, darkText)
+        XCTAssertEqual(colors.symbol, .white)
+        XCTAssertEqual(colors.background, darkText)
     }
 
-    func testButtonsAreDarkOnALightPageEvenWhenTheAppIsDark() {
+    func testSymbolsAreDarkOnALightPageEvenWhenTheAppIsDark() {
         let colors = FocusedChatChrome.controlColors(pageColor: .white, primary: .white, inverse: darkText)
 
-        XCTAssertEqual(colors.fill, darkText)
-        XCTAssertEqual(colors.symbol, .white)
+        XCTAssertEqual(colors.symbol, darkText)
+        XCTAssertEqual(colors.background, .white)
     }
 
-    func testButtonsStandOutAtLeastThreeToOneOnEitherPage() {
+    func testSymbolsStandOutAtLeastThreeToOneOnEitherPage() {
         for page in [darkPage, UIColor.white] {
             let colors = FocusedChatChrome.controlColors(pageColor: page, primary: darkText, inverse: .white)
 
-            XCTAssertGreaterThanOrEqual(FocusedChatChrome.contrastRatio(colors.fill, page), 3)
+            XCTAssertGreaterThanOrEqual(FocusedChatChrome.contrastRatio(colors.symbol, page), 3)
         }
     }
 

@@ -20,13 +20,12 @@ import Ecosia
 final class FocusedChatChrome {
     enum UX {
         static let animationDuration: TimeInterval = 0.25
-        static let closeButtonSize: CGFloat = 36
-        static let minimumTapSize: CGFloat = 44
-        static let closeButtonInset: CGFloat = .ecosia.space._s
-        static let closeButtonTopInset: CGFloat = .ecosia.space._1s
-        /// Leaves the 44 pt tap areas of neighbouring buttons touching but not overlapping.
-        static let controlSpacing: CGFloat = .ecosia.space._1s
-        static let pressedFillAlpha: CGFloat = 0.7
+        /// Each button in the pill is a full 44 pt tap target, the pill as tall.
+        static let controlSize: CGFloat = 44
+        static let controlsInset: CGFloat = .ecosia.space._m
+        static let controlsTopInset: CGFloat = .ecosia.space._1s
+        static let symbolPointSize: CGFloat = 17
+        static let readoutSpacing: CGFloat = .ecosia.space._1s
         static let readoutFillAlpha: CGFloat = 0.85
     }
 
@@ -35,11 +34,12 @@ final class FocusedChatChrome {
     /// Bar heights from before they were hidden, so they can slide back in from off-screen.
     var addressToolbarHeight: CGFloat = 0
     var navigationToolbarHeight: CGFloat = 0
-    let closeButton: FocusedChatControlButton = .build()
+    /// The glass pill holding the × and the "…", as in the design mockup. Its effect is off while hidden, so the
+    /// glass can appear and disappear with focused chat.
+    let controlsGroup: UIVisualEffectView = .build()
+    let closeButton: UIButton = .build()
     /// Opens a native menu with the way to tabs, a new tab, search and the app menu.
-    let moreButton: FocusedChatControlButton = .build()
-    var moreButtonAfterCloseConstraint: NSLayoutConstraint?
-    var moreButtonBeforeCloseConstraint: NSLayoutConstraint?
+    let moreButton: UIButton = .build()
     /// Keeps the bars up from the moment search is picked until overlay mode starts.
     var isStartingSearch = false
     /// A back swipe from the screen edge, for when the web view has no page to go back to.
@@ -49,8 +49,8 @@ final class FocusedChatChrome {
     /// web view grows under the home indicator, and WebKit doesn't always re-apply its bottom inset.
     let homeIndicatorSpacer: UIView = .build()
     var homeIndicatorSpacerHeightConstraint: NSLayoutConstraint?
-    var closeButtonLeadingConstraint: NSLayoutConstraint?
-    var closeButtonTrailingConstraint: NSLayoutConstraint?
+    var controlsLeadingConstraint: NSLayoutConstraint?
+    var controlsTrailingConstraint: NSLayoutConstraint?
     /// The selected tab's web view, whose URL changes as soon as a load starts, before the tab's URL does.
     weak var observedWebView: WKWebView?
     var urlObservation: NSKeyValueObservation?
@@ -80,7 +80,7 @@ final class FocusedChatChrome {
     /// Opens a connection to AI Chat's host while someone types in the NTP omnibox.
     let warmUp = FocusedChatWarmUp()
 
-    var controls: [FocusedChatControlButton] { [closeButton, moreButton] }
+    var controls: [UIButton] { [closeButton, moreButton] }
 
     /// The colour for the strips: a page that is still loading hasn't reported its own colour yet.
     static func background(pageColor: UIColor?, isPageLoading: Bool, themeColor: UIColor) -> UIColor {
@@ -88,14 +88,25 @@ final class FocusedChatChrome {
         return pageColor
     }
 
-    /// The colours for the buttons over the page: the text colour that stands out more against the page fills
-    /// the button, and the other one draws its symbol. Each theme pairs a dark text colour with a light one.
+    /// The colours for the controls over the page: the text colour that stands out more against the page draws
+    /// the symbols, and the other one, close to the page, is left for backgrounds. Each theme pairs a dark text
+    /// colour with a light one.
     static func controlColors(pageColor: UIColor,
                               primary: UIColor,
-                              inverse: UIColor) -> (fill: UIColor, symbol: UIColor) {
+                              inverse: UIColor) -> (symbol: UIColor, background: UIColor) {
         contrastRatio(primary, pageColor) >= contrastRatio(inverse, pageColor)
             ? (primary, inverse)
             : (inverse, primary)
+    }
+
+    /// The glass of the pill, or a blur before iOS 26.
+    static var controlsEffect: UIVisualEffect {
+        if #available(iOS 26.0, *) {
+            let glass = UIGlassEffect()
+            glass.isInteractive = true
+            return glass
+        }
+        return UIBlurEffect(style: .systemThinMaterial)
     }
 
     /// The WCAG contrast ratio, from 1 (none) to 21 (black on white).
@@ -164,30 +175,6 @@ enum FocusedChatFirstDraw {
         }
         // Key-value coding finds the `_setObservedRenderingProgressEvents:` setter
         webView.setValue(firstVisuallyNonEmptyLayout, forKey: "observedRenderingProgressEvents")
-    }
-}
-
-/// A round button over the page in focused chat. Its tap area is at least 44 pt even though the circle is smaller,
-/// and it dims while pressed.
-final class FocusedChatControlButton: UIButton {
-    var fillColor: UIColor = .clear {
-        didSet { updateFill() }
-    }
-
-    override var isHighlighted: Bool {
-        didSet { updateFill() }
-    }
-
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        let dx = min(0, (bounds.width - FocusedChatChrome.UX.minimumTapSize) / 2)
-        let dy = min(0, (bounds.height - FocusedChatChrome.UX.minimumTapSize) / 2)
-        return bounds.insetBy(dx: dx, dy: dy).contains(point)
-    }
-
-    private func updateFill() {
-        backgroundColor = isHighlighted
-            ? fillColor.withAlphaComponent(FocusedChatChrome.UX.pressedFillAlpha)
-            : fillColor
     }
 }
 
@@ -489,7 +476,7 @@ extension BrowserViewController {
             stopObservingPageBackground(chrome)
         }
         view.bringSubviewToFront(chrome.statusBarStrip)
-        chrome.controls.forEach { view.bringSubviewToFront($0) }
+        view.bringSubviewToFront(chrome.controlsGroup)
         updateFocusedChatReadout(chrome)
         // Entering is instant so no frame shows the bars on the way in; leaving slides them back as before, unless
         // a still picture covers the change
@@ -561,12 +548,12 @@ extension BrowserViewController {
         readout.addSubview(label)
         view.addSubview(readout)
 
-        // Centred in the buttons' row, with room for the × and the "…" on either side
+        // Centred in the pill's row, with room for the pill on either side
         let safeArea = view.safeAreaLayoutGuide
         let layout = FocusedChatChrome.UX.self
-        let buttonsWidth = layout.closeButtonInset + 2 * layout.closeButtonSize + 2 * layout.controlSpacing
+        let buttonsWidth = layout.controlsInset + 2 * layout.controlSize + layout.readoutSpacing
         NSLayoutConstraint.activate([
-            readout.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: layout.closeButtonTopInset),
+            readout.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: layout.controlsTopInset),
             readout.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
             readout.widthAnchor.constraint(lessThanOrEqualTo: safeArea.widthAnchor, constant: -2 * buttonsWidth),
             label.topAnchor.constraint(equalTo: readout.topAnchor, constant: .ecosia.space._2s),
@@ -605,9 +592,9 @@ extension BrowserViewController {
             FocusedChatReadout.webViewShare(webViewFrame: $0.convert($0.bounds, to: view), screenBounds: view.bounds)
         }
         chrome.readoutLabel.text = FocusedChatReadout.text(webViewShare: share, openings: chrome.openings)
-        let fill = chrome.closeButton.fillColor
-        chrome.readoutView.backgroundColor = fill.withAlphaComponent(FocusedChatChrome.UX.readoutFillAlpha)
-        chrome.readoutLabel.textColor = chrome.closeButton.tintColor
+        let colors = focusedChatControlColors(chrome)
+        chrome.readoutView.backgroundColor = colors.background.withAlphaComponent(FocusedChatChrome.UX.readoutFillAlpha)
+        chrome.readoutLabel.textColor = colors.symbol
     }
 
     // MARK: - Close button
@@ -627,24 +614,25 @@ extension BrowserViewController {
 
     // MARK: - More menu
 
+    /// Template images, so every icon takes the menu's text colour in light and dark mode alike.
     private func makeFocusedChatMenu() -> UIMenu {
         UIMenu(children: [
             UIAction(title: String.TabsTray.TabsSelectorNormalTabsTitle,
-                     image: UIImage(named: StandardImageIdentifiers.Large.tab)) { [weak self] _ in
+                     image: UIImage.templateImageNamed(StandardImageIdentifiers.Large.tab)) { [weak self] _ in
                 self?.showTabTray()
             },
             UIAction(title: String.KeyboardShortcuts.NewTab,
-                     image: UIImage(named: StandardImageIdentifiers.Large.plus)) { [weak self] _ in
+                     image: UIImage.templateImageNamed(StandardImageIdentifiers.Large.plus)) { [weak self] _ in
                 guard let self else { return }
                 let isPrivate = self.tabManager.selectedTab?.isPrivate ?? false
                 self.openBlankNewTab(focusLocationField: false, isPrivate: isPrivate)
             },
             UIAction(title: String.localized(.search),
-                     image: UIImage(named: StandardImageIdentifiers.Large.search)) { [weak self] _ in
+                     image: UIImage.templateImageNamed(StandardImageIdentifiers.Large.search)) { [weak self] _ in
                 self?.focusedChatStartSearch()
             },
             UIAction(title: String.LegacyAppMenu.Toolbar.MenuButtonAccessibilityLabel,
-                     image: UIImage(named: "elipsis")) { [weak self] _ in
+                     image: UIImage.templateImageNamed("elipsis")) { [weak self] _ in
                 self?.didTapOnMenu(button: nil)
             },
         ])
@@ -783,7 +771,7 @@ extension BrowserViewController {
         chrome.homeIndicatorSpacerHeightConstraint = spacer.heightAnchor.constraint(equalToConstant: 0)
         chrome.homeIndicatorSpacerHeightConstraint?.isActive = true
 
-        let symbol = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        let symbol = UIImage.SymbolConfiguration(pointSize: FocusedChatChrome.UX.symbolPointSize, weight: .medium)
         let button = chrome.closeButton
         button.setImage(UIImage(systemName: "xmark", withConfiguration: symbol), for: .normal)
         button.accessibilityLabel = String.localized(.closeAIChat)
@@ -795,33 +783,41 @@ extension BrowserViewController {
         more.menu = makeFocusedChatMenu()
         more.showsMenuAsPrimaryAction = true
 
+        // One pill, × first and "…" second in reading order, as in the mockup
         let safeArea = view.safeAreaLayoutGuide
-        let size = FocusedChatChrome.UX.closeButtonSize
-        let topInset = FocusedChatChrome.UX.closeButtonTopInset
+        let size = FocusedChatChrome.UX.controlSize
+        let group = chrome.controlsGroup
+        group.layer.cornerRadius = size / 2
+        group.layer.cornerCurve = .continuous
+        if #unavailable(iOS 26.0) {
+            // A blur only takes the rounded corners when clipped; glass draws its own shape
+            group.clipsToBounds = true
+        }
+        group.isHidden = true
+        view.addSubview(group)
+        let row = UIStackView(arrangedSubviews: chrome.controls)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.axis = .horizontal
+        group.contentView.addSubview(row)
+        NSLayoutConstraint.activate([
+            group.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: FocusedChatChrome.UX.controlsTopInset),
+            row.topAnchor.constraint(equalTo: group.contentView.topAnchor),
+            row.bottomAnchor.constraint(equalTo: group.contentView.bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: group.contentView.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: group.contentView.trailingAnchor),
+        ])
         for control in chrome.controls {
-            control.layer.cornerRadius = size / 2
-            control.layer.shadowColor = UIColor.black.cgColor
-            control.layer.shadowOpacity = 0.15
-            control.layer.shadowRadius = 6
-            control.layer.shadowOffset = CGSize(width: 0, height: 2)
             control.alpha = 0
-            control.isHidden = true
-            view.addSubview(control)
             NSLayoutConstraint.activate([
-                control.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: topInset),
                 control.widthAnchor.constraint(equalToConstant: size),
                 control.heightAnchor.constraint(equalToConstant: size),
             ])
         }
 
-        chrome.closeButtonLeadingConstraint = button.leadingAnchor.constraint(
-            equalTo: safeArea.leadingAnchor, constant: FocusedChatChrome.UX.closeButtonInset)
-        chrome.closeButtonTrailingConstraint = button.trailingAnchor.constraint(
-            equalTo: safeArea.trailingAnchor, constant: -FocusedChatChrome.UX.closeButtonInset)
-        chrome.moreButtonAfterCloseConstraint = more.leadingAnchor.constraint(
-            equalTo: button.trailingAnchor, constant: FocusedChatChrome.UX.controlSpacing)
-        chrome.moreButtonBeforeCloseConstraint = more.trailingAnchor.constraint(
-            equalTo: button.leadingAnchor, constant: -FocusedChatChrome.UX.controlSpacing)
+        chrome.controlsLeadingConstraint = group.leadingAnchor.constraint(
+            equalTo: safeArea.leadingAnchor, constant: FocusedChatChrome.UX.controlsInset)
+        chrome.controlsTrailingConstraint = group.trailingAnchor.constraint(
+            equalTo: safeArea.trailingAnchor, constant: -FocusedChatChrome.UX.controlsInset)
         NSLayoutConstraint.activate([
             strip.topAnchor.constraint(equalTo: view.topAnchor),
             strip.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -849,32 +845,35 @@ extension BrowserViewController {
         view.addGestureRecognizer(gesture)
     }
 
-    /// Top-left over the web logo while AI Chat's own header (with its menu at the top right) is showing;
-    /// top-right, as in the mockup, once the page patch hides that header. The "…" sits on the inner side of the ×,
-    /// so neither covers AI Chat's menu.
+    /// The pill sits top-left over the web logo while AI Chat's own header (with its menu at the top right) is
+    /// showing; top-right, as in the mockup, once the page patch hides that header.
     private func updateFocusedChatControlsPosition(_ chrome: FocusedChatChrome) {
         let isTrailing = AnswerExperienceVariant.current.hasPagePatch
-        let leading = [chrome.closeButtonLeadingConstraint, chrome.moreButtonAfterCloseConstraint]
-        let trailing = [chrome.closeButtonTrailingConstraint, chrome.moreButtonBeforeCloseConstraint]
-        // Deactivate first, so the buttons are never pinned to both sides at once
-        (isTrailing ? leading : trailing).forEach { $0?.isActive = false }
-        (isTrailing ? trailing : leading).forEach { $0?.isActive = true }
+        // Deactivate first, so the pill is never pinned to both sides at once
+        (isTrailing ? chrome.controlsLeadingConstraint : chrome.controlsTrailingConstraint)?.isActive = false
+        (isTrailing ? chrome.controlsTrailingConstraint : chrome.controlsLeadingConstraint)?.isActive = true
         updateFocusedChatControlColors(chrome)
     }
 
-    /// Picks the button colours against the page's colour, so they keep 3:1 contrast even when AI Chat and the
-    /// app use different themes.
+    /// Matches the pill to the page rather than the app, so it keeps 3:1 contrast even when AI Chat and the app use
+    /// different themes: light glass with dark symbols on a light page, dark glass with light symbols on a dark one.
     private func updateFocusedChatControlColors(_ chrome: FocusedChatChrome) {
+        let colors = focusedChatControlColors(chrome)
+        chrome.controls.forEach { $0.tintColor = colors.symbol }
+        chrome.controlsGroup.overrideUserInterfaceStyle = focusedChatPageColor(chrome).ecosiaIsLight ? .light : .dark
+    }
+
+    private func focusedChatControlColors(_ chrome: FocusedChatChrome) -> (symbol: UIColor, background: UIColor) {
         let colors = themeManager.getCurrentTheme(for: windowUUID).colors.ecosia
-        let controlColors = FocusedChatChrome.controlColors(
-            pageColor: chrome.statusBarStrip.backgroundColor ?? colors.backgroundPrimary,
-            primary: colors.textPrimary,
-            inverse: colors.textInversePrimary
-        )
-        for control in chrome.controls {
-            control.fillColor = controlColors.fill
-            control.tintColor = controlColors.symbol
-        }
+        return FocusedChatChrome.controlColors(pageColor: focusedChatPageColor(chrome),
+                                               primary: colors.textPrimary,
+                                               inverse: colors.textInversePrimary)
+    }
+
+    /// The page's colour, as the status bar strip shows it.
+    private func focusedChatPageColor(_ chrome: FocusedChatChrome) -> UIColor {
+        chrome.statusBarStrip.backgroundColor
+            ?? themeManager.getCurrentTheme(for: windowUUID).colors.ecosia.backgroundPrimary
     }
 
     /// An AI Chat load changes the web view's URL right away, while the tab's URL waits for the page to commit.
@@ -992,7 +991,7 @@ extension BrowserViewController {
             navigationToolbar?.transform = CGAffineTransform(translationX: 0, y: navigationOffset)
             navigationToolbar?.alpha = 0
         }
-        chrome.controls.forEach { $0.isHidden = false }
+        chrome.controlsGroup.isHidden = false
 
         let changes = { [weak self] in
             guard let self else { return }
@@ -1013,6 +1012,8 @@ extension BrowserViewController {
             if chrome.homeIndicatorSpacer.isHidden == isApplied {
                 chrome.homeIndicatorSpacer.isHidden = !isApplied
             }
+            // Glass appears and disappears through its effect: fading an effect view breaks how it draws
+            chrome.controlsGroup.effect = isApplied ? FocusedChatChrome.controlsEffect : nil
             chrome.controls.forEach { $0.alpha = isApplied ? 1 : 0 }
             self.view.layoutIfNeeded()
         }
@@ -1024,7 +1025,7 @@ extension BrowserViewController {
             addressToolbar.alpha = 1
             navigationToolbar?.transform = .identity
             navigationToolbar?.alpha = 1
-            chrome.controls.forEach { $0.isHidden = !chrome.isApplied }
+            chrome.controlsGroup.isHidden = !chrome.isApplied
             self.updateBlurViews()
             self.setNeedsStatusBarAppearanceUpdate()
         }
