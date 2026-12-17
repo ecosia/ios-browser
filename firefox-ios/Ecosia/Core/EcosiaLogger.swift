@@ -41,6 +41,11 @@ public extension EcosiaLoggerCategory {
     static func sentry(_ message: String) {
         EcosiaLogger.sentry("\(prefix) \(message)")
     }
+
+    /// See `EcosiaLogger.sentry(_:tags:extra:)`.
+    static func sentry(_ message: String, tags: [String: String], extra: [String: String]? = nil) {
+        EcosiaLogger.sentry("\(prefix) \(message)", tags: tags, extra: extra)
+    }
 }
 
 /// Ecosia-specific logger that avoids conflicts with Firefox's logging system
@@ -95,6 +100,12 @@ public enum EcosiaLogger {
     public static func sentry(_ message: String) {
         print("[\(timestamp)] \(prefix): 📡 [SENTRY] \(message)")
         DefaultLogger.shared.log(message, level: .fatal, category: .ecosia)
+    }
+
+    /// Like `sentry(_:)`, grouped into one Sentry issue per `message`: keep it fixed and put what varies in `tags` or `extra`.
+    public static func sentry(_ message: String, tags: [String: String], extra: [String: String]? = nil) {
+        print("[\(timestamp)] \(prefix): 📡 [SENTRY] \(message) \(tags) \(extra ?? [:])")
+        DefaultLogger.shared.logToSentry(message, category: .ecosia, tags: tags, extra: extra)
     }
 
     /// Generic log method with level
