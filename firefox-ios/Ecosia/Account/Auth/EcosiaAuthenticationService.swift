@@ -230,7 +230,7 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
             // Stale SSO credentials would otherwise let getSessionTokenCookie() hand out
             // the previous user's session transfer token before the next login refreshes it.
             ssoCredentials = nil
-            // A stale EASC cookie left in the native cookie jar (copied there for file
+            // A stale web session cookie left in the native cookie jar (copied there for file
             // uploads) would get attached to native requests for whichever user logs in next.
             AuthSessionCookieHandler.clearFromSharedStorage()
 

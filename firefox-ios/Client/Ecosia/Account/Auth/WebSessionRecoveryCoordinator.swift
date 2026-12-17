@@ -8,7 +8,7 @@ import Ecosia
 
 /// Silently re-runs the native-to-web session transfer when the web session is lost while the user is still logged in natively.
 ///
-/// The web deletes `EASC` once it can no longer refresh the session, so a missing cookie is the only signal needed.
+/// The web deletes `EASC` and `ESID` once the session is dead, so both missing is the only signal needed.
 @MainActor
 final class WebSessionRecoveryCoordinator {
 
@@ -47,12 +47,11 @@ final class WebSessionRecoveryCoordinator {
         Task { await retransferIfWebSessionMissing(trigger: .launch) }
     }
 
-    /// Re-transfers when the user is logged in natively but the web session cookie is gone.
+    /// Re-transfers when the user is logged in natively but no web session cookie is left.
     func retransferIfWebSessionMissing(trigger: Trigger) async {
         guard authService.hasResolvedAuthState, authService.isLoggedIn, !authService.isLoggingOut else { return }
 
-        let cookieStore: CookieStoreProtocol = WKWebsiteDataStore.default().httpCookieStore
-        guard Cookie.authSessionCookie(in: await cookieStore.allCookies()) == nil else { return }
+        guard await !WebSessionCookies.current().isPresent else { return }
 
         EcosiaLogger.auth.info("Web session missing while logged in natively (\(trigger))")
         retransferWebSession(trigger: trigger)
@@ -113,7 +112,11 @@ final class WebSessionRecoveryCoordinator {
         case .retryAfter(let delay):
             scheduleRetry(after: delay, trigger: trigger)
         case .limitReached:
-            EcosiaLogger.auth.sentry("Web session re-transfer (\(trigger)) skipped: attempt limit reached")
+            Task {
+                EcosiaLogger.auth.sentry("Web session re-transfer skipped: attempt limit reached",
+                                         tags: [WebSessionCookies.sentryTag: await WebSessionCookies.current().state,
+                                                "trigger": trigger.rawValue])
+            }
         }
         return nil
     }

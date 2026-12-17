@@ -101,11 +101,6 @@ public enum Cookie: String, CaseIterable {
 
     // MARK: - Public Interface
 
-    /// The current environment's live web session cookie; `EASC` cookies from other environments can share the jar.
-    public static func authSessionCookie(in cookies: [HTTPCookie], now: Date = Date()) -> HTTPCookie? {
-        cookies.first { Cookie($0) == .authSession && !$0.isExpired(at: now) }
-    }
-
     /// Processes received cookies.
     /// - Parameters:
     ///   - cookies: The full list of cookies in the store, so that cookies missing since the previous call are reported as removed.

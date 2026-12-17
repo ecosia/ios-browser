@@ -67,9 +67,10 @@ final class InvisibleTabAutoCloseManager {
     }
 
     /// Ecosia: Sets up automatic closing by tab UUID (used when caller only has TabUUID, e.g. InvisibleTabSession)
+    /// - Parameter notification: Closes the tab when posted; `nil` leaves it to `closeTrackedTab` and the timeout
     func setupAutoCloseForTab(tabUUID: TabUUID,
                               in tabManager: TabManager,
-                              on notification: Notification.Name = .EcosiaAuthStateChanged,
+                              on notification: Notification.Name? = .EcosiaAuthStateChanged,
                               timeout: TimeInterval = TabAutoCloseConfig.fallbackTimeout) {
         EcosiaLogger.invisibleTabs.info("Setting up auto-close for tab: \(tabUUID)")
         cleanupObserver(for: tabUUID)
@@ -104,19 +105,19 @@ final class InvisibleTabAutoCloseManager {
     /// Creates notification observer and fallback timeout for a tab (by tab UUID)
     private func createObserver(for tabUUID: TabUUID,
                                 in tabManager: TabManager,
-                                notification: Notification.Name,
+                                notification: Notification.Name?,
                                 timeout: TimeInterval) {
         tabManagers[tabUUID] = WeakTabManager(value: tabManager)
 
-        let observer = notificationCenter.addObserver(
-            forName: notification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in await self?.handleAuthenticationCompletion(for: tabUUID) }
+        if let notification {
+            authTabObservers[tabUUID] = notificationCenter.addObserver(
+                forName: notification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in await self?.handleAuthenticationCompletion(for: tabUUID) }
+            }
         }
-
-        authTabObservers[tabUUID] = observer
 
         let fallbackTask = Task { @MainActor [weak self] in
             do {
@@ -208,7 +209,7 @@ final class InvisibleTabAutoCloseManager {
 
     /// Closes a tracked tab now instead of waiting for its notification or fallback timeout
     func closeTrackedTab(_ tabUUID: TabUUID) {
-        guard authTabObservers[tabUUID] != nil else { return }
+        guard tabManagers[tabUUID] != nil else { return }
         handleAuthenticationCompletion(for: tabUUID)
     }
 
@@ -253,19 +254,12 @@ final class InvisibleTabAutoCloseManager {
 
     /// Returns the current number of tabs being tracked for auto-close
     var trackedTabCount: Int {
-        /*
-         Each tab has two observers (auth + pageload), but we only want
-         to count tabs, not individual observers
-         */
-        authTabObservers.keys.filter { !$0.contains("_pageload") }.count
+        tabManagers.count
     }
 
     /// Returns the UUIDs of all tabs currently being tracked for auto-close
     var trackedTabUUIDs: [String] {
-        /*
-         Filter out the pageload observer keys to get just the tab UUIDs
-         */
-        Array(authTabObservers.keys.filter { !$0.contains("_pageload") })
+        Array(tabManagers.keys)
     }
 }
 
