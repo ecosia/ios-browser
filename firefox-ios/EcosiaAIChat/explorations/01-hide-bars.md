@@ -108,11 +108,15 @@ Firefox core files touched, each with an `// Ecosia:` marker:
 | `Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 3 edits, +11 lines: navigation toolbar condition in the trait-collection update; hook in `updateURLBarDisplayURL`; no keyboard spacer in focused chat (`adjustBottomSearchBarForKeyboard`, story 3) |
 | `Client/Frontend/Browser/TabScrollController/LegacyTabScrollController.swift` | 1 edit, +3 lines: no scroll-to-hide in focused chat |
 | `Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 1 edit, +2 lines: add the page patch |
+| `Client/Application/QuickActions.swift` | 1 edit, +2 lines: `ShortcutType.newAIChat` (story 7) |
+| `Client/Coordinators/Router/DeeplinkInput.swift` | 1 edit, +2 lines: `Shortcut.newAIChat` (story 7) |
+| `Client/Coordinators/Router/RouteBuilder.swift` | 1 edit, +3 lines: route for the "New AI chat" quick action (story 7) |
 
 Everything else is Ecosia-owned:
 - `Client/Ecosia/Extensions/BrowserViewController+FocusedChat.swift`
 - `Ecosia/AIChat/AnswerExperienceVariant.swift`
-- the debug setting
+- the debug settings: the variant picker, and the readout and warm-up switches (stories 8 and 10)
+- the warm-up hooks in `BrowserViewController+Omnibox.swift`, the `quickaction_app` origin in `URLProvider`, and two strings in `Ecosia.strings`
 - one condition in `ecosiaUpdateAddressToolbarVisibility` (which also starts focused chat when an AI Chat load replaces the new tab page), and one in `ecosiaHomepageStatusBarStyle`
 
 The core edits are small, but they sit in the files Firefox changes most. Firefox 162 alone removed `shouldHideAddressToolbar()`. Two risks matter more than the size of the edits:
@@ -130,7 +134,7 @@ The core edits are small, but they sit in the files Firefox changes most. Firefo
 
 ## Follow-up: stories 1, 2, 3 and 9
 
-Built on 17 Dec 2026 in a separate branch on top of this one, from the user stories for the next steps. Not yet checked on a device: findings follow from the Firebase build.
+Built on 17 Dec 2026 in a separate branch on top of this one, from the user stories for the next steps. Checked in the Firebase build the same day: works as described.
 
 | Story | Change |
 | --- | --- |
@@ -139,3 +143,27 @@ Built on 17 Dec 2026 in a separate branch on top of this one, from the user stor
 | 3. Input on the keyboard | No keyboard spacer in focused chat, so WebKit places the chat input, as Firefox already does on Google's AI page (FXIOS-15487). |
 | 9. Page patch applies at once | Switching the page patch on or off re-injects every tab's user scripts and reloads only open AI Chat pages. The "×" moves to match. |
 
+## Follow-up: stories 4, 5, 6, 7, 8 and 10
+
+Built on 17 Dec 2026 on the same branch. Not yet checked on a device: findings follow from the Firebase build.
+
+| Story | Change |
+| --- | --- |
+| 4. Close button | A solid circle in whichever theme text colour stands out more against the page, so it keeps 3:1 or more in either theme, even when AI Chat and the app use different ones. 44 pt tap area; it dims while pressed, and the bars come back as soon as it's tapped. A swipe from the leading edge does the same when the web view has no page to go back to; otherwise WebKit's own back swipe runs. VoiceOver label "Close AI Chat" in `Ecosia.strings`. |
+| 5. "…" menu | A native button on the inner side of the ×, so neither covers AI Chat's menu. It offers Tabs, New tab, Search and Menu, all with existing translated strings. Search brings the bars back with the address ready to type; cancelling returns to focused chat, as does dismissing the menu. |
+| 6. One motion in and out | A still picture of the screen being left covers the window while focused chat starts or ends underneath. Once the next page has drawn, the chat slides up over the picture in 0.3 s, or slides down off it on the way out. With Reduce Motion it crossfades. Only page loads in the same tab are carried; tab switches, variant changes and search stay instant. |
+| 7. "New AI chat" quick action | A dynamic quick action, first after New Tab and New Private Tab, only while a variant is on. It opens AI Chat with `origin=quickaction_app` in a new tab, or switches to a tab already showing that exact URL. Sparkle icon from the app's assets. |
+| 8. Debug readout | Debug switch "Focused chat readout", off by default. It shows the web view's share of the screen's height and the last 5 times from the AI Chat load starting (the tap) to WebKit's first draw, newest first. |
+| 10. Warm-up while typing | With a variant on, focusing the NTP omnibox creates one web view, never on screen and never a tab. It uses the tab's data store and loads only a local page with a preconnect hint to the Ecosia host, so no request is sent and nothing reaches tabs or history. It's released when typing ends. Openings within 60 s of a warm-up show a "w" in the readout; debug switch "Focused chat warm-up" (on by default) turns it off, to time openings both ways. |
+
+Calls made along the way:
+- **First draw** comes from WebKit's private `_webView:renderingProgressDidChange:` callback (first visually non-empty layout). Fine for this demo build, not for the App Store. If it doesn't fire, the transition falls back to the end of the load and a time cap (2 s in, 0.6 s out), and the readout shows dashes instead of times.
+- **New origin value** `quickaction_app`: the web team needs to know before testers use the quick action.
+- **Quick action routing** needed one case each in three core files, listed above.
+- **Unit test fix:** focused chat set itself up on the browser view the first time a tab changed, which loaded that view early in tests and broke a Firefox dispatch-count test, on this branch and on the prototype's. It now waits for the view to be loaded.
+
+Still to check on a device:
+- the "…" in Hide bars covers none of AI Chat's header controls (layout to review with Yann);
+- the readout shows times, which means the first-draw callback fires;
+- opening times with the warm-up on and off;
+- screenshots in dark and light mode, and nothing broken on iPad.
