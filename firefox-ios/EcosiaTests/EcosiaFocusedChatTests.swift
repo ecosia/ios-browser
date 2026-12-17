@@ -216,4 +216,41 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertTrue(AIChatQuickAction.url.isEcosiaAIChat)
         XCTAssertEqual(origin, "quickaction_app")
     }
+
+    // MARK: - Readout
+
+    func testTheReadoutKeepsTheLastFiveOpeningsNewestFirst() {
+        var durations: [TimeInterval] = []
+        for duration in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] {
+            durations = FocusedChatReadout.adding(duration, to: durations)
+        }
+
+        XCTAssertEqual(durations, [0.6, 0.5, 0.4, 0.3, 0.2])
+    }
+
+    func testTheWebViewShareIsTheVisiblePartOfTheScreenHeight() {
+        let screen = CGRect(x: 0, y: 0, width: 400, height: 800)
+        let webView = CGRect(x: 0, y: 100, width: 400, height: 800)
+
+        XCTAssertEqual(FocusedChatReadout.webViewShare(webViewFrame: webView, screenBounds: screen), 0.875)
+    }
+
+    func testAnOffscreenWebViewHasNoShare() {
+        let screen = CGRect(x: 0, y: 0, width: 400, height: 800)
+        let webView = CGRect(x: 0, y: 900, width: 400, height: 800)
+
+        XCTAssertEqual(FocusedChatReadout.webViewShare(webViewFrame: webView, screenBounds: screen), 0)
+    }
+
+    func testTheReadoutShowsTheShareAndTimesInMilliseconds() {
+        let text = FocusedChatReadout.text(webViewShare: 0.875, durations: [0.4123, 0.38])
+
+        XCTAssertEqual(text, "Web view: 88% of height\nTap to first draw: 412 · 380 ms")
+    }
+
+    func testTheReadoutShowsDashesBeforeAnything() {
+        let text = FocusedChatReadout.text(webViewShare: nil, durations: [])
+
+        XCTAssertEqual(text, "Web view: – of height\nTap to first draw: –")
+    }
 }

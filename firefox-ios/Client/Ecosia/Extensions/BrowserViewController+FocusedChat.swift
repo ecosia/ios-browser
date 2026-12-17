@@ -27,6 +27,7 @@ final class FocusedChatChrome {
         /// Leaves the 44 pt tap areas of neighbouring buttons touching but not overlapping.
         static let controlSpacing: CGFloat = .ecosia.space._1s
         static let pressedFillAlpha: CGFloat = 0.7
+        static let readoutFillAlpha: CGFloat = 0.85
     }
 
     /// Whether the browser chrome is currently hidden for focused chat.
@@ -66,6 +67,15 @@ final class FocusedChatChrome {
     weak var lastSelectedTab: Tab?
     /// The still picture carrying focused chat in or out, while one is up.
     var transition: FocusedChatTransition?
+    /// The debug readout; see `FocusedChatReadout`.
+    let readoutView: UIView = .build()
+    let readoutLabel: UILabel = .build()
+    var readoutTimer: Timer?
+    var readoutObserver: NSObjectProtocol?
+    /// Newest first.
+    var openingDurations: [TimeInterval] = []
+    var openingStartedAt: CFTimeInterval?
+    weak var openingWebView: WKWebView?
 
     var controls: [FocusedChatControlButton] { [closeButton, moreButton] }
 
@@ -218,6 +228,44 @@ final class FocusedChatEdgeSwipe: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
+/// The focused chat debug readout (prototype): the web view's share of the screen's height, and how long the last
+/// openings took from the AI Chat load starting, which is the tap, to WebKit's first draw. Off by default; debug text
+/// isn't localized.
+enum FocusedChatReadout {
+    static let didChangeNotification = Notification.Name("FocusedChatReadoutDidChange")
+    static let openingsShown = 5
+    static let refreshInterval: TimeInterval = 0.5
+    private static let storageKey = "FocusedChatReadout"
+
+    static var isOn: Bool {
+        get { UserDefaults.standard.bool(forKey: storageKey) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: storageKey)
+            NotificationCenter.default.post(name: didChangeNotification, object: nil)
+        }
+    }
+
+    /// The share of the screen's height the web view covers, from 0 to 1.
+    static func webViewShare(webViewFrame: CGRect, screenBounds: CGRect) -> CGFloat {
+        guard screenBounds.height > 0 else { return 0 }
+        let visible = webViewFrame.intersection(screenBounds)
+        return visible.isNull ? 0 : visible.height / screenBounds.height
+    }
+
+    /// Newest first, keeping only the last few.
+    static func adding(_ duration: TimeInterval, to durations: [TimeInterval]) -> [TimeInterval] {
+        Array(([duration] + durations).prefix(openingsShown))
+    }
+
+    static func text(webViewShare: CGFloat?, durations: [TimeInterval]) -> String {
+        let share = webViewShare.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
+        let times = durations.isEmpty
+            ? "–"
+            : durations.map { "\(Int(($0 * 1000).rounded()))" }.joined(separator: " · ") + " ms"
+        return "Web view: \(share) of height\nTap to first draw: \(times)"
+    }
+}
+
 /// The "New AI chat" home screen quick action, offered while an answer experience variant is on. It opens AI Chat in
 /// a new tab, which shows as focused chat.
 enum AIChatQuickAction {
@@ -295,6 +343,16 @@ extension BrowserViewController {
                 self?.handleAnswerExperienceVariantChange()
             }
         }
+        chrome.readoutObserver = NotificationCenter.default.addObserver(
+            forName: FocusedChatReadout.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.updateFocusedChatReadout(self.ecosiaFocusedChat)
+            }
+        }
         AIChatQuickAction.update()
         return chrome
     }
@@ -337,6 +395,9 @@ extension BrowserViewController {
             finishFocusedChatTransition(chrome.transition, chrome: chrome)
         }
         chrome.isApplied = shouldApply
+        if shouldApply, selectedWebView?.isLoading == true {
+            startFocusedChatOpening(of: selectedWebView, chrome: chrome)
+        }
 
         if shouldApply {
             observePageBackground(of: selectedWebView, chrome: chrome)
@@ -346,6 +407,7 @@ extension BrowserViewController {
         }
         view.bringSubviewToFront(chrome.statusBarStrip)
         chrome.controls.forEach { view.bringSubviewToFront($0) }
+        updateFocusedChatReadout(chrome)
         // Entering is instant so no frame shows the bars on the way in; leaving slides them back as before, unless
         // a still picture covers the change
         animateFocusedChatChrome(isApplied: shouldApply, animated: animated && !shouldApply && !isCarried, chrome: chrome)
@@ -355,7 +417,90 @@ extension BrowserViewController {
     @objc(_webView:renderingProgressDidChange:)
     func ecosiaWebView(_ webView: WKWebView, renderingProgressDidChange progressEvents: UInt) {
         guard progressEvents & FocusedChatFirstDraw.firstVisuallyNonEmptyLayout != 0 else { return }
+        finishFocusedChatOpening(of: webView)
         focusedChatPageDidDraw(webView)
+    }
+
+    // MARK: - Readout
+
+    /// Times an AI Chat load from its start, which follows the tap at once, to WebKit's first draw.
+    private func startFocusedChatOpening(of webView: WKWebView?, chrome: FocusedChatChrome) {
+        chrome.openingStartedAt = CACurrentMediaTime()
+        chrome.openingWebView = webView
+        FocusedChatFirstDraw.observe(webView)
+    }
+
+    /// Only WebKit's first draw ends a timing, so the readout never shows a page load's end as a draw.
+    private func finishFocusedChatOpening(of webView: WKWebView) {
+        let chrome = ecosiaFocusedChat
+        guard chrome.openingWebView === webView, let start = chrome.openingStartedAt else { return }
+        chrome.openingStartedAt = nil
+        chrome.openingWebView = nil
+        chrome.openingDurations = FocusedChatReadout.adding(CACurrentMediaTime() - start, to: chrome.openingDurations)
+        updateFocusedChatReadout(chrome)
+    }
+
+    private func setUpFocusedChatReadout(_ chrome: FocusedChatChrome) {
+        let readout = chrome.readoutView
+        readout.isHidden = true
+        // Never takes a tap from the page or the buttons
+        readout.isUserInteractionEnabled = false
+        readout.layer.cornerRadius = .ecosia.borderRadius._m
+        let label = chrome.readoutLabel
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        let size = UIFont.preferredFont(forTextStyle: .caption2).pointSize
+        label.font = .monospacedDigitSystemFont(ofSize: size, weight: .medium)
+        readout.addSubview(label)
+        view.addSubview(readout)
+
+        // Centred in the buttons' row, with room for the × and the "…" on either side
+        let safeArea = view.safeAreaLayoutGuide
+        let layout = FocusedChatChrome.UX.self
+        let buttonsWidth = layout.closeButtonInset + 2 * layout.closeButtonSize + 2 * layout.controlSpacing
+        NSLayoutConstraint.activate([
+            readout.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: layout.closeButtonTopInset),
+            readout.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
+            readout.widthAnchor.constraint(lessThanOrEqualTo: safeArea.widthAnchor, constant: -2 * buttonsWidth),
+            label.topAnchor.constraint(equalTo: readout.topAnchor, constant: .ecosia.space._2s),
+            label.bottomAnchor.constraint(equalTo: readout.bottomAnchor, constant: -.ecosia.space._2s),
+            label.leadingAnchor.constraint(equalTo: readout.leadingAnchor, constant: .ecosia.space._1s),
+            label.trailingAnchor.constraint(equalTo: readout.trailingAnchor, constant: -.ecosia.space._1s),
+        ])
+    }
+
+    /// Shows the readout while focused chat is on and the debug switch is too, refreshing it every half second.
+    private func updateFocusedChatReadout(_ chrome: FocusedChatChrome) {
+        let isShown = FocusedChatReadout.isOn && chrome.isApplied
+        chrome.readoutView.isHidden = !isShown
+        guard isShown else {
+            chrome.readoutTimer?.invalidate()
+            chrome.readoutTimer = nil
+            return
+        }
+        refreshFocusedChatReadout(chrome)
+        view.bringSubviewToFront(chrome.readoutView)
+        guard chrome.readoutTimer == nil else { return }
+        chrome.readoutTimer = Timer.scheduledTimer(withTimeInterval: FocusedChatReadout.refreshInterval,
+                                                   repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            MainActor.assumeIsolated {
+                self.refreshFocusedChatReadout(self.ecosiaFocusedChat)
+            }
+        }
+    }
+
+    private func refreshFocusedChatReadout(_ chrome: FocusedChatChrome) {
+        let share = tabManager.selectedTab?.webView.map {
+            FocusedChatReadout.webViewShare(webViewFrame: $0.convert($0.bounds, to: view), screenBounds: view.bounds)
+        }
+        chrome.readoutLabel.text = FocusedChatReadout.text(webViewShare: share, durations: chrome.openingDurations)
+        let fill = chrome.closeButton.fillColor
+        chrome.readoutView.backgroundColor = fill.withAlphaComponent(FocusedChatChrome.UX.readoutFillAlpha)
+        chrome.readoutLabel.textColor = chrome.closeButton.tintColor
     }
 
     // MARK: - Close button
@@ -578,6 +723,7 @@ extension BrowserViewController {
         ])
 
         setUpFocusedChatEdgeSwipe(chrome)
+        setUpFocusedChatReadout(chrome)
     }
 
     private func setUpFocusedChatEdgeSwipe(_ chrome: FocusedChatChrome) {

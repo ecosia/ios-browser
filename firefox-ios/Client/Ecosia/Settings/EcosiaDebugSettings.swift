@@ -410,6 +410,24 @@ final class AnswerExperienceVariantSetting: HiddenSetting {
     }
 }
 
+/// Shows the focused chat readout: the web view's share of the screen and how fast AI Chat draws (prototype).
+final class FocusedChatReadoutSetting: HiddenSetting {
+
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Focused chat readout", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        let status = FocusedChatReadout.isOn ? "ON" : "OFF"
+        return NSAttributedString(string: "\(status) (Click to toggle)", attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        FocusedChatReadout.isOn.toggle()
+        settings.tableView.reloadData()
+    }
+}
+
 final class SimulateAuthErrorSetting: HiddenSetting {
     /// UserDefaults key for storing auth error simulation state
     /// Note: Persists across app restarts - toggle again to disable
