@@ -160,6 +160,7 @@ After the first device check (17 Dec 2026):
 - **"…" menu icons:** Tabs and Search showed black in dark mode while New tab and Menu were white. All four are now template images, so they take the menu's text colour.
 - **Pill turned square** after a press or the menu: glass ignores the layer's corner radius, and only looked round until the glass was reshaped. The capsule is now the view's `cornerConfiguration`, which iOS 26 keeps through those changes.
 - **Search left the "…" menu**, on product's call: the menu has Tabs, New tab and Menu.
+- **No white flash on search either:** a search in dark mode still flashed white, for the same reason as AI Chat did: Firefox keeps the web view opaque, and an opaque WebKit view is white until the page draws. Story 2's fix now covers Ecosia results pages (web, images, news, videos): see-through over the theme's background while loading, opaque again once loaded. Other sites keep WebKit's white, since most of them are white. Behind the variant like the rest; for everyone it would be a production change.
 - **Glass pill:** the × and the "…" now share one Liquid Glass pill, × first, as in Christian's mockup, instead of two white circles. Each button is a 44 pt target. The glass follows the page, not the app: light glass with dark symbols on a light page, dark glass with light symbols on a dark one. It still sits top-left in Hide bars and top-right with the page patch. Before iOS 26 it's a blur. The mockup's new chat button stays with the web page, which already has one.
 
 Calls made along the way:

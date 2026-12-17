@@ -58,6 +58,12 @@ final class FocusedChatChrome {
     var backgroundWebViewColor: UIColor?
     var pageBackgroundObservation: NSKeyValueObservation?
     var pageLoadingObservation: NSKeyValueObservation?
+    /// An Ecosia results page loading outside focused chat, kept see-through until it has loaded, with what to
+    /// restore then; see `keepsSearchLoadSeeThrough`.
+    weak var searchLoadWebView: WKWebView?
+    var searchLoadWebViewWasOpaque = true
+    var searchLoadWebViewColor: UIColor?
+    var searchLoadObservation: NSKeyValueObservation?
     var variant = AnswerExperienceVariant.current
     /// Lives as long as the window's `BrowserViewController`; its block holds that controller weakly.
     var variantObserver: NSObjectProtocol?
@@ -84,6 +90,14 @@ final class FocusedChatChrome {
     static func background(pageColor: UIColor?, isPageLoading: Bool, themeColor: UIColor) -> UIColor {
         guard !isPageLoading, let pageColor else { return themeColor }
         return pageColor
+    }
+
+    /// Whether a page loading in the selected tab stays see-through over the theme's background until it has loaded,
+    /// as AI Chat does in focused chat, so a dark theme never flashes white before the page draws. Only Ecosia's
+    /// results pages, which follow the app's theme: other sites would swap a white flash for a dark one.
+    static func keepsSearchLoadSeeThrough(url: URL?, isLoading: Bool, variant: AnswerExperienceVariant) -> Bool {
+        guard variant.hidesBrowserChrome, isLoading, let url else { return false }
+        return url.isEcosiaSearchQuery() || url.isEcosiaSearchVertical()
     }
 
     /// The colours for the controls over the page: the text colour that stands out more against the page draws
@@ -452,6 +466,8 @@ extension BrowserViewController {
         let isSameTab = chrome.lastSelectedTab === selectedTab
         chrome.lastSelectedTab = selectedTab
         let selectedWebView = selectedTab?.webView
+        // Decided last, once focused chat has taken or released the web view
+        defer { updateSearchLoadBackground(of: selectedWebView, chrome: chrome) }
         let shouldApply = selectedTab?.ecosiaIsFocusedChat == true
             && !addressToolbarContainer.inOverlayMode
         guard shouldApply != chrome.isApplied else {
@@ -878,6 +894,10 @@ extension BrowserViewController {
     private func observePageBackground(of webView: WKWebView?, chrome: FocusedChatChrome) {
         guard let webView, chrome.backgroundWebView !== webView else { return }
         stopObservingPageBackground(chrome)
+        if chrome.searchLoadWebView === webView {
+            // Restore Firefox's values first, so focused chat saves those rather than the search load's
+            endSearchLoadBackground(chrome)
+        }
         chrome.backgroundWebView = webView
         chrome.backgroundWebViewWasOpaque = webView.isOpaque
         chrome.backgroundWebViewColor = webView.backgroundColor
@@ -906,6 +926,42 @@ extension BrowserViewController {
             webView.backgroundColor = chrome.backgroundWebViewColor
         }
         chrome.backgroundWebView = nil
+    }
+
+    // MARK: - Search loads
+
+    /// Story 2's fix for search: while an Ecosia results page loads in the selected tab, its web view is see-through
+    /// over the theme's background, and opaque again once the page has loaded.
+    private func updateSearchLoadBackground(of webView: WKWebView?, chrome: FocusedChatChrome) {
+        guard let webView,
+              chrome.searchLoadWebView == nil,
+              // Focused chat already keeps its web view see-through
+              chrome.backgroundWebView !== webView,
+              FocusedChatChrome.keepsSearchLoadSeeThrough(url: webView.url,
+                                                          isLoading: webView.isLoading,
+                                                          variant: .current) else { return }
+        chrome.searchLoadWebView = webView
+        chrome.searchLoadWebViewWasOpaque = webView.isOpaque
+        chrome.searchLoadWebViewColor = webView.backgroundColor
+        webView.isOpaque = false
+        webView.backgroundColor = focusedChatThemeBackground
+        chrome.searchLoadObservation = webView.observe(\.isLoading, options: [.new]) { [weak self] _, change in
+            guard change.newValue == false else { return }
+            ensureMainThread {
+                guard let self else { return }
+                self.endSearchLoadBackground(self.ecosiaFocusedChat)
+            }
+        }
+    }
+
+    /// Puts back the opacity and colour Firefox gave the web view.
+    private func endSearchLoadBackground(_ chrome: FocusedChatChrome) {
+        chrome.searchLoadObservation = nil
+        if let webView = chrome.searchLoadWebView {
+            webView.isOpaque = chrome.searchLoadWebViewWasOpaque
+            webView.backgroundColor = chrome.searchLoadWebViewColor
+        }
+        chrome.searchLoadWebView = nil
     }
 
     private var focusedChatThemeBackground: UIColor {

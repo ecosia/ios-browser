@@ -119,6 +119,30 @@ final class EcosiaFocusedChatTests: XCTestCase {
         }
     }
 
+    // MARK: - Search loads
+
+    private var resultsURL: URL {
+        URL(string: "/search?q=trees", relativeTo: EcosiaEnvironment.current.urlProvider.root)!.absoluteURL
+    }
+
+    func testALoadingResultsPageStaysSeeThrough() {
+        XCTAssertTrue(FocusedChatChrome.keepsSearchLoadSeeThrough(url: resultsURL, isLoading: true, variant: .hideBars))
+    }
+
+    func testALoadedResultsPageIsOpaqueAgain() {
+        XCTAssertFalse(FocusedChatChrome.keepsSearchLoadSeeThrough(url: resultsURL, isLoading: false, variant: .hideBars))
+    }
+
+    func testResultsLoadAsTodayWithTheVariantOff() {
+        XCTAssertFalse(FocusedChatChrome.keepsSearchLoadSeeThrough(url: resultsURL, isLoading: true, variant: .off))
+    }
+
+    func testOtherSitesKeepWebKitsBackground() {
+        let url = URL(string: "https://example.com/search?q=trees")!
+
+        XCTAssertFalse(FocusedChatChrome.keepsSearchLoadSeeThrough(url: url, isLoading: true, variant: .hideBars))
+    }
+
     // MARK: - Edge swipe
 
     func testALongSwipeFromTheEdgeGoesBack() {
