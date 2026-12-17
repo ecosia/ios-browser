@@ -22,6 +22,7 @@ final class SettingsUITests: EcosiaUITestCase {
         EcosiaIds.aiOverviewsSwitch,
         // Customization
         EcosiaIds.homepage,
+        EcosiaIds.wallpaper,
         Ids.SearchBar.searchBarSetting,
         // General
         Ids.OpenWithMail.title,

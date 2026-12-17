@@ -56,6 +56,7 @@ public enum EcosiaAccessibilityIdentifiers {
         public static let safeSearch = "Settings.Search.safeSearch"
         public static let autoComplete = "Settings.Search.autoComplete"
         public static let homepage = "Settings.Customization.homepage"
+        public static let wallpaper = "Settings.Customization.wallpaper"
         public static let sendAnonymousUsageData = "Settings.Privacy.sendAnonymousUsageData"
         public static let privacyPolicy = "Settings.Privacy.privacyPolicy"
         public static let terms = "Settings.Privacy.terms"

@@ -142,4 +142,5 @@ private extension NTPWallpaperPickerSnapshotTests {
 
 private struct NoopDispatchStore: DispatchStore {
     func dispatch(_ action: Action) {}
+    func dispatch(_ action: ModernAction, forWindowUUID windowUUID: WindowUUID) {}
 }

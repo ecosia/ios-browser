@@ -243,4 +243,7 @@ private final class MockWallpaperDispatchStore: DispatchStore {
     func dispatch(_ action: Action) {
         dispatchedActions.append(action)
     }
+
+    // The picker dispatches classic actions only.
+    func dispatch(_ action: ModernAction, forWindowUUID windowUUID: WindowUUID) {}
 }

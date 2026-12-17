@@ -341,7 +341,7 @@ final class WallpaperSetting: Setting {
         return ecosiaDisclosureIndicator(theme: theme)
     }
 
-    override var accessibilityIdentifier: String? { return "WallpaperSetting" }
+    override var accessibilityIdentifier: String? { EcosiaAccessibilityIdentifiers.Settings.wallpaper }
 
     init(settings: SettingsTableViewController) {
         self.settings = settings
