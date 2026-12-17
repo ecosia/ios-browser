@@ -73,9 +73,12 @@ final class FocusedChatChrome {
     var readoutTimer: Timer?
     var readoutObserver: NSObjectProtocol?
     /// Newest first.
-    var openingDurations: [TimeInterval] = []
+    var openings: [FocusedChatReadout.Opening] = []
     var openingStartedAt: CFTimeInterval?
+    var openingWasWarmedUp = false
     weak var openingWebView: WKWebView?
+    /// Opens a connection to AI Chat's host while someone types in the NTP omnibox.
+    let warmUp = FocusedChatWarmUp()
 
     var controls: [FocusedChatControlButton] { [closeButton, moreButton] }
 
@@ -252,17 +255,91 @@ enum FocusedChatReadout {
         return visible.isNull ? 0 : visible.height / screenBounds.height
     }
 
-    /// Newest first, keeping only the last few.
-    static func adding(_ duration: TimeInterval, to durations: [TimeInterval]) -> [TimeInterval] {
-        Array(([duration] + durations).prefix(openingsShown))
+    struct Opening: Equatable {
+        let duration: TimeInterval
+        /// Whether a warm-up ran shortly before; shown with a "w".
+        let wasWarmedUp: Bool
     }
 
-    static func text(webViewShare: CGFloat?, durations: [TimeInterval]) -> String {
+    /// Newest first, keeping only the last few.
+    static func adding(_ opening: Opening, to openings: [Opening]) -> [Opening] {
+        Array(([opening] + openings).prefix(openingsShown))
+    }
+
+    static func text(webViewShare: CGFloat?, openings: [Opening]) -> String {
         let share = webViewShare.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
-        let times = durations.isEmpty
+        let times = openings.isEmpty
             ? "–"
-            : durations.map { "\(Int(($0 * 1000).rounded()))" }.joined(separator: " · ") + " ms"
+            : openings.map { "\(Int(($0.duration * 1000).rounded()))\($0.wasWarmedUp ? "w" : "")" }
+                .joined(separator: " · ") + " ms"
         return "Web view: \(share) of height\nTap to first draw: \(times)"
+    }
+}
+
+/// Opens a connection to AI Chat's host while someone types in the NTP omnibox, so a chat opened next starts sooner.
+/// Nothing loads from AI Chat or anywhere else: the one web view, never on screen and never a tab, so never in
+/// history, holds a local page whose only content is a preconnect hint. It shares the tab's website data store, so
+/// the tab reuses the connection, and it's released as soon as typing ends.
+@MainActor
+final class FocusedChatWarmUp {
+    /// How long after a warm-up started an opening still counts as warmed up in the readout.
+    static let warmthDuration: TimeInterval = 60
+    nonisolated private static let storageKey = "FocusedChatWarmUp"
+
+    /// The debug switch, on unless turned off to time openings without a warm-up.
+    nonisolated static var isOn: Bool {
+        get { UserDefaults.standard.object(forKey: storageKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: storageKey) }
+    }
+
+    private(set) var webView: WKWebView?
+    private(set) var startedAt: CFTimeInterval?
+
+    static func isWanted(variant: AnswerExperienceVariant, isSwitchOn: Bool) -> Bool {
+        variant.hidesBrowserChrome && isSwitchOn
+    }
+
+    /// The scheme, host and port of a URL: what a connection is opened to.
+    static func origin(of url: URL) -> URL? {
+        var components = URLComponents()
+        components.scheme = url.scheme
+        components.host = url.host
+        components.port = url.port
+        return components.url
+    }
+
+    /// A page that asks only for connections to the origin: one for the page itself and one for its fetches.
+    static func page(preconnectingTo origin: URL) -> String {
+        let href = origin.absoluteString
+        return "<!DOCTYPE html><html><head>"
+            + "<link rel=\"preconnect\" href=\"\(href)\">"
+            + "<link rel=\"preconnect\" href=\"\(href)\" crossorigin>"
+            + "</head></html>"
+    }
+
+    func wasWarm(at time: CFTimeInterval) -> Bool {
+        Self.isWarm(startedAt: startedAt, at: time)
+    }
+
+    static func isWarm(startedAt: CFTimeInterval?, at time: CFTimeInterval) -> Bool {
+        guard let startedAt else { return false }
+        return time - startedAt <= warmthDuration
+    }
+
+    func start(dataStore: WKWebsiteDataStore, origin: URL) {
+        guard webView == nil else { return }
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = dataStore
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        // The base URL makes the page first-party to the origin without requesting anything from it
+        webView.loadHTMLString(Self.page(preconnectingTo: origin), baseURL: origin)
+        self.webView = webView
+        startedAt = CACurrentMediaTime()
+    }
+
+    func stop() {
+        webView?.stopLoading()
+        webView = nil
     }
 }
 
@@ -398,6 +475,10 @@ extension BrowserViewController {
         if shouldApply, selectedWebView?.isLoading == true {
             startFocusedChatOpening(of: selectedWebView, chrome: chrome)
         }
+        if shouldApply {
+            // Typing is over once a chat opens
+            chrome.warmUp.stop()
+        }
 
         if shouldApply {
             observePageBackground(of: selectedWebView, chrome: chrome)
@@ -421,11 +502,33 @@ extension BrowserViewController {
         focusedChatPageDidDraw(webView)
     }
 
+    // MARK: - Warm-up
+
+    /// Starts the warm-up when typing starts in the NTP omnibox with a variant on; see `FocusedChatWarmUp`.
+    func ecosiaStartFocusedChatWarmUp() {
+        guard FocusedChatWarmUp.isWanted(variant: .current, isSwitchOn: FocusedChatWarmUp.isOn),
+              let origin = FocusedChatWarmUp.origin(of: EcosiaEnvironment.current.urlProvider.root) else { return }
+        let tab = tabManager.selectedTab
+        // The tab's own data store, so the tab reuses the connection; a private tab without a web view gets none
+        let dataStore = tab?.webView?.configuration.websiteDataStore
+            ?? (tab?.isPrivate == false ? WKWebsiteDataStore.default() : nil)
+        guard let dataStore else { return }
+        ecosiaFocusedChat.warmUp.start(dataStore: dataStore, origin: origin)
+    }
+
+    /// Releases the warm-up's web view once typing ends. Sets nothing up when there's no warm-up, as with the
+    /// variant off.
+    func ecosiaStopFocusedChatWarmUp() {
+        (objc_getAssociatedObject(self, &FocusedChatAssociatedKeys.chrome) as? FocusedChatChrome)?.warmUp.stop()
+    }
+
     // MARK: - Readout
 
     /// Times an AI Chat load from its start, which follows the tap at once, to WebKit's first draw.
     private func startFocusedChatOpening(of webView: WKWebView?, chrome: FocusedChatChrome) {
-        chrome.openingStartedAt = CACurrentMediaTime()
+        let now = CACurrentMediaTime()
+        chrome.openingStartedAt = now
+        chrome.openingWasWarmedUp = chrome.warmUp.wasWarm(at: now)
         chrome.openingWebView = webView
         FocusedChatFirstDraw.observe(webView)
     }
@@ -436,7 +539,9 @@ extension BrowserViewController {
         guard chrome.openingWebView === webView, let start = chrome.openingStartedAt else { return }
         chrome.openingStartedAt = nil
         chrome.openingWebView = nil
-        chrome.openingDurations = FocusedChatReadout.adding(CACurrentMediaTime() - start, to: chrome.openingDurations)
+        let opening = FocusedChatReadout.Opening(duration: CACurrentMediaTime() - start,
+                                                 wasWarmedUp: chrome.openingWasWarmedUp)
+        chrome.openings = FocusedChatReadout.adding(opening, to: chrome.openings)
         updateFocusedChatReadout(chrome)
     }
 
@@ -497,7 +602,7 @@ extension BrowserViewController {
         let share = tabManager.selectedTab?.webView.map {
             FocusedChatReadout.webViewShare(webViewFrame: $0.convert($0.bounds, to: view), screenBounds: view.bounds)
         }
-        chrome.readoutLabel.text = FocusedChatReadout.text(webViewShare: share, durations: chrome.openingDurations)
+        chrome.readoutLabel.text = FocusedChatReadout.text(webViewShare: share, openings: chrome.openings)
         let fill = chrome.closeButton.fillColor
         chrome.readoutView.backgroundColor = fill.withAlphaComponent(FocusedChatChrome.UX.readoutFillAlpha)
         chrome.readoutLabel.textColor = chrome.closeButton.tintColor

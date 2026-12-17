@@ -116,6 +116,7 @@ extension AppSettingsTableViewController {
             RefreshStatisticsSetting(settings: self),
             AnswerExperienceVariantSetting(settings: self),
             FocusedChatReadoutSetting(settings: self),
+            FocusedChatWarmUpSetting(settings: self),
         ]
 
         if EcosiaEnvironment.current == .staging {

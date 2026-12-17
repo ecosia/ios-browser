@@ -15,6 +15,7 @@ import WebKit
 @MainActor
 extension BrowserViewController: NTPSearchBarDelegate {
     func ntpSearchBarDidSubmit(_ searchTerm: String) {
+        ecosiaStopFocusedChatWarmUp()
         // Mark the session engaged before tearing down the suggestions so the
         // existing `searchViewControllerWillHide` → `recordURLBarSearchEngagementTelemetryEvent`
         // pipeline records the omnibox submit the same way the URL bar would.
@@ -170,6 +171,7 @@ extension BrowserViewController: NTPSearchBarDelegate {
         // otherwise only set lazily inside `createSearchControllerIfNeeded`,
         // which runs on first keystroke and would miss focus-only sessions.
         searchSessionState = .active
+        ecosiaStartFocusedChatWarmUp()
     }
 
     func ntpSearchBarDidCancel() {
@@ -187,6 +189,7 @@ extension BrowserViewController: NTPSearchBarDelegate {
         if searchSessionState == .active {
             searchSessionState = .abandoned
         }
+        ecosiaStopFocusedChatWarmUp()
     }
 
     func ntpSearchBarRequestsOverlayDismiss() {

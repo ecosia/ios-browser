@@ -219,13 +219,17 @@ final class EcosiaFocusedChatTests: XCTestCase {
 
     // MARK: - Readout
 
+    private func opening(_ duration: TimeInterval, warm: Bool = false) -> FocusedChatReadout.Opening {
+        FocusedChatReadout.Opening(duration: duration, wasWarmedUp: warm)
+    }
+
     func testTheReadoutKeepsTheLastFiveOpeningsNewestFirst() {
-        var durations: [TimeInterval] = []
+        var openings: [FocusedChatReadout.Opening] = []
         for duration in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] {
-            durations = FocusedChatReadout.adding(duration, to: durations)
+            openings = FocusedChatReadout.adding(opening(duration), to: openings)
         }
 
-        XCTAssertEqual(durations, [0.6, 0.5, 0.4, 0.3, 0.2])
+        XCTAssertEqual(openings.map(\.duration), [0.6, 0.5, 0.4, 0.3, 0.2])
     }
 
     func testTheWebViewShareIsTheVisiblePartOfTheScreenHeight() {
@@ -242,15 +246,54 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertEqual(FocusedChatReadout.webViewShare(webViewFrame: webView, screenBounds: screen), 0)
     }
 
-    func testTheReadoutShowsTheShareAndTimesInMilliseconds() {
-        let text = FocusedChatReadout.text(webViewShare: 0.875, durations: [0.4123, 0.38])
+    func testTheReadoutShowsTheShareAndTimesInMillisecondsWithWarmUpsMarked() {
+        let text = FocusedChatReadout.text(webViewShare: 0.875, openings: [opening(0.4123, warm: true), opening(0.38)])
 
-        XCTAssertEqual(text, "Web view: 88% of height\nTap to first draw: 412 · 380 ms")
+        XCTAssertEqual(text, "Web view: 88% of height\nTap to first draw: 412w · 380 ms")
     }
 
     func testTheReadoutShowsDashesBeforeAnything() {
-        let text = FocusedChatReadout.text(webViewShare: nil, durations: [])
+        let text = FocusedChatReadout.text(webViewShare: nil, openings: [])
 
         XCTAssertEqual(text, "Web view: – of height\nTap to first draw: –")
+    }
+
+    // MARK: - Warm-up
+
+    func testTheWarmUpRunsOnlyWithAVariantAndItsSwitchOn() {
+        XCTAssertTrue(FocusedChatWarmUp.isWanted(variant: .hideBars, isSwitchOn: true))
+        XCTAssertFalse(FocusedChatWarmUp.isWanted(variant: .hideBars, isSwitchOn: false))
+        XCTAssertFalse(FocusedChatWarmUp.isWanted(variant: .off, isSwitchOn: true))
+    }
+
+    func testTheWarmUpConnectsToAIChatsOrigin() {
+        let origin = FocusedChatWarmUp.origin(of: aiChatURL)
+
+        XCTAssertEqual(origin?.host, aiChatURL.host)
+        XCTAssertEqual(origin?.scheme, aiChatURL.scheme)
+        XCTAssertEqual(origin?.path, "")
+        XCTAssertNil(origin?.query)
+    }
+
+    func testTheWarmUpPageOnlyAsksForConnections() throws {
+        let origin = try XCTUnwrap(FocusedChatWarmUp.origin(of: aiChatURL))
+        let page = FocusedChatWarmUp.page(preconnectingTo: origin)
+
+        XCTAssertEqual(page.components(separatedBy: "rel=\"preconnect\"").count - 1, 2)
+        XCTAssertEqual(page.components(separatedBy: "href=").count - 1, 2)
+        XCTAssertFalse(page.contains("src="))
+        XCTAssertFalse(page.contains("ai-chat"))
+    }
+
+    func testAnOpeningSoonAfterAWarmUpCountsAsWarm() {
+        XCTAssertTrue(FocusedChatWarmUp.isWarm(startedAt: 100, at: 110))
+    }
+
+    func testAnOpeningLongAfterAWarmUpIsCold() {
+        XCTAssertFalse(FocusedChatWarmUp.isWarm(startedAt: 100, at: 100 + FocusedChatWarmUp.warmthDuration + 1))
+    }
+
+    func testAnOpeningWithoutAWarmUpIsCold() {
+        XCTAssertFalse(FocusedChatWarmUp().wasWarm(at: CACurrentMediaTime()))
     }
 }

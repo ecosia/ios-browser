@@ -428,6 +428,24 @@ final class FocusedChatReadoutSetting: HiddenSetting {
     }
 }
 
+/// Turns the focused chat warm-up off, to time openings without it in the readout (prototype).
+final class FocusedChatWarmUpSetting: HiddenSetting {
+
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Focused chat warm-up", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        let status = FocusedChatWarmUp.isOn ? "ON" : "OFF"
+        return NSAttributedString(string: "\(status) (Click to toggle)", attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        FocusedChatWarmUp.isOn.toggle()
+        settings.tableView.reloadData()
+    }
+}
+
 final class SimulateAuthErrorSetting: HiddenSetting {
     /// UserDefaults key for storing auth error simulation state
     /// Note: Persists across app restarts - toggle again to disable
