@@ -12,6 +12,8 @@ enum ShortcutType: String {
     case openLastBookmark = "OpenLastBookmark"
     case appIcon = "AppIcon"
     case mergeWindows = "MergeWindows"
+    // Ecosia: "New AI chat", offered while an answer experience variant is on (prototype)
+    case newAIChat = "NewAIChat"
 
     var type: String {
         return Bundle.main.bundleIdentifier! + ".\(self.rawValue)"

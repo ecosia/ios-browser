@@ -212,6 +212,8 @@ public enum URLProvider {
         case ntp = "newtabbutton"
         case autocomplete = "autocomplete_app"
         case omnibox = "omnibox_app"
+        /// The "New AI chat" home screen quick action (answer experience prototype).
+        case quickAction = "quickaction_app"
     }
 
     /// Builds the AI chat URL, optionally tagged with where the user came

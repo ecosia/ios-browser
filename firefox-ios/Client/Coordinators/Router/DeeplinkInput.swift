@@ -74,5 +74,7 @@ enum DeeplinkInput {
         case openLastBookmark = "OpenLastBookmark"
         case appIcon = "AppIcon"
         case mergeWindows = "MergeWindows"
+        // Ecosia: "New AI chat" quick action (answer experience prototype)
+        case newAIChat = "NewAIChat"
     }
 }

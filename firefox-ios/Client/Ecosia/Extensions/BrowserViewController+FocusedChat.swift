@@ -218,6 +218,47 @@ final class FocusedChatEdgeSwipe: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
+/// The "New AI chat" home screen quick action, offered while an answer experience variant is on. It opens AI Chat in
+/// a new tab, which shows as focused chat.
+enum AIChatQuickAction {
+    static var url: URL {
+        EcosiaEnvironment.current.urlProvider.aiChat(origin: .quickAction)
+    }
+
+    /// A shortcut can outlive the variant that offered it; then it opens nothing, as with the variant off.
+    static var route: Route? {
+        guard AnswerExperienceVariant.current.hidesBrowserChrome else { return nil }
+        return .search(url: url, isPrivate: false)
+    }
+
+    /// The app's quick actions with "New AI chat" first among the dynamic ones, so it follows New Tab and New
+    /// Private Tab, or without it.
+    @MainActor
+    static func shortcutItems(from items: [UIApplicationShortcutItem], isOffered: Bool) -> [UIApplicationShortcutItem] {
+        var items = items.filter { $0.type != ShortcutType.newAIChat.type }
+        guard isOffered else { return items }
+        let item = UIApplicationShortcutItem(
+            type: ShortcutType.newAIChat.type,
+            localizedTitle: String.localized(.newAIChat),
+            localizedSubtitle: nil,
+            icon: UIApplicationShortcutIcon(templateImageName: StandardImageIdentifiers.Large.sparkle),
+            userInfo: nil
+        )
+        items.insert(item, at: 0)
+        return items
+    }
+
+    /// Adds or removes the quick action to match the variant, touching nothing when it already matches.
+    @MainActor
+    static func update() {
+        let application = UIApplication.shared
+        let current = application.shortcutItems ?? []
+        let updated = shortcutItems(from: current, isOffered: AnswerExperienceVariant.current.hidesBrowserChrome)
+        guard updated.map(\.type) != current.map(\.type) else { return }
+        application.shortcutItems = updated
+    }
+}
+
 extension Tab {
     /// Whether this tab's page is shown as focused chat under the current answer experience variant.
     var ecosiaIsFocusedChat: Bool {
@@ -254,6 +295,7 @@ extension BrowserViewController {
                 self?.handleAnswerExperienceVariantChange()
             }
         }
+        AIChatQuickAction.update()
         return chrome
     }
 
@@ -647,6 +689,7 @@ extension BrowserViewController {
         let chrome = ecosiaFocusedChat
         let previous = chrome.variant
         chrome.variant = AnswerExperienceVariant.current
+        AIChatQuickAction.update()
         if AnswerExperienceVariant.needsPagePatchRefresh(from: previous, to: chrome.variant) {
             refreshAnswerExperiencePagePatch()
         }

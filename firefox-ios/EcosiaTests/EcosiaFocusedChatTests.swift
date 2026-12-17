@@ -182,4 +182,38 @@ final class EcosiaFocusedChatTests: XCTestCase {
     func testTheMotionTakesAtMostAThirdOfASecond() {
         XCTAssertLessThanOrEqual(FocusedChatTransition.UX.duration, 0.3)
     }
+
+    // MARK: - Quick action
+
+    private var otherShortcut: UIApplicationShortcutItem {
+        UIApplicationShortcutItem(type: ShortcutType.openLastBookmark.type, localizedTitle: "Bookmark")
+    }
+
+    func testTheQuickActionComesFirstWhileOffered() {
+        let items = AIChatQuickAction.shortcutItems(from: [otherShortcut], isOffered: true)
+
+        XCTAssertEqual(items.map(\.type), [ShortcutType.newAIChat.type, ShortcutType.openLastBookmark.type])
+    }
+
+    func testTheQuickActionIsAddedOnlyOnce() {
+        let once = AIChatQuickAction.shortcutItems(from: [otherShortcut], isOffered: true)
+        let twice = AIChatQuickAction.shortcutItems(from: once, isOffered: true)
+
+        XCTAssertEqual(twice.map(\.type), once.map(\.type))
+    }
+
+    func testTheQuickActionGoesWhenNotOffered() {
+        let offered = AIChatQuickAction.shortcutItems(from: [otherShortcut], isOffered: true)
+        let items = AIChatQuickAction.shortcutItems(from: offered, isOffered: false)
+
+        XCTAssertEqual(items.map(\.type), [ShortcutType.openLastBookmark.type])
+    }
+
+    func testTheQuickActionOpensAIChatTaggedWithItsOrigin() {
+        let components = URLComponents(url: AIChatQuickAction.url, resolvingAgainstBaseURL: false)
+        let origin = components?.queryItems?.first { $0.name == "origin" }?.value
+
+        XCTAssertTrue(AIChatQuickAction.url.isEcosiaAIChat)
+        XCTAssertEqual(origin, "quickaction_app")
+    }
 }
