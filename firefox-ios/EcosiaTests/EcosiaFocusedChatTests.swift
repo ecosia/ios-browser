@@ -87,4 +87,53 @@ final class EcosiaFocusedChatTests: XCTestCase {
 
         XCTAssertEqual(color, .black)
     }
+
+    // MARK: - Buttons over the page
+
+    private let darkPage = UIColor(white: 0.12, alpha: 1)
+    private let darkText = UIColor(white: 0.2, alpha: 1)
+
+    func testContrastOfBlackOnWhiteIsTwentyOneToOne() {
+        XCTAssertEqual(FocusedChatChrome.contrastRatio(.black, .white), 21, accuracy: 0.01)
+    }
+
+    func testButtonsAreLightOnADarkPage() {
+        let colors = FocusedChatChrome.controlColors(pageColor: darkPage, primary: .white, inverse: darkText)
+
+        XCTAssertEqual(colors.fill, .white)
+        XCTAssertEqual(colors.symbol, darkText)
+    }
+
+    func testButtonsAreDarkOnALightPageEvenWhenTheAppIsDark() {
+        let colors = FocusedChatChrome.controlColors(pageColor: .white, primary: .white, inverse: darkText)
+
+        XCTAssertEqual(colors.fill, darkText)
+        XCTAssertEqual(colors.symbol, .white)
+    }
+
+    func testButtonsStandOutAtLeastThreeToOneOnEitherPage() {
+        for page in [darkPage, UIColor.white] {
+            let colors = FocusedChatChrome.controlColors(pageColor: page, primary: darkText, inverse: .white)
+
+            XCTAssertGreaterThanOrEqual(FocusedChatChrome.contrastRatio(colors.fill, page), 3)
+        }
+    }
+
+    // MARK: - Edge swipe
+
+    func testALongSwipeFromTheEdgeGoesBack() {
+        XCTAssertTrue(FocusedChatEdgeSwipe.completesSwipe(distance: 120, velocity: 0))
+    }
+
+    func testAShortQuickSwipeFromTheEdgeGoesBack() {
+        XCTAssertTrue(FocusedChatEdgeSwipe.completesSwipe(distance: 30, velocity: 600))
+    }
+
+    func testAShortSlowSwipeFromTheEdgeStays() {
+        XCTAssertFalse(FocusedChatEdgeSwipe.completesSwipe(distance: 30, velocity: 50))
+    }
+
+    func testASwipeThatEndsBackAtTheEdgeStays() {
+        XCTAssertFalse(FocusedChatEdgeSwipe.completesSwipe(distance: -10, velocity: 600))
+    }
 }

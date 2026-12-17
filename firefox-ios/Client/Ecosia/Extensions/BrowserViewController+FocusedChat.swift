@@ -21,8 +21,10 @@ final class FocusedChatChrome {
     enum UX {
         static let animationDuration: TimeInterval = 0.25
         static let closeButtonSize: CGFloat = 36
-        static let closeButtonInset: CGFloat = 12
-        static let closeButtonTopInset: CGFloat = 8
+        static let minimumTapSize: CGFloat = 44
+        static let closeButtonInset: CGFloat = .ecosia.space._s
+        static let closeButtonTopInset: CGFloat = .ecosia.space._1s
+        static let pressedFillAlpha: CGFloat = 0.7
     }
 
     /// Whether the browser chrome is currently hidden for focused chat.
@@ -30,7 +32,9 @@ final class FocusedChatChrome {
     /// Bar heights from before they were hidden, so they can slide back in from off-screen.
     var addressToolbarHeight: CGFloat = 0
     var navigationToolbarHeight: CGFloat = 0
-    let closeButton: UIButton = .build()
+    let closeButton: FocusedChatControlButton = .build()
+    /// A back swipe from the screen edge, for when the web view has no page to go back to.
+    let edgeSwipe = FocusedChatEdgeSwipe()
     let statusBarStrip: UIView = .build()
     /// Fills the home indicator area below the page, so the web view always ends at the safe area. Without it the
     /// web view grows under the home indicator, and WebKit doesn't always re-apply its bottom inset.
@@ -55,6 +59,87 @@ final class FocusedChatChrome {
     static func background(pageColor: UIColor?, isPageLoading: Bool, themeColor: UIColor) -> UIColor {
         guard !isPageLoading, let pageColor else { return themeColor }
         return pageColor
+    }
+
+    /// The colours for the buttons over the page: the text colour that stands out more against the page fills
+    /// the button, and the other one draws its symbol. Each theme pairs a dark text colour with a light one.
+    static func controlColors(pageColor: UIColor,
+                              primary: UIColor,
+                              inverse: UIColor) -> (fill: UIColor, symbol: UIColor) {
+        contrastRatio(primary, pageColor) >= contrastRatio(inverse, pageColor)
+            ? (primary, inverse)
+            : (inverse, primary)
+    }
+
+    /// The WCAG contrast ratio, from 1 (none) to 21 (black on white).
+    static func contrastRatio(_ first: UIColor, _ second: UIColor) -> CGFloat {
+        let lighter = max(first.ecosiaRelativeLuminance, second.ecosiaRelativeLuminance)
+        let darker = min(first.ecosiaRelativeLuminance, second.ecosiaRelativeLuminance)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+}
+
+/// A round button over the page in focused chat. Its tap area is at least 44 pt even though the circle is smaller,
+/// and it dims while pressed.
+final class FocusedChatControlButton: UIButton {
+    var fillColor: UIColor = .clear {
+        didSet { updateFill() }
+    }
+
+    override var isHighlighted: Bool {
+        didSet { updateFill() }
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        let dx = min(0, (bounds.width - FocusedChatChrome.UX.minimumTapSize) / 2)
+        let dy = min(0, (bounds.height - FocusedChatChrome.UX.minimumTapSize) / 2)
+        return bounds.insetBy(dx: dx, dy: dy).contains(point)
+    }
+
+    private func updateFill() {
+        backgroundColor = isHighlighted
+            ? fillColor.withAlphaComponent(FocusedChatChrome.UX.pressedFillAlpha)
+            : fillColor
+    }
+}
+
+/// Recognises a back swipe from the leading screen edge in focused chat. It only begins when `shouldBegin` allows,
+/// so WebKit's own back swipe keeps working whenever the web view can go back.
+@MainActor
+final class FocusedChatEdgeSwipe: NSObject, UIGestureRecognizerDelegate {
+    enum UX {
+        static let minimumDistance: CGFloat = 80
+        static let minimumVelocity: CGFloat = 300
+    }
+
+    var shouldBegin: @MainActor () -> Bool = { false }
+    var onSwipe: @MainActor () -> Void = {}
+
+    /// Whether a swipe that ended here counts as going back: far enough, or short but quick.
+    static func completesSwipe(distance: CGFloat, velocity: CGFloat) -> Bool {
+        guard distance > 0 else { return false }
+        return distance >= UX.minimumDistance || velocity >= UX.minimumVelocity
+    }
+
+    @objc
+    func handle(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .ended, let view = gesture.view else { return }
+        // Distance and velocity point away from the edge the swipe started at
+        let direction: CGFloat = gesture.edges == .right ? -1 : 1
+        let distance = gesture.translation(in: view).x * direction
+        let velocity = gesture.velocity(in: view).x * direction
+        if Self.completesSwipe(distance: distance, velocity: velocity) {
+            onSwipe()
+        }
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        shouldBegin()
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        true
     }
 }
 
@@ -139,13 +224,15 @@ extension BrowserViewController {
 
     @objc
     func ecosiaDidTapFocusedChatClose() {
-        guard let tab = tabManager.selectedTab else { return }
+        guard ecosiaIsFocusedChatApplied, let tab = tabManager.selectedTab else { return }
         if let webView = tab.webView,
            let item = webView.backForwardList.backList.last(where: { !$0.url.isEcosiaAIChat }) {
             webView.go(to: item)
         } else {
             tab.loadRequest(PrivilegedRequest(url: HomePanelType.topSites.internalUrl) as URLRequest)
         }
+        // Both loads change the web view's URL straight away, so the bars come back without waiting for the page
+        ecosiaUpdateFocusedChat()
     }
 
     // MARK: - Private
@@ -175,7 +262,7 @@ extension BrowserViewController {
         button.layer.shadowOpacity = 0.15
         button.layer.shadowRadius = 6
         button.layer.shadowOffset = CGSize(width: 0, height: 2)
-        button.accessibilityLabel = "Close AI Chat"
+        button.accessibilityLabel = String.localized(.closeAIChat)
         button.alpha = 0
         button.isHidden = true
         button.addTarget(self, action: #selector(ecosiaDidTapFocusedChatClose), for: .touchUpInside)
@@ -196,6 +283,24 @@ extension BrowserViewController {
             button.widthAnchor.constraint(equalToConstant: FocusedChatChrome.UX.closeButtonSize),
             button.heightAnchor.constraint(equalToConstant: FocusedChatChrome.UX.closeButtonSize),
         ])
+
+        setUpFocusedChatEdgeSwipe(chrome)
+    }
+
+    private func setUpFocusedChatEdgeSwipe(_ chrome: FocusedChatChrome) {
+        let gesture = UIScreenEdgePanGestureRecognizer(target: chrome.edgeSwipe,
+                                                       action: #selector(FocusedChatEdgeSwipe.handle(_:)))
+        gesture.edges = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? .right : .left
+        gesture.delegate = chrome.edgeSwipe
+        chrome.edgeSwipe.shouldBegin = { [weak self] in
+            // With a page to go back to, WebKit's own back swipe takes over
+            guard let self, self.ecosiaIsFocusedChatApplied else { return false }
+            return self.tabManager.selectedTab?.webView?.canGoBack != true
+        }
+        chrome.edgeSwipe.onSwipe = { [weak self] in
+            self?.ecosiaDidTapFocusedChatClose()
+        }
+        view.addGestureRecognizer(gesture)
     }
 
     /// Top-left over the web logo while AI Chat's own header (with its menu at the top right) is showing;
@@ -204,10 +309,20 @@ extension BrowserViewController {
         let isTrailing = AnswerExperienceVariant.current.hasPagePatch
         chrome.closeButtonLeadingConstraint?.isActive = !isTrailing
         chrome.closeButtonTrailingConstraint?.isActive = isTrailing
+        updateFocusedChatControlColors(chrome)
+    }
 
-        let theme = themeManager.getCurrentTheme(for: windowUUID)
-        chrome.closeButton.backgroundColor = theme.colors.layerSurfaceLow
-        chrome.closeButton.tintColor = theme.colors.iconPrimary
+    /// Picks the button colours against the page's colour, so they keep 3:1 contrast even when AI Chat and the
+    /// app use different themes.
+    private func updateFocusedChatControlColors(_ chrome: FocusedChatChrome) {
+        let colors = themeManager.getCurrentTheme(for: windowUUID).colors.ecosia
+        let controlColors = FocusedChatChrome.controlColors(
+            pageColor: chrome.statusBarStrip.backgroundColor ?? colors.backgroundPrimary,
+            primary: colors.textPrimary,
+            inverse: colors.textInversePrimary
+        )
+        chrome.closeButton.fillColor = controlColors.fill
+        chrome.closeButton.tintColor = controlColors.symbol
     }
 
     /// An AI Chat load changes the web view's URL right away, while the tab's URL waits for the page to commit.
@@ -267,6 +382,7 @@ extension BrowserViewController {
                                                  themeColor: focusedChatThemeBackground)
         chrome.statusBarStrip.backgroundColor = color
         chrome.homeIndicatorSpacer.backgroundColor = color
+        updateFocusedChatControlColors(chrome)
         setNeedsStatusBarAppearanceUpdate()
     }
 
@@ -379,6 +495,20 @@ private extension UIColor {
         var alpha: CGFloat = 0
         guard getWhite(&white, alpha: &alpha) else { return true }
         return white > 0.5
+    }
+
+    /// Relative luminance as WCAG defines it, from 0 (black) to 1 (white).
+    var ecosiaRelativeLuminance: CGFloat {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return 1 }
+        func linear(_ component: CGFloat) -> CGFloat {
+            let value = min(max(component, 0), 1)
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 }
 
