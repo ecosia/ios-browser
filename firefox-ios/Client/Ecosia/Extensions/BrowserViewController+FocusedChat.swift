@@ -62,6 +62,10 @@ final class FocusedChatChrome {
     var variant = AnswerExperienceVariant.current
     /// Lives as long as the window's `BrowserViewController`; its block holds that controller weakly.
     var variantObserver: NSObjectProtocol?
+    /// The tab focused chat last looked at, to tell a page change from a tab switch.
+    weak var lastSelectedTab: Tab?
+    /// The still picture carrying focused chat in or out, while one is up.
+    var transition: FocusedChatTransition?
 
     var controls: [FocusedChatControlButton] { [closeButton, moreButton] }
 
@@ -86,6 +90,67 @@ final class FocusedChatChrome {
         let lighter = max(first.ecosiaRelativeLuminance, second.ecosiaRelativeLuminance)
         let darker = min(first.ecosiaRelativeLuminance, second.ecosiaRelativeLuminance)
         return (lighter + 0.05) / (darker + 0.05)
+    }
+}
+
+/// Carries focused chat in or out. A still picture of the screen being left covers the window while the change
+/// happens underneath; once the next page has drawn, the chat slides up over the picture, or slides down off it.
+@MainActor
+final class FocusedChatTransition {
+    enum Direction {
+        case entering
+        case leaving
+    }
+
+    enum UX {
+        static let duration: TimeInterval = 0.3
+        /// How long the picture may wait for AI Chat to draw before the chat comes in anyway.
+        static let maximumHoldWhenEntering: TimeInterval = 2
+        /// Shorter, since the way out follows a tap on the ×.
+        static let maximumHoldWhenLeaving: TimeInterval = 0.6
+        /// Lets a frame WebKit has just drawn reach the screen before it's pictured.
+        static let drawSettleDelay: TimeInterval = 0.05
+    }
+
+    let direction: Direction
+    let container: UIView
+    let still: UIView
+    weak var webView: WKWebView?
+    var loadingObservation: NSKeyValueObservation?
+    var isRunning = false
+
+    init(direction: Direction, container: UIView, still: UIView, webView: WKWebView?) {
+        self.direction = direction
+        self.container = container
+        self.still = still
+        self.webView = webView
+    }
+
+    static func maximumHold(for direction: Direction) -> TimeInterval {
+        direction == .entering ? UX.maximumHoldWhenEntering : UX.maximumHoldWhenLeaving
+    }
+
+    /// Only a page load in the same tab is carried; a tab switch, a variant change or search starts at once.
+    static func carries(animated: Bool, isSameTab: Bool, isStartingSearch: Bool, isPageLoading: Bool) -> Bool {
+        animated && isSameTab && !isStartingSearch && isPageLoading
+    }
+}
+
+/// WebKit's private rendering milestones, which tell when a page first shows something. A prototype shortcut:
+/// private API, so this never goes into an App Store build. Without it, page loads ending and time caps take over.
+enum FocusedChatFirstDraw {
+    /// `_WKRenderingProgressEventFirstVisuallyNonEmptyLayout`
+    static let firstVisuallyNonEmptyLayout: UInt = 1 << 1
+
+    /// Asks WebKit to report the first visually non-empty layout to the navigation delegate,
+    /// `BrowserViewController.ecosiaWebView(_:renderingProgressDidChange:)`.
+    @MainActor
+    static func observe(_ webView: WKWebView?) {
+        guard let webView, webView.responds(to: NSSelectorFromString("_setObservedRenderingProgressEvents:")) else {
+            return
+        }
+        // Key-value coding finds the `_setObservedRenderingProgressEvents:` setter
+        webView.setValue(firstVisuallyNonEmptyLayout, forKey: "observedRenderingProgressEvents")
     }
 }
 
@@ -209,13 +274,25 @@ extension BrowserViewController {
     func ecosiaUpdateFocusedChat(animated: Bool = true) {
         let chrome = ecosiaFocusedChat
         observeSelectedWebViewURL(chrome)
-        let selectedWebView = tabManager.selectedTab?.webView
-        let shouldApply = tabManager.selectedTab?.ecosiaIsFocusedChat == true
+        let selectedTab = tabManager.selectedTab
+        let isSameTab = chrome.lastSelectedTab === selectedTab
+        chrome.lastSelectedTab = selectedTab
+        let selectedWebView = selectedTab?.webView
+        let shouldApply = selectedTab?.ecosiaIsFocusedChat == true
             && !addressToolbarContainer.inOverlayMode
             && !chrome.isStartingSearch
         guard shouldApply != chrome.isApplied else {
             if shouldApply { observePageBackground(of: selectedWebView, chrome: chrome) }
             return
+        }
+        let isCarried = FocusedChatTransition.carries(animated: animated,
+                                                      isSameTab: isSameTab,
+                                                      isStartingSearch: chrome.isStartingSearch,
+                                                      isPageLoading: selectedWebView?.isLoading == true)
+            && beginFocusedChatTransition(shouldApply ? .entering : .leaving, chrome: chrome)
+        if !isCarried {
+            // Whatever was carrying focused chat no longer matches the screen
+            finishFocusedChatTransition(chrome.transition, chrome: chrome)
         }
         chrome.isApplied = shouldApply
 
@@ -227,8 +304,16 @@ extension BrowserViewController {
         }
         view.bringSubviewToFront(chrome.statusBarStrip)
         chrome.controls.forEach { view.bringSubviewToFront($0) }
-        // Entering is instant so no frame shows the bars on the way in; leaving slides them back as before
-        animateFocusedChatChrome(isApplied: shouldApply, animated: animated && !shouldApply, chrome: chrome)
+        // Entering is instant so no frame shows the bars on the way in; leaving slides them back as before, unless
+        // a still picture covers the change
+        animateFocusedChatChrome(isApplied: shouldApply, animated: animated && !shouldApply && !isCarried, chrome: chrome)
+    }
+
+    /// WebKit's private navigation delegate callback for rendering milestones; see `FocusedChatFirstDraw`.
+    @objc(_webView:renderingProgressDidChange:)
+    func ecosiaWebView(_ webView: WKWebView, renderingProgressDidChange progressEvents: UInt) {
+        guard progressEvents & FocusedChatFirstDraw.firstVisuallyNonEmptyLayout != 0 else { return }
+        focusedChatPageDidDraw(webView)
     }
 
     // MARK: - Close button
@@ -283,6 +368,105 @@ extension BrowserViewController {
             guard let self else { return }
             self.ecosiaFocusedChat.isStartingSearch = false
             self.ecosiaUpdateFocusedChat()
+        }
+    }
+
+    // MARK: - Transition
+
+    /// Puts a still picture of the current screen over the window, so the change to or from focused chat happens
+    /// out of sight. Returns false when there's nothing to picture.
+    private func beginFocusedChatTransition(_ direction: FocusedChatTransition.Direction,
+                                            chrome: FocusedChatChrome) -> Bool {
+        finishFocusedChatTransition(chrome.transition, chrome: chrome)
+        guard let window = view.window, let still = view.snapshotView(afterScreenUpdates: false) else { return false }
+        let container = UIView(frame: view.convert(view.bounds, to: window))
+        container.clipsToBounds = true
+        still.frame = container.bounds
+        container.addSubview(still)
+        window.addSubview(container)
+
+        let webView = tabManager.selectedTab?.webView
+        let transition = FocusedChatTransition(direction: direction, container: container, still: still, webView: webView)
+        chrome.transition = transition
+        FocusedChatFirstDraw.observe(webView)
+        // Without WebKit's first draw, the end of the load lets the chat move
+        transition.loadingObservation = webView?.observe(\.isLoading, options: [.new]) { [weak self] webView, change in
+            guard change.newValue == false else { return }
+            ensureMainThread {
+                self?.focusedChatPageDidDraw(webView)
+            }
+        }
+        let hold = FocusedChatTransition.maximumHold(for: direction)
+        DispatchQueue.main.asyncAfter(deadline: .now() + hold) { [weak self, weak transition] in
+            guard let self, let transition else { return }
+            self.runFocusedChatTransition(transition)
+        }
+        return true
+    }
+
+    /// The page under the picture has drawn, so the chat can move.
+    private func focusedChatPageDidDraw(_ webView: WKWebView) {
+        guard let transition = ecosiaFocusedChat.transition,
+              transition.webView === webView,
+              !transition.isRunning else { return }
+        let delay = FocusedChatTransition.UX.drawSettleDelay
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak transition] in
+            guard let self, let transition else { return }
+            self.runFocusedChatTransition(transition)
+        }
+    }
+
+    /// One continuous motion: entering, a picture of the drawn chat rises over the old screen; leaving, the
+    /// picture of the chat slides down off the new one. With Reduce Motion it's a crossfade.
+    private func runFocusedChatTransition(_ transition: FocusedChatTransition) {
+        let chrome = ecosiaFocusedChat
+        guard chrome.transition === transition, !transition.isRunning else { return }
+        transition.isRunning = true
+        transition.loadingObservation = nil
+
+        let container = transition.container
+        let crossfades = UIAccessibility.isReduceMotionEnabled
+        let offscreen = CGAffineTransform(translationX: 0, y: container.bounds.height)
+        let moving: UIView
+        switch transition.direction {
+        case .entering:
+            // The window's picture doesn't include the container, which sits on the window, not on this view
+            guard let chat = view.snapshotView(afterScreenUpdates: false) else {
+                finishFocusedChatTransition(transition, chrome: chrome)
+                return
+            }
+            chat.frame = container.bounds
+            container.addSubview(chat)
+            if crossfades { chat.alpha = 0 } else { chat.transform = offscreen }
+            moving = chat
+        case .leaving:
+            moving = transition.still
+        }
+
+        let isEntering = transition.direction == .entering
+        let changes = {
+            if crossfades {
+                moving.alpha = isEntering ? 1 : 0
+            } else {
+                moving.transform = isEntering ? .identity : offscreen
+            }
+        }
+        let completion: (Bool) -> Void = { [weak self] _ in
+            self?.finishFocusedChatTransition(transition, chrome: chrome)
+        }
+        UIView.animate(withDuration: FocusedChatTransition.UX.duration,
+                       delay: 0,
+                       options: [.curveEaseInOut],
+                       animations: changes,
+                       completion: completion)
+    }
+
+    private func finishFocusedChatTransition(_ transition: FocusedChatTransition?, chrome: FocusedChatChrome) {
+        guard let transition else { return }
+        transition.loadingObservation = nil
+        transition.container.removeFromSuperview()
+        if chrome.transition === transition {
+            chrome.transition = nil
         }
     }
 

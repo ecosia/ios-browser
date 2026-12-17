@@ -136,4 +136,50 @@ final class EcosiaFocusedChatTests: XCTestCase {
     func testASwipeThatEndsBackAtTheEdgeStays() {
         XCTAssertFalse(FocusedChatEdgeSwipe.completesSwipe(distance: -10, velocity: 600))
     }
+
+    // MARK: - Transition
+
+    func testAPageLoadInTheSameTabIsCarried() {
+        XCTAssertTrue(FocusedChatTransition.carries(animated: true,
+                                                    isSameTab: true,
+                                                    isStartingSearch: false,
+                                                    isPageLoading: true))
+    }
+
+    func testATabSwitchIsNotCarried() {
+        XCTAssertFalse(FocusedChatTransition.carries(animated: true,
+                                                     isSameTab: false,
+                                                     isStartingSearch: false,
+                                                     isPageLoading: true))
+    }
+
+    func testStartingSearchIsNotCarried() {
+        XCTAssertFalse(FocusedChatTransition.carries(animated: true,
+                                                     isSameTab: true,
+                                                     isStartingSearch: true,
+                                                     isPageLoading: true))
+    }
+
+    func testAChangeWithoutAPageLoadIsNotCarried() {
+        XCTAssertFalse(FocusedChatTransition.carries(animated: true,
+                                                     isSameTab: true,
+                                                     isStartingSearch: false,
+                                                     isPageLoading: false))
+    }
+
+    func testAnInstantChangeIsNotCarried() {
+        XCTAssertFalse(FocusedChatTransition.carries(animated: false,
+                                                     isSameTab: true,
+                                                     isStartingSearch: false,
+                                                     isPageLoading: true))
+    }
+
+    func testTheWayOutWaitsLessThanTheWayIn() {
+        XCTAssertLessThan(FocusedChatTransition.maximumHold(for: .leaving),
+                          FocusedChatTransition.maximumHold(for: .entering))
+    }
+
+    func testTheMotionTakesAtMostAThirdOfASecond() {
+        XCTAssertLessThanOrEqual(FocusedChatTransition.UX.duration, 0.3)
+    }
 }
