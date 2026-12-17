@@ -41,9 +41,20 @@ final class FocusedChatChrome {
     /// The selected tab's web view, whose URL changes as soon as a load starts, before the tab's URL does.
     weak var observedWebView: WKWebView?
     var urlObservation: NSKeyValueObservation?
+    /// The web view focused chat made transparent, with what to restore when it leaves.
+    weak var backgroundWebView: WKWebView?
+    var backgroundWebViewWasOpaque = true
+    var backgroundWebViewColor: UIColor?
     var pageBackgroundObservation: NSKeyValueObservation?
+    var pageLoadingObservation: NSKeyValueObservation?
     /// Lives as long as the window's `BrowserViewController`; its block holds that controller weakly.
     var variantObserver: NSObjectProtocol?
+
+    /// The colour for the strips: a page that is still loading hasn't reported its own colour yet.
+    static func background(pageColor: UIColor?, isPageLoading: Bool, themeColor: UIColor) -> UIColor {
+        guard !isPageLoading, let pageColor else { return themeColor }
+        return pageColor
+    }
 }
 
 extension Tab {
@@ -102,16 +113,20 @@ extension BrowserViewController {
     func ecosiaUpdateFocusedChat(animated: Bool = true) {
         let chrome = ecosiaFocusedChat
         observeSelectedWebViewURL(chrome)
+        let selectedWebView = tabManager.selectedTab?.webView
         let shouldApply = tabManager.selectedTab?.ecosiaIsFocusedChat == true
             && !addressToolbarContainer.inOverlayMode
-        guard shouldApply != chrome.isApplied else { return }
+        guard shouldApply != chrome.isApplied else {
+            if shouldApply { observePageBackground(of: selectedWebView, chrome: chrome) }
+            return
+        }
         chrome.isApplied = shouldApply
 
         if shouldApply {
-            observePageBackground(of: tabManager.selectedTab?.webView, chrome: chrome)
+            observePageBackground(of: selectedWebView, chrome: chrome)
             updateCloseButtonPosition(chrome)
         } else {
-            chrome.pageBackgroundObservation = nil
+            stopObservingPageBackground(chrome)
         }
         view.bringSubviewToFront(chrome.statusBarStrip)
         view.bringSubviewToFront(chrome.closeButton)
@@ -207,17 +222,51 @@ extension BrowserViewController {
     }
 
     private func observePageBackground(of webView: WKWebView?, chrome: FocusedChatChrome) {
-        chrome.statusBarStrip.backgroundColor = webView?.underPageBackgroundColor
-        chrome.homeIndicatorSpacer.backgroundColor = webView?.underPageBackgroundColor
-        chrome.pageBackgroundObservation = webView?.observe(\.underPageBackgroundColor) { [weak self] webView, _ in
+        guard let webView, chrome.backgroundWebView !== webView else { return }
+        stopObservingPageBackground(chrome)
+        chrome.backgroundWebView = webView
+        chrome.backgroundWebViewWasOpaque = webView.isOpaque
+        chrome.backgroundWebViewColor = webView.backgroundColor
+        // Transparent, so the theme's background shows instead of white until the page draws
+        webView.isOpaque = false
+        webView.backgroundColor = focusedChatThemeBackground
+        updateFocusedChatBackground(of: webView)
+
+        chrome.pageBackgroundObservation = webView.observe(\.underPageBackgroundColor) { [weak self] webView, _ in
             ensureMainThread {
-                guard let self else { return }
-                let chrome = self.ecosiaFocusedChat
-                chrome.statusBarStrip.backgroundColor = webView.underPageBackgroundColor
-                chrome.homeIndicatorSpacer.backgroundColor = webView.underPageBackgroundColor
-                self.setNeedsStatusBarAppearanceUpdate()
+                self?.updateFocusedChatBackground(of: webView)
             }
         }
+        chrome.pageLoadingObservation = webView.observe(\.isLoading) { [weak self] webView, _ in
+            ensureMainThread {
+                self?.updateFocusedChatBackground(of: webView)
+            }
+        }
+    }
+
+    private func stopObservingPageBackground(_ chrome: FocusedChatChrome) {
+        chrome.pageBackgroundObservation = nil
+        chrome.pageLoadingObservation = nil
+        if let webView = chrome.backgroundWebView {
+            webView.isOpaque = chrome.backgroundWebViewWasOpaque
+            webView.backgroundColor = chrome.backgroundWebViewColor
+        }
+        chrome.backgroundWebView = nil
+    }
+
+    private var focusedChatThemeBackground: UIColor {
+        themeManager.getCurrentTheme(for: windowUUID).colors.ecosia.backgroundPrimary
+    }
+
+    private func updateFocusedChatBackground(of webView: WKWebView) {
+        let chrome = ecosiaFocusedChat
+        guard chrome.backgroundWebView === webView else { return }
+        let color = FocusedChatChrome.background(pageColor: webView.underPageBackgroundColor,
+                                                 isPageLoading: webView.isLoading,
+                                                 themeColor: focusedChatThemeBackground)
+        chrome.statusBarStrip.backgroundColor = color
+        chrome.homeIndicatorSpacer.backgroundColor = color
+        setNeedsStatusBarAppearanceUpdate()
     }
 
     /// Slides the bars off (address toolbar towards its edge, navigation toolbar down) and fades them while the

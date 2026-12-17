@@ -51,4 +51,24 @@ final class EcosiaFocusedChatTests: XCTestCase {
             AnswerExperienceVariant.isFocusedChat(tabURL: searchURL, webViewURL: searchURL, variant: .hideBarsWithPagePatch)
         )
     }
+
+    // MARK: - Strip colour
+
+    func testStripsKeepTheThemeColourWhileThePageLoads() {
+        let color = FocusedChatChrome.background(pageColor: .white, isPageLoading: true, themeColor: .black)
+
+        XCTAssertEqual(color, .black)
+    }
+
+    func testStripsTakeThePageColourOnceThePageHasLoaded() {
+        let color = FocusedChatChrome.background(pageColor: .white, isPageLoading: false, themeColor: .black)
+
+        XCTAssertEqual(color, .white)
+    }
+
+    func testStripsKeepTheThemeColourWhenThePageReportsNone() {
+        let color = FocusedChatChrome.background(pageColor: nil, isPageLoading: false, themeColor: .black)
+
+        XCTAssertEqual(color, .black)
+    }
 }
