@@ -105,7 +105,7 @@ Firefox core files touched, each with an `// Ecosia:` marker:
 
 | File | Change |
 | --- | --- |
-| `Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 2 edits, +5 lines: navigation toolbar condition in the trait-collection update; hook in `updateURLBarDisplayURL` |
+| `Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 3 edits, +11 lines: navigation toolbar condition in the trait-collection update; hook in `updateURLBarDisplayURL`; no keyboard spacer in focused chat (`adjustBottomSearchBarForKeyboard`, story 3) |
 | `Client/Frontend/Browser/TabScrollController/LegacyTabScrollController.swift` | 1 edit, +3 lines: no scroll-to-hide in focused chat |
 | `Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 1 edit, +2 lines: add the page patch |
 

@@ -1972,6 +1972,12 @@ class BrowserViewController: UIViewController,
             return
         }
 
+        // Ecosia: Focused chat has no toolbar over the keyboard, so WebKit places the chat input (prototype)
+        if ecosiaIsFocusedChatApplied {
+            overKeyboardContainer.removeKeyboardSpacer()
+            return
+        }
+
         guard shouldPushAboveKeyboardContainer, isKeyboardVisible else {
             overKeyboardContainer.removeKeyboardSpacer()
             return
