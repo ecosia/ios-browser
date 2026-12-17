@@ -13,6 +13,8 @@ public enum AnswerExperienceVariant: String, CaseIterable {
     case hideBars
     /// Focused chat, plus a page patch that hides AI Chat's own header.
     case hideBarsWithPagePatch
+    /// Focused chat, with AI Chat drawing its own floating header (Doris prototype, needs the web branch).
+    case hideBarsWithWebHeader
 
     public static let didChangeNotification = Notification.Name("AnswerExperienceVariantDidChange")
     private static let storageKey = "AnswerExperienceVariant"
@@ -32,6 +34,7 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         case .off: return "Off"
         case .hideBars: return "Hide bars"
         case .hideBarsWithPagePatch: return "Hide bars + page patch"
+        case .hideBarsWithWebHeader: return "Hide bars + web header"
         }
     }
 
@@ -39,8 +42,17 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         self != .off
     }
 
+    /// Whether a script runs in AI Chat pages, which also moves the native pill to the top right.
     public var hasPagePatch: Bool {
-        self == .hideBarsWithPagePatch
+        pageScriptSource != nil
+    }
+
+    public var pageScriptSource: String? {
+        switch self {
+        case .off, .hideBars: return nil
+        case .hideBarsWithPagePatch: return Self.pagePatchScriptSource
+        case .hideBarsWithWebHeader: return Self.webHeaderScriptSource
+        }
     }
 
     /// Whether a tab is shown as focused chat. The web view's URL wins: it already holds a load that hasn't committed.
@@ -50,10 +62,10 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         variant.hidesBrowserChrome && (webViewURL ?? tabURL)?.isEcosiaAIChat == true
     }
 
-    /// Whether switching variants adds or removes the page patch, so open AI Chat pages need reloading.
+    /// Whether switching variants changes the page script, so open AI Chat pages need reloading.
     public static func needsPagePatchRefresh(from old: AnswerExperienceVariant,
                                              to new: AnswerExperienceVariant) -> Bool {
-        old.hasPagePatch != new.hasPagePatch
+        old.pageScriptSource != new.pageScriptSource
     }
 
     /// The page patch: stands in for removing AI Chat's header in the web product.
@@ -79,6 +91,29 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         } else if (style.isConnected) {
           style.remove();
         }
+      }
+      ['pushState', 'replaceState'].forEach(function (name) {
+        var original = history[name];
+        history[name] = function () {
+          var result = original.apply(this, arguments);
+          update();
+          return result;
+        };
+      });
+      window.addEventListener('popstate', update);
+      update();
+    })();
+    """
+
+    /// Tells AI Chat it is shown as focused chat, so it swaps its site header for floating buttons and leaves
+    /// the top right free for the native pill. Same timing and path rules as the page patch.
+    public static let webHeaderScriptSource = """
+    (function () {
+      if (window.__ecosiaAnswerExperienceWebHeader) { return; }
+      window.__ecosiaAnswerExperienceWebHeader = true;
+      function update() {
+        var isAIChat = location.pathname.indexOf('/ai-chat') === 0;
+        document.documentElement.classList.toggle('ais-app-focus', isAIChat);
       }
       ['pushState', 'replaceState'].forEach(function (name) {
         var original = history[name];

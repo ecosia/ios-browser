@@ -403,8 +403,8 @@ extension Tab {
 extension UserScriptManager {
     /// Adds the answer experience page patch when its variant is on.
     static func ecosiaAddAnswerExperiencePagePatch(to webView: WKWebView?) {
-        guard AnswerExperienceVariant.current.hasPagePatch else { return }
-        let script = WKUserScript(source: AnswerExperienceVariant.pagePatchScriptSource,
+        guard let source = AnswerExperienceVariant.current.pageScriptSource else { return }
+        let script = WKUserScript(source: source,
                                   injectionTime: .atDocumentStart,
                                   forMainFrameOnly: true)
         webView?.configuration.userContentController.addUserScript(script)

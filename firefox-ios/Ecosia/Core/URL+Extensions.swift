@@ -7,7 +7,12 @@ import Foundation
 extension URL {
 
     public var isEcosiaAIChat: Bool {
-        isEcosia() && path.contains("ai-chat")
+        (isEcosia() || isEcosiaWebPreview) && path.contains("ai-chat")
+    }
+
+    /// Prototype only: web PR previews (core-XXXXX.www.ecosia-dev.xyz), so focused chat can be tried on them.
+    private var isEcosiaWebPreview: Bool {
+        scheme == "https" && host?.lowercased().hasSuffix(".ecosia-dev.xyz") == true
     }
 
     /// Host + path only, with query and fragment stripped. Use this instead of `absoluteString`

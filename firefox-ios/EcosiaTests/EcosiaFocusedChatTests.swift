@@ -22,7 +22,7 @@ final class EcosiaFocusedChatTests: XCTestCase {
     // MARK: - Focused chat
 
     func testAIChatIsFocusedChatWhenAVariantHidesTheBars() {
-        for variant in [AnswerExperienceVariant.hideBars, .hideBarsWithPagePatch] {
+        for variant in [AnswerExperienceVariant.hideBars, .hideBarsWithPagePatch, .hideBarsWithWebHeader] {
             XCTAssertTrue(
                 AnswerExperienceVariant.isFocusedChat(tabURL: aiChatURL, webViewURL: aiChatURL, variant: variant),
                 "\(variant)"
@@ -58,6 +58,26 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertTrue(AnswerExperienceVariant.needsPagePatchRefresh(from: .hideBars, to: .hideBarsWithPagePatch))
         XCTAssertTrue(AnswerExperienceVariant.needsPagePatchRefresh(from: .hideBarsWithPagePatch, to: .off))
         XCTAssertTrue(AnswerExperienceVariant.needsPagePatchRefresh(from: .off, to: .hideBarsWithPagePatch))
+    }
+
+    func testSwitchingBetweenThePagePatchAndTheWebHeaderNeedsARefresh() {
+        XCTAssertTrue(AnswerExperienceVariant.needsPagePatchRefresh(from: .hideBarsWithPagePatch, to: .hideBarsWithWebHeader))
+        XCTAssertTrue(AnswerExperienceVariant.needsPagePatchRefresh(from: .hideBars, to: .hideBarsWithWebHeader))
+    }
+
+    func testTheWebHeaderVariantTellsAIChatItIsFocused() {
+        XCTAssertTrue(AnswerExperienceVariant.hideBarsWithWebHeader.pageScriptSource?.contains("ais-app-focus") == true)
+        XCTAssertNil(AnswerExperienceVariant.hideBars.pageScriptSource)
+    }
+
+    func testAIChatOnAWebPreviewIsFocusedChat() {
+        let preview = URL(string: "https://core-36104.www.ecosia-dev.xyz/ai-chat")!
+        XCTAssertTrue(AnswerExperienceVariant.isFocusedChat(tabURL: preview, webViewURL: preview, variant: .hideBarsWithWebHeader))
+    }
+
+    func testOtherPagesOnAWebPreviewAreNotFocusedChat() {
+        let preview = URL(string: "https://core-36104.www.ecosia-dev.xyz/search?q=trees")!
+        XCTAssertFalse(AnswerExperienceVariant.isFocusedChat(tabURL: preview, webViewURL: preview, variant: .hideBarsWithWebHeader))
     }
 
     func testSwitchingWithoutThePagePatchNeedsNoRefresh() {
