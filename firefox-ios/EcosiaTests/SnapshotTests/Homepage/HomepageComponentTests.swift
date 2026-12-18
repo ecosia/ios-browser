@@ -63,9 +63,18 @@ final class HomepageComponentTests: SnapshotBaseTests {
 
     func testNTPImpactCell_withImpactRows() {
         SnapshotTestHelper.assertSnapshot(
-            initializingWith: { self.makeConfiguredImpactCell() },
+            initializingWith: { self.makeConfiguredImpactCell(appearance: .wallpaper) },
             locales: englishOnlyLocales,
             themes: [.light],
+            wait: 0.5,
+            precision: 0.97
+        )
+    }
+
+    func testNTPImpactCell_onSolidBackground() {
+        SnapshotTestHelper.assertSnapshot(
+            initializingWith: { self.makeConfiguredImpactCell(appearance: .themed) },
+            locales: englishOnlyLocales,
             wait: 0.5,
             precision: 0.97
         )
@@ -163,15 +172,17 @@ private extension HomepageComponentTests {
         return theme.type.getInterfaceStyle()
     }
 
-    func makeConfiguredImpactCell() -> UIView {
+    func makeConfiguredImpactCell(appearance: NTPGlassAppearance) -> UIView {
+        let theme = themeManager.getCurrentTheme(for: .snapshotTestDefaultUUID)
         let container = NTPImpactCellSnapshotContainerView(
             width: commonWidth,
-            backgroundColor: Self.ntpSnapshotBackgroundColor
+            backgroundColor: backgroundColor(for: appearance, theme: theme)
         )
         container.configure(
             rows: ImpactCellSnapshotFixture.rows,
             title: ImpactCellSnapshotFixture.rotatingTitle,
-            theme: themeManager.getCurrentTheme(for: .snapshotTestDefaultUUID)
+            theme: theme,
+            glassAppearance: appearance
         )
         return container
     }
@@ -258,7 +269,7 @@ private enum ImpactCellSnapshotFixture {
 
 // MARK: - Impact cell snapshot container
 
-/// Hosts `NTPImpactCell` on the NTP dark-green backdrop with portrait traits, so the rotating
+/// Hosts `NTPImpactCell` on the NTP backdrop with portrait traits, so the rotating
 /// title keeps its portrait height above the side-by-side impact cards.
 private final class NTPImpactCellSnapshotContainerView: UIView {
 
@@ -288,12 +299,14 @@ private final class NTPImpactCellSnapshotContainerView: UIView {
     func configure(
         rows: [NTPImpactSnapshotRow],
         title: String,
-        theme: Theme
+        theme: Theme,
+        glassAppearance: NTPGlassAppearance
     ) {
         impactCell.configureForSnapshot(
             rows: rows,
             title: title,
-            theme: theme
+            theme: theme,
+            glassAppearance: glassAppearance
         )
         layoutPortraitFit()
     }

@@ -664,8 +664,8 @@ final class HomepageViewController: UIViewController,
             }
 
             if let topSiteCell = topSiteCell as? TopSiteCell {
-                // Ecosia: Enable glass style before configure() so adjustBlur runs with the flag set.
-                topSiteCell.ecosiaGlassStyleEnabled = true
+                // Ecosia: Set the NTP tile style before configure() so adjustBlur runs with it.
+                applyEcosiaNTPTileStyle(to: topSiteCell)
                 topSiteCell.configure(site, position: indexPath.row, theme: currentTheme, textColor: textColor)
                 return topSiteCell
             }
