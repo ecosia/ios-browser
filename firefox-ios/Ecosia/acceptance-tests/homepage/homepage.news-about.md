@@ -1,5 +1,5 @@
 ---
-id:
+id: EalxCVWBAawd9JFxUdNr
 title: homepage.news-about
 folder: iOS / Homepage
 tags: homepage, upgrade

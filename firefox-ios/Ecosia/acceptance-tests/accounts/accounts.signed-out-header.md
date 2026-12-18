@@ -1,5 +1,5 @@
 ---
-id:
+id: 4Cs7j57hbUuY1BC1mQmd
 title: accounts.signed-out-header
 folder: iOS / Accounts
 tags: accounts, upgrade

@@ -1,5 +1,5 @@
 ---
-id:
+id: PMVGvb2lpkMV1MUlJxIg
 title: ai-features.summarize-on-device
 folder: iOS / AI features
 tags: ai-features, upgrade, manual

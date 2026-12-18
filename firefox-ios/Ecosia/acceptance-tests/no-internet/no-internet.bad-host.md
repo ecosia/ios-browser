@@ -1,5 +1,5 @@
 ---
-id:
+id: 9aYtL76NiLoyVHPgGG2T
 title: no-internet.bad-host
 folder: iOS / No internet
 tags: no-internet, upgrade

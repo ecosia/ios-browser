@@ -1,5 +1,5 @@
 ---
-id: 
+id: zx7IbRJvg4LwA3wkmKDg
 title: accounts.sign-out
 folder: iOS / Accounts
 tags: accounts, upgrade, beta-only

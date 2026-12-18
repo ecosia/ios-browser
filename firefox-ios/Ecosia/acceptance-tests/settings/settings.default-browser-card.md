@@ -1,5 +1,5 @@
 ---
-id:
+id: rTwrd4IW0VxEfqUAC165
 title: settings.default-browser-card
 folder: iOS / Settings
 tags: settings, upgrade

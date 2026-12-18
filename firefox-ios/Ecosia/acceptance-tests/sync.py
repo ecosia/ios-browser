@@ -334,21 +334,11 @@ def cmd_push(args):
         api.call("PATCH", "/tests", body)
         print(f"updated {t['title']}")
     for t in creates:
-        body = {"title": t["title"], "description": t["spec"], "tags": t["tags"],
-                "folderId": folders.get(t["folder"]) or api.create_folder(t["folder"], folders),
-                "autoGenerate": not args.no_generate}
-        if t["priority"]:
-            body["priority"] = t["priority"]
-        if t["platforms"]:
-            body["onlyPlatforms"] = t["platforms"]
-        if launch_params(t):
-            body["launchParams"] = launch_params(t)
-        if older_version(t):
-            body["startOnOlderVersion"] = True
-        created = api.call("POST", "/tests", body)
-        t["id"] = created.get("testId") or created.get("id")
-        t["path"].write_text(render(t), encoding="utf-8")
-        print(f"created {t['title']} ({t['id']}); its id is now in {t['path'].name}")
+        # MobileBoost's POST /tests is the legacy no-code endpoint: it wants "commands" and refuses
+        # a Platform test (HTTP 422, 2026-12-18). Create new tests with the MobileBoost MCP tool
+        # platform_create_test (the same fields), then write their ids into the files.
+        print(f"not created {t['title']}: create it with MobileBoost's platform_create_test, "
+              f"then put its id in {t['path'].relative_to(TESTS_DIR)}")
 
 
 def cmd_pull(args):

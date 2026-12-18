@@ -71,7 +71,7 @@ Shows where MobileBoost differs from the files. Add `--exit-code` to make it fai
 MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push
 ```
 
-Creates and updates tests to match the files. It never deletes a test: `diff` lists any test that exists only on MobileBoost, so you can bring it into the repo with `pull` or delete it by hand.
+Updates tests to match the files. It can't create one: MobileBoost's `POST /tests` is its older no-code endpoint and refuses a Platform test, so `push` lists the new files. Create those with MobileBoost's MCP tool `platform_create_test` (title, description, folder, tags, priority, platforms, launch parameters) and write the id into the file. It never deletes a test: `diff` lists any test that exists only on MobileBoost, so you can bring it into the repo with `pull` or delete it by hand.
 
 ```bash
 MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py pull

@@ -1,5 +1,5 @@
 ---
-id:
+id: 5satJZwgB4le1cM7lmBR
 title: settings.help-center-locale
 folder: iOS / Settings
 tags: settings, upgrade

@@ -189,12 +189,11 @@ class Push(unittest.TestCase):
         self.assertEqual(calls[0][2]["testId"], "abc")
         self.assertTrue(calls[0][2]["autoGenerate"])
 
-    def test_new_file_is_created_and_gets_its_id(self):
+    def test_new_file_is_not_created(self):
+        # MobileBoost's REST API can't create Platform tests; push names them instead.
         text = SPEC.replace("id: abc", "id:").replace("search.from-address-bar", "search.new")
         calls = self.run_push({"s/search.new.md": text}, [], {"iOS": "R", "iOS / Search": "F1"})
-        self.assertEqual(calls[0][:2], ("POST", "/tests"))
-        self.assertEqual(calls[0][2]["folderId"], "F1")
-        self.assertIn("id: new1", (self.dir / "s/search.new.md").read_text())
+        self.assertEqual(calls, [])
 
     def test_file_without_id_adopts_the_test_with_its_title(self):
         text = SPEC.replace("id: abc", "id:")
@@ -203,10 +202,10 @@ class Push(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertIn("id: abc", (self.dir / "s/search.from-address-bar.md").read_text())
 
-    def test_missing_folder_is_created(self):
-        text = SPEC.replace("id: abc", "id:").replace("search.from-address-bar", "search.new")
-        calls = self.run_push({"s/search.new.md": text}, [], {"iOS": "R"})
-        self.assertEqual(calls[0], ("POST", "/tests/folders", {"name": "Search", "parentId": "R"}))
+    def test_missing_folder_is_created_for_a_moved_test(self):
+        text = SPEC.replace("iOS / Search", "iOS / Find")
+        calls = self.run_push({"s/search.from-address-bar.md": text}, [remote()], {"iOS": "R"})
+        self.assertEqual(calls[0], ("POST", "/tests/folders", {"name": "Find", "parentId": "R"}))
 
 
 class Select(unittest.TestCase):

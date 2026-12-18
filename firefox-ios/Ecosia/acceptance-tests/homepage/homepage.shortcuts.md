@@ -1,5 +1,5 @@
 ---
-id: 
+id: hXi23OY3WWeql3ag3jVj
 title: homepage.shortcuts
 folder: iOS / Homepage
 tags: homepage, upgrade, chc

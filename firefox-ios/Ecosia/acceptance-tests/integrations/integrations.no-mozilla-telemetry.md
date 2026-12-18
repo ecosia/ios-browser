@@ -1,5 +1,5 @@
 ---
-id:
+id: bGtFZ4nhqhInwIUFBOTF
 title: integrations.no-mozilla-telemetry
 folder: iOS / Integrations
 tags: integrations, upgrade, manual

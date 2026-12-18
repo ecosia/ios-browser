@@ -1,5 +1,5 @@
 ---
-id:
+id: KpKuxCIMSWZF9qyVNQpa
 title: homepage.shortcuts-pin
 folder: iOS / Homepage
 tags: homepage, upgrade

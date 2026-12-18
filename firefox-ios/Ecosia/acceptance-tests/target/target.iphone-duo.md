@@ -1,5 +1,5 @@
 ---
-id:
+id: AJRnvreXfo3SQz4QpxIM
 title: target.iphone-duo
 folder: iOS / Target 162.0
 tags: target, upgrade, manual
