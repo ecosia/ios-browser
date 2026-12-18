@@ -5,3 +5,6 @@
 # AGENTS.md. Excluding it from Cursor keeps a single consolidated source for Agent;
 # Claude Code still reads CLAUDE.md from disk when run outside that restriction.
 CLAUDE.md
+
+# Claude Code-only rules, and a symlink to the skill Cursor already reads from .cursor/skills.
+.claude/

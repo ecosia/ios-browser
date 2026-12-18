@@ -176,5 +176,8 @@ BrowserKit/Package.resolved
 raw_build_for_testing.log
 test_target_linkage.log
 
-# Claude
-.claude/settings.local.json
+# Claude: only shared config is tracked; logs, dumps and local settings stay local
+.claude/*
+!.claude/settings.json
+!.claude/rules/
+!.claude/skills/
