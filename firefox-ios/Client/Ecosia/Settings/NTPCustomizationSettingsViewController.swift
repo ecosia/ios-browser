@@ -26,7 +26,7 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
     }
 
     override func generateSettings() -> [SettingSection] {
-        let wallpaperSection = SettingSection(children: [WallpaperSetting(settings: self, showsIcon: true)])
+        let wallpaperSection = SettingSection(children: [WallpaperSetting(settings: self, analyticsLabel: .customisationPanel, showsIcon: true)])
         guard let profile else {
             return [wallpaperSection, SettingSection(title: .init(string: .localized(.showOnHomepage)), children: [])]
         }

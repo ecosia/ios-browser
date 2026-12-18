@@ -5,6 +5,7 @@
 import Combine
 import Common
 import Redux
+import SnowplowTracker
 import XCTest
 @testable import Client
 @testable import Ecosia
@@ -21,13 +22,16 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         .appendingPathComponent("ios.v1.json")
     private var mockManifestData = Data()
     private var now = WallpaperFixtures.date()
+    private let analyticsSpy = AnalyticsSpy()
 
     override func setUpWithError() throws {
         try super.setUpWithError()
         mockManifestData = try WallpaperFixtures.mockManifestData
+        Analytics.shared = analyticsSpy
     }
 
     override func tearDown() {
+        Analytics.shared = Analytics()
         UserDefaults().removePersistentDomain(forName: suiteName)
         try? FileManager.default.removeItem(at: manifestFileURL.deletingLastPathComponent())
         super.tearDown()
@@ -50,7 +54,11 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         session.respond(to: WallpaperFixtures.manifestURL, with: mockManifestData)
         let manager = makeManager()
         await manager.checkForUpdates()
-        return (WallpaperPickerViewModel(windowUUID: .XCTestDefaultUUID, manager: manager, dispatchStore: dispatchStore), manager)
+        let viewModel = WallpaperPickerViewModel(windowUUID: .XCTestDefaultUUID,
+                                                 analyticsLabel: .customisationPanel,
+                                                 manager: manager,
+                                                 dispatchStore: dispatchStore)
+        return (viewModel, manager)
     }
 
     private func folder(_ id: String, in entries: [WallpaperPickerViewModel.Entry]) -> WallpaperManifestFolder? {
@@ -58,6 +66,12 @@ final class WallpaperPickerViewModelTests: XCTestCase {
             if case .folder(let folder) = entry.kind, folder.id == id { return folder }
         }
         return nil
+    }
+
+    private var wallpaperChangedEvents: [Structured] {
+        analyticsSpy.trackedEvents
+            .compactMap { $0 as? Structured }
+            .filter { $0.action == Analytics.Action.wallpaperChanged.rawValue }
     }
 
     private func solidEntry(in viewModel: WallpaperPickerViewModel) throws -> WallpaperPickerViewModel.Entry {
@@ -73,7 +87,7 @@ final class WallpaperPickerViewModelTests: XCTestCase {
     }
 
     func test_rootEntries_withoutAManifestShowOnlyTheBundledPhotoAndSolid() {
-        let viewModel = WallpaperPickerViewModel(windowUUID: .XCTestDefaultUUID, manager: makeManager())
+        let viewModel = WallpaperPickerViewModel(windowUUID: .XCTestDefaultUUID, analyticsLabel: .settings, manager: makeManager())
 
         XCTAssertEqual(viewModel.rootEntries.map(\.id), ["image-forest", "solid"])
     }
@@ -205,6 +219,60 @@ final class WallpaperPickerViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.downloadingImageID)
         XCTAssertTrue(viewModel.isSelected(solid))
         XCTAssertFalse(viewModel.isSelected(spain))
+    }
+
+    func test_selectSolid_tracksTheChangeUnderThePickersLabel() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+
+        viewModel.select(try solidEntry(in: viewModel))
+
+        let event = try XCTUnwrap(wallpaperChangedEvents.first)
+        XCTAssertEqual(wallpaperChangedEvents.count, 1)
+        XCTAssertEqual(event.category, Analytics.Category.ntp.rawValue)
+        XCTAssertEqual(event.label, Analytics.Label.WallpaperPicker.customisationPanel.rawValue)
+        XCTAssertEqual(event.property, EcosiaSolidWallpaper.ID)
+    }
+
+    func test_select_reselectingTheCurrentWallpaperTracksNothing() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+        let solid = try solidEntry(in: viewModel)
+
+        viewModel.select(solid)
+        viewModel.select(solid)
+
+        XCTAssertEqual(wallpaperChangedEvents.count, 1)
+    }
+
+    func test_select_aDownloadedPhotoTracksItsIDOnceSelected() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+        session.respond(to: WallpaperFixtures.url("ecosia-projects/africa/kenya/mobile/kenya_phone_portrait.v2.webp"), with: WallpaperFixtures.imageData)
+        let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
+        let africa = try XCTUnwrap(folder("africa", in: viewModel.entries(inFolderWithID: projects.id)))
+        let kenya = try XCTUnwrap(viewModel.entries(inFolderWithID: africa.id).first)
+        let downloaded = expectation(description: "the download finished")
+        let observation = viewModel.$downloadingImageID.dropFirst().sink { if $0 == nil { downloaded.fulfill() } }
+
+        viewModel.select(kenya)
+        XCTAssertTrue(wallpaperChangedEvents.isEmpty)
+        await fulfillment(of: [downloaded], timeout: 1)
+        observation.cancel()
+
+        XCTAssertEqual(wallpaperChangedEvents.map(\.property), ["kenya"])
+    }
+
+    func test_select_aFailedDownloadTracksNothing() async throws {
+        let (viewModel, _) = await makeLoadedViewModel()
+        let projects = try XCTUnwrap(folder("ecosia-projects", in: viewModel.rootEntries))
+        // The mock session answers 404 for Spain's images.
+        let spain = viewModel.entries(inFolderWithID: projects.id)[1]
+        let failed = expectation(description: "the download failed")
+        let observation = viewModel.$failedImageID.dropFirst().sink { if $0 != nil { failed.fulfill() } }
+
+        viewModel.select(spain)
+        await fulfillment(of: [failed], timeout: 1)
+        observation.cancel()
+
+        XCTAssertTrue(wallpaperChangedEvents.isEmpty)
     }
 
     func test_localizedTitle_fallsBackToTheRawKey() {
