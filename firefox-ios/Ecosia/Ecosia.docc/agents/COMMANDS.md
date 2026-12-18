@@ -1,11 +1,8 @@
 # Development Commands
 
+Run everything from the repository root. The human setup guide is [README.md](../README.md).
 
-> [Full setup narrative for humans here](../README.md)
-
-Run from **workspace root** (`ios-browser/`) unless otherwise specified.
-
-## Bootstrap (First-Time Setup)
+## Bootstrap (first-time setup)
 
 ```sh
 sh ./bootstrap.sh    # Installs hooks, resolves packages, updates content blockers, creates Staging.xcconfig
@@ -13,32 +10,18 @@ sh ./bootstrap.sh    # Installs hooks, resolves packages, updates content blocke
 
 ## Build & Run
 
-- Open `firefox-ios/Client.xcodeproj` in Xcode
-- Select the **Ecosia** scheme for development builds
-- Select the **EcosiaBeta** scheme for running tests
+- Open `firefox-ios/Client.xcodeproj` in Xcode.
+- **Ecosia** scheme for development builds, **EcosiaBeta** (`BetaDebug`) for staging builds. Both run the same unit test targets.
+- Regenerate the project with `./tuist-setup.sh` after adding files ([TUIST.md](./TUIST.md)).
 
-## Tuist Project Regeneration
-
-Run after adding new Swift files, asset catalogues, or directories:
+## Lint
 
 ```sh
-./tuist-setup.sh
+swiftlint lint --strict <changed files>   # Same rules as CI (.swiftlint.yml + baseline)
+swiftlint --strict                        # Whole repository
 ```
 
-Verify a new file is registered:
-
-```sh
-grep "MyNewFile.swift" firefox-ios/Client.xcodeproj/project.pbxproj
-```
-
-## Linting
-
-```sh
-swiftlint                # Lint locally (uses .swiftlint.yml + baseline)
-swiftlint --strict       # Same as CI (GitHub Actions)
-```
-
-## Tests
+## Unit Tests
 
 ```sh
 xcodebuild test -project firefox-ios/Client.xcodeproj -scheme EcosiaBeta \
@@ -46,35 +29,28 @@ xcodebuild test -project firefox-ios/Client.xcodeproj -scheme EcosiaBeta \
   -only-testing:EcosiaTests
 ```
 
-Drop `-only-testing` to run every unit test target, which is what `Cmd+U` with the **EcosiaBeta** scheme runs in Xcode. Test targets and skipped tests are declared in `firefox-ios/Tuist/ProjectDescriptionHelpers/Schemes+Ecosia.swift`; there is no `.xctestplan`.
+Drop `-only-testing` to run every unit test target. The targets and skipped tests are declared in `firefox-ios/Tuist/ProjectDescriptionHelpers/Schemes+Ecosia.swift`; there is no `.xctestplan`. Snapshot tests are covered in [TESTING.md](./TESTING.md).
 
 ## User Scripts (JS injected into WKWebView)
 
 ```sh
-npm run build            # Compile webpack → Client/Assets/AllFramesAtDocumentEnd.js etc.
+npm run build    # Compiles webpack output into firefox-ios/Client/Assets/ (AllFramesAtDocumentEnd.js etc.)
 ```
 
 Source: `firefox-ios/Client/Frontend/UserContent/UserScripts/`
 
-## Translations
+## Upstream Merges
 
 ```sh
-python3 ecosify-strings.py firefox-ios    # Rebrand Mozilla strings after upstream merges
+python3 ecosify-strings.py firefox-ios    # Rebrand Mozilla strings after an upstream merge
 ```
 
 ## CI
 
-- **Circle CI** — full builds
-- **GitHub Actions** — SwiftLint, merge unit tests, snapshot tests, snapshot update check on PRs
-
-Verify snapshot updates before opening a PR (compare against `main`):
+- **CircleCI**: full builds
+- **GitHub Actions**: SwiftLint, unit tests on merge, snapshot tests, snapshot update check, strings encoding check
 
 ```sh
-./check_snapshot_updates.sh origin/main
-```
-
-Regenerate the snapshot coverage map table after editing `snapshot_coverage.json`:
-
-```sh
-./generate_snapshot_coverage_docs.sh
+./check_snapshot_updates.sh origin/main     # Run the PR snapshot update check locally
+./generate_snapshot_coverage_docs.sh        # Regenerate the coverage map after editing snapshot_coverage.json
 ```
