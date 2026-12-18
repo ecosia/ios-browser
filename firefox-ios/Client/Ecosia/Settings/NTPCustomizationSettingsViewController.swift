@@ -26,8 +26,9 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
     }
 
     override func generateSettings() -> [SettingSection] {
+        let wallpaperSection = SettingSection(children: [WallpaperSetting(settings: self, showsIcon: true)])
         guard let profile else {
-            return [SettingSection(title: .init(string: .localized(.showOnHomepage)), children: [])]
+            return [wallpaperSection, SettingSection(title: .init(string: .localized(.showOnHomepage)), children: [])]
         }
         let customizableSectionConfigs = HomepageSectionType.allCases.compactMap({ $0.customizableConfig })
         let theme = themeManager.getCurrentTheme(for: windowUUID)
@@ -37,7 +38,7 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
             }
             return NTPCustomizationSetting(prefs: profile.prefs, theme: theme, config: config)
         }
-        return [SettingSection(title: .init(string: .localized(.showOnHomepage)), children: settings)]
+        return [wallpaperSection, SettingSection(title: .init(string: .localized(.showOnHomepage)), children: settings)]
     }
 
     override func viewDidLoad() {
