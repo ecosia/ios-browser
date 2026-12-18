@@ -11,7 +11,7 @@
 
 - Use SwiftUI for new UI components; only use UIKit when SwiftUI is insufficient
 - Always create a SwiftUI preview to test the View's behavior
-- Implement theming through the `EcosiaThemeable` protocol (defined in `Ecosia/UI/ThemeableSwiftUIView.swift`)
+- Implement theming through the `EcosiaThemeable` protocol (defined in `firefox-ios/Ecosia/UI/ThemeableSwiftUIView.swift`)
 - Apply themes with the `.ecosiaThemed(windowUUID, $theme)` view modifier; this automatically updates the theme on appear and on `ThemeDidChange` notifications
 
 ### Full theming pattern
@@ -57,9 +57,9 @@ Always use Ecosia design system types for spacing, borders, and typography. Neve
 
 | Token type | Type | Location |
 |---|---|---|
-| Spacing | `EcosiaSpacing` | `Ecosia/UI/DesignSystem/EcosiaSpacing.swift` |
-| Border radius | `EcosiaBorders` | `Ecosia/UI/DesignSystem/EcosiaBorders.swift` |
-| Typography scale | `EcosiaTypography` | `Ecosia/UI/DesignSystem/EcosiaTypography.swift` |
+| Spacing | `EcosiaSpacing` | `firefox-ios/Ecosia/UI/DesignSystem/EcosiaSpacing.swift` |
+| Border radius | `EcosiaBorders` | `firefox-ios/Ecosia/UI/DesignSystem/EcosiaBorders.swift` |
+| Typography scale | `EcosiaTypography` | `firefox-ios/Ecosia/UI/DesignSystem/EcosiaTypography.swift` |
 | Colors (semantic) | `theme.colors.ecosia.*` | via `EcosiaThemeable` (see **SwiftUI First Approach**) |
 
 Usage example:
@@ -73,8 +73,6 @@ Text("Hello")
     .cornerRadius(borders._l)      // 10 pt
 ```
 
-The same types exist under both `Ecosia/UI/DesignSystem/` (framework) and `firefox-ios/Ecosia/UI/DesignSystem/` (Client target). Use the copy that is in scope for your target; do not mix the two.
-
 ### Adaptive layout
 
 - Respect safe areas (notch, Dynamic Island, home indicator, hardware keyboard on iPad). For full-bleed or custom bar layouts, account for `safeAreaInsets` so content and controls are not clipped.
@@ -87,7 +85,7 @@ The same types exist under both `Ecosia/UI/DesignSystem/` (framework) and `firef
 
 - Variables/Functions: `camelCase` (e.g., `searchViewModel`, `handleUserTap`)
 - Types/Classes/Structs: `PascalCase` (e.g., `FeedbackViewModel`, `EcosiaHomeView`)
-- Constants: `PascalCase` for static properties (e.g., `DefaultTimeout`)
+- Constants: `camelCase`, including static properties (e.g., `defaultTimeout`)
 - Methods: Use verbs (e.g., `fetchData`, `applyTheme`, `handleError`)
 - Booleans: Use `is`/`has`/`should` prefixes (e.g., `isLoading`, `hasContent`)
 - Follow Apple's API Design Guidelines
@@ -117,9 +115,8 @@ The same types exist under both `Ecosia/UI/DesignSystem/` (framework) and `firef
 
 - **ALL** analytics instrumentation must be at the UI/ViewModel layer
 - Use `Analytics.shared` (never reassign the shared instance)
-- Follow established event patterns in `Analytics.Values.swift`
+- Follow established event patterns in `firefox-ios/Ecosia/Analytics/Analytics.Values.swift`
 - Track user actions, not internal system events
-- Example: `Analytics.shared.activity(.homePageViewed)`
 
 ## Accessibility
 

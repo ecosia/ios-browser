@@ -1,7 +1,7 @@
 # Development Commands
 
 
-> [Full setup narrative for humans here](../../../firefox-ios/Ecosia/Ecosia.docc/Ecosia.md)
+> [Full setup narrative for humans here](../README.md)
 
 Run from **workspace root** (`ios-browser/`) unless otherwise specified.
 
@@ -41,9 +41,12 @@ swiftlint --strict       # Same as CI (GitHub Actions)
 ## Tests
 
 ```sh
-# Run via Xcode: Cmd+U with EcosiaBeta scheme
-# Test plan: firefox-ios/EcosiaTests/UnitTest.xctestplan
+xcodebuild test -project firefox-ios/Client.xcodeproj -scheme EcosiaBeta \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -only-testing:EcosiaTests
 ```
+
+Drop `-only-testing` to run every unit test target. In Xcode, `Cmd+U` with the **EcosiaBeta** scheme runs the same tests. Test targets and skipped tests are declared in `firefox-ios/Tuist/ProjectDescriptionHelpers/Schemes+Ecosia.swift`; there is no `.xctestplan`.
 
 ## User Scripts (JS injected into WKWebView)
 
