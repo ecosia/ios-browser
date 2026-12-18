@@ -1,22 +1,14 @@
 # Swift Code Standards
 
-## MVVM with SwiftUI
+## UI Architecture
 
-- Use MVVM architecture with SwiftUI for new UI components
-- Follow protocol-oriented programming principles
-- Prefer value types (structs) over reference types (classes) when possible
-- Use `ObservableObject` and `@Published` properties for view models
+- Build new UI in SwiftUI with MVVM. Use UIKit only where SwiftUI falls short.
+- View models are `ObservableObject`s with `@Published` state. Use `@StateObject` for a view model the view owns and `@ObservedObject` for one passed in.
+- Add a SwiftUI preview for each new view.
 
-## SwiftUI First Approach
+## Theming
 
-- Use SwiftUI for new UI components; only use UIKit when SwiftUI is insufficient
-- Always create a SwiftUI preview to test the View's behavior
-- Implement theming through the `EcosiaThemeable` protocol (defined in `firefox-ios/Ecosia/UI/ThemeableSwiftUIView.swift`)
-- Apply themes with the `.ecosiaThemed(windowUUID, $theme)` view modifier; this automatically updates the theme on appear and on `ThemeDidChange` notifications
-
-### Full theming pattern
-
-1. Define a theme container conforming to `EcosiaThemeable`:
+Views get colours through the `EcosiaThemeable` protocol (`firefox-ios/Ecosia/UI/ThemeableSwiftUIView.swift`). The `.ecosiaThemed(windowUUID, $theme)` modifier applies the theme on appear and on `ThemeDidChange`.
 
 ```swift
 struct MyComponentTheme: EcosiaThemeable {
@@ -28,13 +20,9 @@ struct MyComponentTheme: EcosiaThemeable {
         textColor = Color(theme.colors.ecosia.textPrimary)
     }
 }
-```
 
-2. Use it in the view (`windowUUID` is required for per-window theme management):
-
-```swift
 struct MyComponent: View {
-    private let windowUUID: WindowUUID
+    private let windowUUID: WindowUUID  // Required for per-window themes
     @State private var theme = MyComponentTheme()
 
     var body: some View {
@@ -46,99 +34,42 @@ struct MyComponent: View {
 }
 ```
 
-- Never use `EcosiaColor` primitives directly in views; always go through a theme's semantic tokens (e.g. `theme.colors.ecosia.backgroundPrimary`).
-- `EcosiaColor` is a palette of raw primitives; it is only referenced from within theme implementations.
+Use semantic tokens (`theme.colors.ecosia.*`) in views. `EcosiaColor` holds raw palette values and is only referenced from theme implementations.
 
-## Layout and design
+## Design System Tokens
 
-### Design system tokens
+Never use raw `CGFloat` literals for spacing, corner radius or type size. The tokens live in `firefox-ios/Ecosia/UI/DesignSystem/`:
 
-Always use Ecosia design system types for spacing, borders, and typography. Never use raw `CGFloat` literals for these values.
-
-| Token type | Type | Location |
-|---|---|---|
-| Spacing | `EcosiaSpacing` | `firefox-ios/Ecosia/UI/DesignSystem/EcosiaSpacing.swift` |
-| Border radius | `EcosiaBorders` | `firefox-ios/Ecosia/UI/DesignSystem/EcosiaBorders.swift` |
-| Typography scale | `EcosiaTypography` | `firefox-ios/Ecosia/UI/DesignSystem/EcosiaTypography.swift` |
-| Colors (semantic) | `theme.colors.ecosia.*` | via `EcosiaThemeable` (see **SwiftUI First Approach**) |
-
-Usage example:
+| Token | Type |
+|---|---|
+| Spacing | `EcosiaSpacing` |
+| Corner radius | `EcosiaBorders` |
+| Typography | `EcosiaTypography` |
 
 ```swift
-let spacing = EcosiaSpacing()
-let borders = EcosiaBorders()
-
 Text("Hello")
-    .padding(spacing._m)           // 16 pt
-    .cornerRadius(borders._l)      // 10 pt
+    .padding(EcosiaSpacing()._m)          // 16 pt
+    .cornerRadius(EcosiaBorders()._l)     // 10 pt
 ```
 
-### Adaptive layout
+## Layout
 
-- Respect safe areas (notch, Dynamic Island, home indicator, hardware keyboard on iPad). For full-bleed or custom bar layouts, account for `safeAreaInsets` so content and controls are not clipped.
-- Adapt to iPhone portrait/landscape, iPad full screen, Split View, and Stage Manager. Prefer adaptive stacks and readable-width containers over fixed pixel values.
-- Prefer stack-based layout, `ViewThatFits`, and the SwiftUI `Layout` protocol. Use `GeometryReader` only when the layout genuinely requires a measured container size.
-- Handle the software keyboard: keep focused fields visible, avoid obscuring primary actions, and support sensible dismissal.
-- Follow [Apple's Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) for navigation, hierarchy, and platform conventions.
+- Support iPhone portrait and landscape, iPad full screen, Split View and Stage Manager. Prefer stacks, `ViewThatFits` and the `Layout` protocol over fixed sizes; use `GeometryReader` only when you need the container size.
+- Respect safe areas and keep focused fields and primary actions visible above the keyboard.
+- Support Dark Mode, Dynamic Type, VoiceOver and Reduce Motion.
 
-## Naming Conventions
+## Naming
 
-- Variables/Functions: `camelCase` (e.g., `searchViewModel`, `handleUserTap`)
-- Types/Classes/Structs: `PascalCase` (e.g., `FeedbackViewModel`, `EcosiaHomeView`)
-- Constants: `camelCase` for new constants, including static properties (e.g., `defaultTimeout`). Existing public names such as the `EcosiaColor` palette (`EcosiaColor.Gray10`) stay as they are
-- Methods: Use verbs (e.g., `fetchData`, `applyTheme`, `handleError`)
-- Booleans: Use `is`/`has`/`should` prefixes (e.g., `isLoading`, `hasContent`)
-- Follow Apple's API Design Guidelines
+Follow the Swift API Design Guidelines: `lowerCamelCase` for properties (including new `static let` constants), functions and cases; `UpperCamelCase` for types. Existing public names such as the `EcosiaColor` palette (`EcosiaColor.Gray10`) stay as they are. Booleans read as assertions (`isLoading`, `hasContent`, `shouldShow`).
 
-## Swift Best Practices
+## Logging and Errors
 
-- Use strong typing with proper optional handling (`if let`, `guard let`)
-- Leverage `async/await` for asynchronous operations
-- Use `Result` type for error handling scenarios
-- Prefer `let` over `var` for immutable properties
-- Use protocol extensions for shared functionality
-- Avoid force unwrapping (`!`) except in controlled scenarios
-- Use computed properties where appropriate
-
-## Error Handling & Logging
-
-- Use `EcosiaLogger` for consistent logging (levels: `.debug`, `.info`, `.warning`, `.error`)
-- Use `.error` log level instead of `.warning` for error conditions
-- Include relevant context in log messages; never log sensitive user data
-- Implement `Result` type for operations that can fail
-- Use `async/await` with proper error propagation using `throws`
-- Handle network errors gracefully with user-friendly messages
-- Provide fallback behavior for non-critical failures
-- Implement retry logic with exponential backoff for network operations
+- Log with `EcosiaLogger` (`.debug`, `.info`, `.warning`, `.error`). Use `.error` for error conditions.
+- Never log personal or sensitive user data.
+- Show users a friendly message for network failures, and fall back gracefully when a non-critical call fails.
 
 ## Analytics
 
-- **ALL** analytics instrumentation must be at the UI/ViewModel layer
-- Use `Analytics.shared` (never reassign the shared instance)
-- Follow established event patterns in `firefox-ios/Ecosia/Analytics/Analytics.Values.swift`
-- Track user actions, not internal system events
-
-## Accessibility
-
-- Dark mode compatibility
-- Dynamic Type support
-- VoiceOver support
-- Reduce Motion preference
-
-## Performance
-
-- Use Instruments for performance profiling
-- Implement lazy loading for views and data
-- Optimize network requests with proper caching strategies
-- Keep state management lean: avoid redundant `@Published` churn, unnecessary view body work, and heavy synchronous work on the main thread; offload background processing appropriately
-- Use `@StateObject` vs `@ObservedObject` appropriately
-- Use `LazyVStack`/`LazyHStack` for efficient list rendering
-- Prevent memory leaks and retain cycles
-
-## Security
-
-- Encrypt sensitive data using Keychain Services
-- Use secure communication (certificate pinning where needed)
-- Implement biometric authentication for sensitive operations
-- Follow App Transport Security requirements
-- Validate and sanitize all user inputs
+- Instrument at the UI or view model layer only.
+- Use `Analytics.shared` and follow the event patterns in `firefox-ios/Ecosia/Analytics/Analytics.Values.swift`.
+- Track user actions, not internal system events. Changes must not alter existing events for new or upgrading users.
