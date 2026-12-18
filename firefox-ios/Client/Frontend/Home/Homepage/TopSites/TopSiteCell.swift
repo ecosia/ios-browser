@@ -3,6 +3,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Common
+// Ecosia: Ecosia framework for the NTP glass appearance.
+import Ecosia
 import Foundation
 import Shared
 import SiteImageView
@@ -111,6 +113,8 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
             ecosiaUpdateLayoutForGlassStyle()
         }
     }
+    // Ecosia: Glass over a wallpaper image, or a solid tile on the plain background.
+    var ecosiaGlassAppearance: NTPGlassAppearance = .wallpaper
 
     var contextMenuPreviewPath: UIBezierPath {
         let path = UIBezierPath(roundedRect: rootContainer.bounds,
@@ -405,7 +409,7 @@ extension TopSiteCell: ThemeApplicable {
         titleLabel.textColor = labelColor
         sponsoredLabel.textColor = labelColor
         // Ecosia: Use the glass active token when in glass mode, otherwise Firefox default
-        if ecosiaGlassStyleEnabled {
+        if ecosiaGlassStyleEnabled && ecosiaGlassAppearance == .wallpaper {
             selectedOverlay.backgroundColor = theme.colors.ecosia.buttonBgGlassStaticActive
         } else {
             selectedOverlay.backgroundColor = theme.colors.layer5Hover.withAlphaComponent(0.25)
@@ -439,22 +443,29 @@ extension TopSiteCell: Blurrable {
             let ecosia = (theme.colors as? EcosiaThemeColourPalette)?.ecosia
             rootContainer.removeVisualEffectView()
             ecosiaRemoveGlassTintView()
-            rootContainer.backgroundColor = .clear
-            // Ecosia: Dark material so tiles read as dark glass like the impact cards in either theme
-            rootContainer.addBlurEffect(using: .systemUltraThinMaterialDark)
             rootContainer.clipsToBounds = true
-            // Insert dark tint above the UIVisualEffectView (index 0) but below the favicon.
-            let tintView = UIView()
-            tintView.tag = EcosiaUX.glassTintTag
-            tintView.backgroundColor = ecosia?.buttonBgGlassStatic ?? EcosiaColor.Gray90.withAlphaComponent(0.32)
-            tintView.frame = rootContainer.bounds
-            tintView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            tintView.isUserInteractionEnabled = false
-            // Ecosia: Dark tint above the blur view (absent with Reduce Transparency) and below the favicon
-            rootContainer.insertSubview(tintView, belowSubview: imageView)
-            rootContainer.layer.borderColor = (ecosia?.borderGlassStatic ?? EcosiaColor.White.withAlphaComponent(0x3D / 255.0)).cgColor
-            // Ecosia: 0.5px border for the glass ring
-            rootContainer.layer.borderWidth = 0.5
+            switch ecosiaGlassAppearance {
+            case .wallpaper:
+                rootContainer.backgroundColor = .clear
+                // Ecosia: Dark material so tiles read as dark glass like the impact cards in either theme
+                rootContainer.addBlurEffect(using: .systemUltraThinMaterialDark)
+                // Insert dark tint above the UIVisualEffectView (index 0) but below the favicon.
+                let tintView = UIView()
+                tintView.tag = EcosiaUX.glassTintTag
+                tintView.backgroundColor = ecosia?.buttonBgGlassStatic ?? EcosiaColor.Gray90.withAlphaComponent(0.32)
+                tintView.frame = rootContainer.bounds
+                tintView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                tintView.isUserInteractionEnabled = false
+                // Ecosia: Dark tint above the blur view (absent with Reduce Transparency) and below the favicon
+                rootContainer.insertSubview(tintView, belowSubview: imageView)
+                rootContainer.layer.borderColor = (ecosia?.borderGlassStatic ?? EcosiaColor.White.withAlphaComponent(0x3D / 255.0)).cgColor
+                // Ecosia: 0.5px border for the glass ring
+                rootContainer.layer.borderWidth = 0.5
+            case .themed:
+                // Ecosia: Solid tile matching the NTP header buttons on the plain background
+                rootContainer.backgroundColor = ecosia?.backgroundElevation1
+                rootContainer.layer.borderWidth = 0
+            }
             // Ecosia: Squircle corners per the NTP shortcut design
             rootContainer.layer.cornerCurve = .continuous
             imageView.layer.cornerCurve = .continuous

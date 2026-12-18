@@ -403,6 +403,7 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
         ecosiaAdapter?.updateTheme(theme)
         ntpSearchBar?.applyTheme(theme: theme)
         ntpSearchBarBackdrop?.applyTheme(theme: theme)
+        reconfigureEcosiaNTPItems()
     }
 
     /// Refreshes the Ecosia snapshot so the UI updates
@@ -428,9 +429,28 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
         if adapter.headerViewModel?.glassAppearance != previousAppearance {
             // The browser's status bar style follows the header glass.
             parent?.setNeedsStatusBarAppearanceUpdate()
+            reconfigureEcosiaNTPItems()
         }
         let state = WallpaperState(windowUUID: windowUUID, wallpaperConfiguration: wallpaperConfig)
         return state
+    }
+
+    /// The glass appearance for the NTP sections, matching the header's.
+    var ecosiaNTPGlassAppearance: NTPGlassAppearance {
+        ecosiaAdapter?.headerViewModel?.glassAppearance ?? .wallpaper
+    }
+
+    func applyEcosiaNTPTileStyle(to topSiteCell: TopSiteCell) {
+        topSiteCell.ecosiaGlassStyleEnabled = true
+        topSiteCell.ecosiaGlassAppearance = ecosiaNTPGlassAppearance
+    }
+
+    /// The impact and top sites tiles take their glass appearance and theme when configured, so a change to either has to reconfigure them.
+    private func reconfigureEcosiaNTPItems() {
+        guard let dataSource else { return }
+        var snapshot = dataSource.snapshot()
+        snapshot.reconfigureItems(snapshot.itemIdentifiers)
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 }
 

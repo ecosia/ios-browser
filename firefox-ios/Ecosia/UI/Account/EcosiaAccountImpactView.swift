@@ -102,9 +102,7 @@ public struct EcosiaAccountImpactView: View {
                             showProfileWebView = true
                         },
                         onSignOutTap: {
-                            Task {
-                                await viewModel.handleLogout()
-                            }
+                            viewModel.handleLogout()
                         }
                     )
                     .transition(.opacity)
@@ -225,6 +223,7 @@ struct EcosiaAccountImpactView_Previews: PreviewProvider {
             EcosiaAccountImpactView(
                 viewModel: EcosiaAccountImpactViewModel(
                     onLogin: {},
+                    onLogout: {},
                     onDismiss: {}
                 ),
                 windowUUID: .XCTestDefaultUUID
@@ -235,6 +234,7 @@ struct EcosiaAccountImpactView_Previews: PreviewProvider {
             EcosiaAccountImpactView(
                 viewModel: EcosiaAccountImpactViewModel(
                     onLogin: {},
+                    onLogout: {},
                     onDismiss: {}
                 ),
                 windowUUID: .XCTestDefaultUUID

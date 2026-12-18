@@ -76,7 +76,6 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         let label = UILabel()
         label.translatesAutoresizingMaskIntoConstraints = false
         label.font = UX.titleFont
-        label.textColor = .white
         label.textAlignment = .center
         // A title longer than the reserved lines shrinks to fit. UILabel only shrinks
         // multi-line text with a line limit and a truncating line break mode.
@@ -120,6 +119,7 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
 
     private var titleContainerHeightConstraint: NSLayoutConstraint?
     private var currentTitle: String?
+    private var glassAppearance: NTPGlassAppearance = .wallpaper
 
     /// Regular-width iPad gets the larger tablet title.
     private var usesWideTitle: Bool {
@@ -256,6 +256,8 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
     // MARK: - ThemeApplicable
 
     func applyTheme(theme: Theme) {
+        rotatingTitleLabel.textColor = glassAppearance.contentColor(for: theme)
+        impactRows.forEach { $0.glassAppearance = glassAppearance }
         tilesStack.arrangedSubviews.forEach { view in
             (view as? Themeable)?.applyTheme()
             (view as? ThemeApplicable)?.applyTheme(theme: theme)
@@ -267,8 +269,10 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
     func configure(items: [ClimateImpactInfo],
                    title: String?,
                    delegate: NTPImpactCellDelegate?,
-                   theme: Theme) {
+                   theme: Theme,
+                   glassAppearance: NTPGlassAppearance = .wallpaper) {
         self.delegate = delegate
+        self.glassAppearance = glassAppearance
 
         tilesStack.removeAllArrangedViews()
 
@@ -297,9 +301,11 @@ final class NTPImpactCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
     func configureForSnapshot(
         rows: [NTPImpactSnapshotRow],
         title: String,
-        theme: Theme
+        theme: Theme,
+        glassAppearance: NTPGlassAppearance = .wallpaper
     ) {
         delegate = nil
+        self.glassAppearance = glassAppearance
 
         tilesStack.removeAllArrangedViews()
 

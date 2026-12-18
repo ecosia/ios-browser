@@ -289,8 +289,13 @@ extension BrowserViewController {
     }
 
     private func reconcileWithLogoutAndLogin(_ ecosiaAuth: EcosiaAuth) {
-        EcosiaLogger.auth.sentry("🔐 [WEB-AUTH] Inconsistent state: web says logged out but native doesn't; " +
-                                 "forcing logout+re-login to avoid user getting locked (provider: \(extractProviderLabel(from: ecosiaAuth.userProfile?.sub)))")
+        let provider = extractProviderLabel(from: ecosiaAuth.userProfile?.sub)
+        Task {
+            EcosiaLogger.auth.sentry("🔐 [WEB-AUTH] Inconsistent state: web says logged out but native doesn't; " +
+                                     "forcing logout+re-login to avoid user getting locked",
+                                     tags: [WebSessionCookies.sentryTag: await WebSessionCookies.current().state,
+                                            "provider": provider])
+        }
 
         ecosiaAuth
             .onAuthFlowCompleted { _ in

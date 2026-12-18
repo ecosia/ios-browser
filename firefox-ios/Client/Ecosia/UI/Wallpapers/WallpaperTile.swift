@@ -135,5 +135,5 @@ private struct DownloadedThumbnail: View {
         ForEach([forest, folder, solid]) { WallpaperTile(entry: $0, theme: theme) }
     }
     .padding(.ecosia.space._m)
-    .environmentObject(WallpaperPickerViewModel(windowUUID: WindowUUID()))
+    .environmentObject(WallpaperPickerViewModel(windowUUID: WindowUUID(), analyticsLabel: .settings))
 }

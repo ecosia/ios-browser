@@ -28,13 +28,24 @@ final class FilePresignRequestTests: XCTestCase {
         let header = FilePresignRequest.cookieHeaderValue(
             cookieStorage: storage,
             apiRoot: apiRoot,
-            authSessionCookie: refreshedCookie
+            webSessionCookies: [refreshedCookie]
         )
 
         XCTAssertEqual(
             header,
             "EAIST=waf-token; EASC=refreshed-session"
         )
+    }
+
+    func testCookieHeaderValue_sendsBothSessionCookies() throws {
+        let header = FilePresignRequest.cookieHeaderValue(
+            cookieStorage: HTTPCookieStorage.shared,
+            apiRoot: try XCTUnwrap(URL(string: "https://api.example.org")),
+            webSessionCookies: [makeCookie(name: "EASC", value: "easc", domain: ".ecosia.org"),
+                                makeCookie(name: "__Http-ESID", value: "esid", domain: ".ecosia.org")]
+        )
+
+        XCTAssertEqual(header, "EASC=easc; __Http-ESID=esid")
     }
 
     private func makeCookie(name: String, value: String, domain: String) -> HTTPCookie {

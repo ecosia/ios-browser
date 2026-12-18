@@ -183,5 +183,14 @@ final class AppSettingsTableViewControllerEcosiaTests: XCTestCase {
         XCTAssertNotNil(appIconSetting)
         XCTAssertEqual(appIconSetting?.title?.string, .Settings.AppIconSelection.SettingsOptionName)
     }
+
+    @MainActor
+    func test_wallpaperSetting_reportsSettings() throws {
+        let customizationSettings = createSubject().getCustomizationSection().flatMap(\.children)
+
+        let wallpaperSetting = try XCTUnwrap(customizationSettings.compactMap { $0 as? WallpaperSetting }.first)
+
+        XCTAssertEqual(wallpaperSetting.analyticsLabel, .settings)
+    }
 }
 // swiftlint:enable implicitly_unwrapped_optional

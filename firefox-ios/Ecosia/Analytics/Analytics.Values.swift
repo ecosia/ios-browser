@@ -116,6 +116,13 @@ extension Analytics {
             history
         }
 
+        /// Where the wallpaper picker was opened from.
+        public enum WallpaperPicker: String {
+            case
+            customisationPanel = "customisation_panel",
+            settings
+        }
+
         public enum Onboarding: String {
             case
             welcome = "welcome_screen",
@@ -152,7 +159,8 @@ extension Analytics {
         open,
         receive,
         success,
-        view
+        view,
+        wallpaperChanged = "wallpaper_changed"
 
         public enum Activity: String {
             case

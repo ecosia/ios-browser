@@ -1133,6 +1133,18 @@ final class AnalyticsContextTests: XCTestCase, @unchecked Sendable {
         XCTAssertNil(event?.label)
     }
 
+    func testNTPWallpaperChangedTracksTheWallpaperIDUnderThePickersLabel() {
+        // Act
+        analyticsSpy.ntpWallpaperChanged(to: "kenya1", via: .settings)
+
+        // Assert
+        let event = analyticsSpy.trackedEvents.first as? Structured
+        XCTAssertEqual(event?.category, Analytics.Category.ntp.rawValue)
+        XCTAssertEqual(event?.action, "wallpaper_changed")
+        XCTAssertEqual(event?.label, "settings")
+        XCTAssertEqual(event?.property, "kenya1")
+    }
+
     // MARK: - Default browser status
 
     func testActivityWhenDefaultBrowserTracksDefaultBrowserSetProperty() {
