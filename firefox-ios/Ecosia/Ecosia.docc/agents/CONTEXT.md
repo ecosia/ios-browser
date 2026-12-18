@@ -10,4 +10,4 @@ Do these before making edits. See [AGENTS.md](../../../../AGENTS.md) for overvie
 
 4. **Follow boundaries** — Apply [BOUNDARIES.md](./BOUNDARIES.md): minimum changes only, ask before modifying Firefox core files, and never edit `.xcodeproj` directly.
 
-5. **Check Tuist** — If you're adding a new file, you must run `sh tuist-setup.sh` afterward. See [TUIST.md](./TUIST.md).
+5. **Check Tuist** — If you're adding a new file, you must run `./tuist-setup.sh` afterward. See [TUIST.md](./TUIST.md).

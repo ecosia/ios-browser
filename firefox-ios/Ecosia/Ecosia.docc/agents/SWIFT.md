@@ -85,7 +85,7 @@ Text("Hello")
 
 - Variables/Functions: `camelCase` (e.g., `searchViewModel`, `handleUserTap`)
 - Types/Classes/Structs: `PascalCase` (e.g., `FeedbackViewModel`, `EcosiaHomeView`)
-- Constants: `camelCase`, including static properties (e.g., `defaultTimeout`)
+- Constants: `camelCase` for new constants, including static properties (e.g., `defaultTimeout`). Existing public names such as the `EcosiaColor` palette (`EcosiaColor.Gray10`) stay as they are
 - Methods: Use verbs (e.g., `fetchData`, `applyTheme`, `handleError`)
 - Booleans: Use `is`/`has`/`should` prefixes (e.g., `isLoading`, `hasContent`)
 - Follow Apple's API Design Guidelines

@@ -22,7 +22,7 @@ sh ./bootstrap.sh    # Installs hooks, resolves packages, updates content blocke
 Run after adding new Swift files, asset catalogues, or directories:
 
 ```sh
-sh tuist-setup.sh
+./tuist-setup.sh
 ```
 
 Verify a new file is registered:
@@ -46,7 +46,7 @@ xcodebuild test -project firefox-ios/Client.xcodeproj -scheme EcosiaBeta \
   -only-testing:EcosiaTests
 ```
 
-Drop `-only-testing` to run every unit test target. In Xcode, `Cmd+U` with the **EcosiaBeta** scheme runs the same tests. Test targets and skipped tests are declared in `firefox-ios/Tuist/ProjectDescriptionHelpers/Schemes+Ecosia.swift`; there is no `.xctestplan`.
+Drop `-only-testing` to run every unit test target, which is what `Cmd+U` with the **EcosiaBeta** scheme runs in Xcode. Test targets and skipped tests are declared in `firefox-ios/Tuist/ProjectDescriptionHelpers/Schemes+Ecosia.swift`; there is no `.xctestplan`.
 
 ## User Scripts (JS injected into WKWebView)
 

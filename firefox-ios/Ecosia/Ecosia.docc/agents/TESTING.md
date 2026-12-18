@@ -37,7 +37,7 @@ SNAPSHOT_TESTING_RECORD=all ./perform_snapshot_tests.sh \
   EcosiaSnapshotTests
 ```
 
-After adding a new snapshot test file, run `sh tuist-setup.sh` from the repo root, then commit both the parent repo and the `SnapshotArtifacts` submodule.
+After adding a new snapshot test file, run `./tuist-setup.sh` from the repo root, then commit both the parent repo and the `SnapshotArtifacts` submodule.
 
 ## Analytics Testing
 
