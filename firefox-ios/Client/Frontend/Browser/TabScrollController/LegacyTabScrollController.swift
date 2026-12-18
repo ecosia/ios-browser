@@ -243,7 +243,10 @@ final class LegacyTabScrollController: NSObject,
     /// and voice over is turned off
     var shouldUpdateUIWhenScrolling: Bool {
         let voiceOverOff = !UIAccessibility.isVoiceOverRunning
+        /* Ecosia: No scroll-to-hide in focused chat, where the toolbars are already hidden
         return hasScrollableContent && voiceOverOff
+         */
+        return hasScrollableContent && voiceOverOff && tab?.ecosiaIsFocusedChat != true
     }
 
     // If scrollview contentSize is bigger than scrollview height scroll is enabled

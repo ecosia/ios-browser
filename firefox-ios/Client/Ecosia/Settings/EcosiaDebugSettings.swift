@@ -382,6 +382,35 @@ final class AnalyticsStagingUrlSetting: HiddenSetting {
     }
 }
 
+/// Picks the answer experience variant (AI Chat prototype). The page patch reaches pages loaded in tabs opened
+/// after the change, or after a relaunch.
+final class AnswerExperienceVariantSetting: HiddenSetting {
+
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Answer experience variant", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        return NSAttributedString(string: AnswerExperienceVariant.current.title, attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        let sheet = UIAlertController(title: "Answer experience variant",
+                                      message: "The page patch applies to tabs opened after the change, or after a relaunch.",
+                                      preferredStyle: .actionSheet)
+        AnswerExperienceVariant.allCases.forEach { variant in
+            let title = variant == AnswerExperienceVariant.current ? "✓ \(variant.title)" : variant.title
+            sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                AnswerExperienceVariant.current = variant
+                self?.settings.tableView.reloadData()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        sheet.popoverPresentationController?.sourceView = navigationController?.topViewController?.view
+        navigationController?.topViewController?.present(sheet, animated: true)
+    }
+}
+
 final class SimulateAuthErrorSetting: HiddenSetting {
     /// UserDefaults key for storing auth error simulation state
     /// Note: Persists across app restarts - toggle again to disable

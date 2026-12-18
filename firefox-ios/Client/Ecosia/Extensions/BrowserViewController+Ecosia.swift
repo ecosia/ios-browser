@@ -435,6 +435,8 @@ extension BrowserViewController {
     /// The omnibox suggestions cover the wallpaper, so they keep the theme's style.
     /// With top tabs (iPad) the wallpaper starts below the tab strip, so the theme's style applies.
     var ecosiaHomepageStatusBarStyle: UIStatusBarStyle? {
+        // Focused chat paints the status bar area in the page's colour (answer experience prototype)
+        if let ecosiaFocusedChatStatusBarStyle { return ecosiaFocusedChatStatusBarStyle }
         guard !isShowingOmniboxSuggestions,
               !toolbarHelper.shouldShowTabStrip(for: traitCollection),
               let homepage = contentContainer.contentController as? HomepageViewController,
@@ -462,7 +464,7 @@ extension BrowserViewController {
         let hasEcosiaNTPSearchBar = contentContainer.hasHomepage &&
             (contentContainer.contentController as? HomepageViewController)?.ntpSearchBar != nil &&
             ecosiaNTPSearchBarReplacesAddressToolbar
-        let shouldHide = isShowingCenterSearchBar || hasEcosiaNTPSearchBar
+        let shouldHide = isShowingCenterSearchBar || hasEcosiaNTPSearchBar || ecosiaIsFocusedChatApplied
         guard addressToolbarContainer.isHidden != shouldHide else { return }
         addressToolbarContainer.isHidden = shouldHide
     }
