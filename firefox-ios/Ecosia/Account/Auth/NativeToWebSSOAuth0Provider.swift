@@ -42,12 +42,12 @@ public struct NativeToWebSSOAuth0Provider: Auth0ProviderProtocol, @unchecked Sen
     /// We provide immediate logout without any confirmation popups for better UX
     public func clearSession() async throws {
         // Skip calling webAuth.clearSession() to avoid Auth0's native logout alert
-        // Logout happens immediately without any confirmation dialogs by clearing the auth session cookie
+        // Logout happens immediately without any confirmation dialogs by clearing the web session cookies
         await clearWebSessionCookies()
-        EcosiaLogger.auth.info("\(Cookie.authSession.name) cookie cleared successfully")
+        EcosiaLogger.auth.info("Web session cookies cleared successfully")
     }
 
-    /// Clears  all`EASC` (Ecosia Auth Session Cookie) cookies and any cookie scoped to the Auth0 tenant
+    /// Clears all `EASC` and `ESID` cookies and any cookie scoped to the Auth0 tenant
     /// domain (e.g. `login.ecosia.org`) from the WKWebView's cookie store.
     ///
     /// The native login uses `.useEphemeralSession()` so it never leaves an Auth0 SSO session cookie behind, but the
@@ -59,6 +59,7 @@ public struct NativeToWebSSOAuth0Provider: Auth0ProviderProtocol, @unchecked Sen
         let auth0Domain = settings.domain
         let cookiesToClear = await cookieStore.allCookies().filter {
             $0.name == Cookie.authSession.name ||
+            $0.name == Cookie.sessionId.name ||
             $0.domain == auth0Domain ||
             $0.domain == ".\(auth0Domain)" ||
             $0.domain.hasSuffix(".\(auth0Domain)")

@@ -17,6 +17,7 @@ final class InvisibleTabSession: TabEventHandler {
     private let startURL: URL
     private let timeout: TimeInterval
     private let landingSettleDelay: TimeInterval
+    private let closesOnAuthStateChange: Bool
     private weak var browserViewController: BrowserViewController?
 
     // State
@@ -43,14 +44,17 @@ final class InvisibleTabSession: TabEventHandler {
     ///   - timeout: Fallback timeout for completion
     ///   - landingSettleDelay: Grace period after a page finishes, so a JS or form-post redirect
     ///     can start the next load before we close
+    ///   - closesOnAuthStateChange: Whether a native auth state change closes the tab before it lands
     init(url: URL,
          browserViewController: BrowserViewController,
          timeout: TimeInterval = 10.0,
-         landingSettleDelay: TimeInterval = 0.5) throws {
+         landingSettleDelay: TimeInterval = 0.5,
+         closesOnAuthStateChange: Bool = true) throws {
         self.startURL = url
         self.browserViewController = browserViewController
         self.timeout = timeout
         self.landingSettleDelay = landingSettleDelay
+        self.closesOnAuthStateChange = closesOnAuthStateChange
 
         // Create the tab immediately
         self.tab = try Self.createInvisibleTab(url: url, browserViewController: browserViewController)
@@ -126,12 +130,13 @@ final class InvisibleTabSession: TabEventHandler {
         guard let tabManager = browserViewController?.tabManager else { return }
         let tabUUID = tab.tabUUID
         let timeout = timeout
+        let closingNotification: Notification.Name? = closesOnAuthStateChange ? .EcosiaAuthStateChanged : nil
 
         Task { @MainActor in
             InvisibleTabAutoCloseManager.shared.setupAutoCloseForTab(
                 tabUUID: tabUUID,
                 in: tabManager,
-                on: .EcosiaAuthStateChanged,
+                on: closingNotification,
                 timeout: timeout
             )
             // One call for both events: a second register call on the same object drops the first one's observers
@@ -183,18 +188,22 @@ final class InvisibleTabSession: TabEventHandler {
         cleanup()
 
         let success = isSessionTransferSuccessful()
-        if !success {
-            let state = isLoading ? " (still loading)" : ""
-            EcosiaLogger.auth.sentry("Session transfer landed on a failure path\(state): \(lastKnownURL?.redactedForLogging ?? "nil")")
-        }
+        let failureTags = success ? nil : [
+            "start_path": startURL.path,
+            "landed_url": lastKnownURL?.redactedForLogging ?? "nil",
+            "still_loading": "\(isLoading)"
+        ]
         EcosiaLogger.invisibleTabs.info("Session completed for tab: \(tab.tabUUID), success: \(success)")
         // Ensure completion is called on main for strict concurrency (caller may update UI).
         let completionToCall = completion
         completion = nil
-        if let completionToCall = completionToCall {
-            Task { @MainActor in
-                completionToCall(success)
+        Task { @MainActor in
+            // Before the completion, which can change the cookies
+            if var tags = failureTags {
+                tags[WebSessionCookies.sentryTag] = await WebSessionCookies.current().state
+                EcosiaLogger.auth.sentry("Session transfer landed on a failure path", tags: tags)
             }
+            completionToCall?(success)
         }
     }
 

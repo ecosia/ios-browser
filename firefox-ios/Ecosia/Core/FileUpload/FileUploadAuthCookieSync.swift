@@ -5,46 +5,37 @@
 import Foundation
 import WebKit
 
-/// Bridges `EASC` from the WKWebView cookie jar into `HTTPCookieStorage.shared`.
+/// Bridges the web session cookies from the WKWebView cookie jar into `HTTPCookieStorage.shared`.
 ///
 /// Native API calls (`URLSession`) do not see cookies that only exist in
 /// `WKWebsiteDataStore`. The AI Worker presign route currently authenticates via
-/// the `EASC` session cookie (web login), not the Auth0 Bearer token.
+/// the `EASC` or `ESID` session cookie (web login), not the Auth0 Bearer token.
 enum FileUploadAuthCookieSync {
 
-    /// Copies `EASC` from WK into shared storage and returns it for explicit request headers.
-    private static func webViewCookies(from store: CookieStoreProtocol) async -> [HTTPCookie] {
-        await store.allCookies()
-    }
-
+    /// Copies the web session cookies from WK into shared storage and returns them for explicit request headers.
     @discardableResult
     @MainActor
-    static func syncAuthSessionCookieToSharedStorage(
+    static func syncWebSessionCookiesToSharedStorage(
         urlProvider: URLProvider = Environment.current.urlProvider,
         cookieStore: CookieStoreProtocol? = nil
-    ) async -> HTTPCookie? {
+    ) async -> WebSessionCookies {
         let store = cookieStore ?? WKWebsiteDataStore.default().httpCookieStore
-        let webCookies = await webViewCookies(from: store)
-        let easc = webCookies.first { $0.name == Cookie.authSession.rawValue }
+        let webCookies = WebSessionCookies(in: await store.allCookies())
 
-        if let easc {
-            HTTPCookieStorage.shared.setCookie(easc)
-            EcosiaLogger.network.info(
-                "[FileUpload] Synced EASC from WK cookie store to HTTPCookieStorage (domain=\(easc.domain))"
-            )
-        } else {
+        guard webCookies.isPresent else {
+            let sharedCookies = WebSessionCookies(in: HTTPCookieStorage.shared.cookies(for: urlProvider.apiRoot) ?? [])
             EcosiaLogger.network.error(
-                "[FileUpload] No EASC cookie in WK cookie store — presign may return 401 until web session is established"
+                "[FileUpload] No web session cookie in WK cookie store (shared storage: \(sharedCookies.state)) — " +
+                    "presign may return 401 until web session is established"
             )
+            return sharedCookies
         }
 
-        let sharedCookies = HTTPCookieStorage.shared.cookies(for: urlProvider.apiRoot) ?? []
-        let sharedEASC = sharedCookies.contains { $0.name == Cookie.authSession.rawValue }
-        EcosiaLogger.network.info(
-            "[FileUpload] EASC in HTTPCookieStorage for api root: \(sharedEASC) (total cookies=\(sharedCookies.count))"
-        )
-
-        return easc ?? sharedCookies.first { $0.name == Cookie.authSession.rawValue }
+        // A copy of a cookie the web no longer has would be sent along with the live one
+        WebSessionCookieHandler.clearFromSharedStorage()
+        webCookies.all.forEach(HTTPCookieStorage.shared.setCookie)
+        EcosiaLogger.network.info("[FileUpload] Synced web session cookies to HTTPCookieStorage: \(webCookies.state)")
+        return webCookies
     }
 }
 
