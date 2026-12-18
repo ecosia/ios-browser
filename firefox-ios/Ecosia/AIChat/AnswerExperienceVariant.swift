@@ -55,6 +55,11 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         }
     }
 
+    /// Where AI Chat loads from instead of the environment's site: the web prototype needs its PR preview.
+    public var aiChatRoot: URL? {
+        self == .hideBarsWithWebHeader ? URL(string: "https://core-36104.www.ecosia-dev.xyz") : nil
+    }
+
     /// Whether a tab is shown as focused chat. The web view's URL wins: it already holds a load that hasn't committed.
     public static func isFocusedChat(tabURL: URL?,
                                      webViewURL: URL?,
