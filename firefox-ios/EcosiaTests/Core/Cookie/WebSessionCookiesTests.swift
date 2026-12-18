@@ -14,6 +14,11 @@ final class WebSessionCookiesTests: XCTestCase {
         Cookie.resetURLProvider()
     }
 
+    override func tearDown() {
+        Cookie.resetURLProvider()
+        super.tearDown()
+    }
+
     func testState_reportsWhichCookiesArePresent() {
         XCTAssertEqual(WebSessionCookies(in: [makeCookie("EASC"), makeCookie("__Http-ESID")]).state, "both")
         XCTAssertEqual(WebSessionCookies(in: [makeCookie("EASC")]).state, "easc")
