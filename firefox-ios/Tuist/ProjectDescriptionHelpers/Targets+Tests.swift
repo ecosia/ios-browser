@@ -244,6 +244,8 @@ public enum TestTargets {
             sources: [
                 "EcosiaTests/SnapshotTests/**/*.swift",
                 "EcosiaTests/Mocks/EcosiaMockThemeManager.swift",
+                "EcosiaTests/Mocks/MockEcosiaWallpaperStore.swift",
+                "EcosiaTests/Mocks/MockRoutingURLSession.swift",
                 "EcosiaTests/Mocks/MockWelcomeDelegate.swift",
                 "firefox-ios-tests/Tests/ClientTests/ProfileTest.swift",
                 "firefox-ios-tests/Tests/ClientTests/DependencyInjection/*.swift",

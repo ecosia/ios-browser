@@ -102,18 +102,18 @@ final class ShowWelcomeScreen: HiddenSetting {
     }
 }
 
-final class ToggleWallpaperRotation: HiddenSetting {
+final class ToggleWallpaperAvailabilityFolders: HiddenSetting {
     override var title: NSAttributedString? {
-        return NSAttributedString(string: "Debug: Toggle - Rotate NTP wallpapers every 20 seconds", attributes: [:])
+        return NSAttributedString(string: "Debug: Toggle - Wallpaper picker availability test folders", attributes: [:])
     }
 
     override var status: NSAttributedString? {
-        let isOn = DebugWallpaperRotation.isEnabled
+        let isOn = EcosiaWallpaperManager.shared.showsDebugAvailabilityFolders
         return NSAttributedString(string: isOn ? "True" : "False", attributes: [:])
     }
 
     override func onClick(_ navigationController: UINavigationController?) {
-        DebugWallpaperRotation.isEnabled.toggle()
+        EcosiaWallpaperManager.shared.showsDebugAvailabilityFolders.toggle()
         settings.tableView.reloadData()
     }
 }
