@@ -1,25 +1,48 @@
 name: Acceptance Test Run
 
 # Runs MobileBoost Platform tests (the specs in firefox-ios/Ecosia/acceptance-tests) against a
-# simulator build of the chosen branch: builds the app for the iOS Simulator, uploads it to
-# MobileBoost and waits for the run, so the job fails when a test fails or is blocked.
-# Runs by hand, and weekly on main for the Critical Health Checks (tag chc), next to the BrowserStack
-# run in ecosia/mobile-acceptance-testing (Tuesdays 22:00 UTC) so the two can be compared. A run uses
-# MobileBoost devices and takes as long as the tests do. The repository's actions allowlist must
-# include MobileBoostHQ/actions/*@* (the actions live in subfolders).
+# simulator build: builds the chosen ref for the iOS Simulator (or takes a build already on
+# MobileBoost), uploads it and waits for the run, so the job fails when a test fails or is blocked.
+# A run uses MobileBoost devices and takes as long as the tests do. The repository's actions
+# allowlist must include MobileBoostHQ/actions/*@* (the actions live in subfolders).
 #
-# The build is the Testing configuration CI already builds for the unit and UI tests, so its bundle
-# id is com.ecosia.ecosiaapp.firefox and it talks to the staging backend from STAGING_XCCONFIG.
+# The categories (acceptance-tests/README.md) are tags:
+#   upgrade  the full suite, by hand on a chosen ref, for example upgrade/firefox
+#   chc      the Critical Health Checks, weekly on the latest release with the production build,
+#            next to the BrowserStack run in ecosia/mobile-acceptance-testing (Tuesdays 22:00 UTC)
+#   smoke    by hand, or from CI
+# The tests to run come from the spec files of the workflow's own ref, whatever ref is built:
+# `sync.py select` turns the tags into test ids and leaves out tests tagged manual, and on a
+# production build those tagged beta-only (they sign in with test accounts that exist on staging).
+#
+# Builds:
+#   beta        the Testing configuration CI builds for the unit tests: bundle id
+#               com.ecosia.ecosiaapp.firefox, staging backend from STAGING_XCCONFIG.
+#   production  the Release configuration: bundle id com.ecosia.ecosiaapp, production backend from
+#               PRODUCTION_XCCONFIG (the base64 of Production.xcconfig, a repository secret).
 
 on:
   workflow_dispatch:
     inputs:
       tags:
-        description: 'Comma-separated tags; a test runs if it has any of them'
+        description: 'Comma-separated tags (upgrade, chc, smoke, or an area); a test runs if it has any of them'
         required: false
         default: 'smoke'
       test-ids:
         description: 'Comma-separated MobileBoost test ids, instead of or as well as tags'
+        required: false
+        default: ''
+      build:
+        description: 'Which app to build'
+        type: choice
+        options: [beta, production]
+        default: beta
+      ref:
+        description: 'Branch, tag or commit to build, for example upgrade/firefox (default: this run''s ref)'
+        required: false
+        default: ''
+      build-id:
+        description: 'A build already on MobileBoost to run instead of building one (ref is then ignored)'
         required: false
         default: ''
   schedule:
@@ -33,22 +56,69 @@ jobs:
     runs-on: macos-26-xlarge
     name: Run acceptance tests on MobileBoost
     timeout-minutes: 180
+    env:
+      # A scheduled run has no inputs: the Critical Health Checks on the latest release's production build.
+      BUILD: ${{ github.event_name == 'schedule' && 'production' || inputs.build }}
+      TAGS: ${{ github.event_name == 'schedule' && 'chc' || inputs.tags }}
+      BUILD_ID: ${{ inputs.build-id }}
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: false
     permissions:
       contents: read
     steps:
+      - name: Choose the ref to build
+        id: ref
+        if: env.BUILD_ID == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            ref=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          else
+            ref=${INPUT_REF:-$GITHUB_SHA}
+          fi
+          echo "Building $ref ($BUILD)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
       - name: Checkout
+        if: env.BUILD_ID == ''
         uses: actions/checkout@v5
         with:
           persist-credentials: false
+          ref: ${{ steps.ref.outputs.ref }}
+
+      # The specs come from the workflow's own ref, so a run of an older ref still uses today's tests.
+      # After the app's checkout, which would delete anything already in the workspace.
+      - name: Checkout the specs
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          path: .acceptance-specs
+          sparse-checkout: firefox-ios/Ecosia/acceptance-tests
+
+      - name: Select the tests
+        id: select
+        env:
+          TEST_IDS: ${{ inputs.test-ids }}
+        run: |
+          ids=""
+          if [ -n "$TAGS" ]; then
+            ids=$(python3 -I .acceptance-specs/firefox-ios/Ecosia/acceptance-tests/sync.py select --tags "$TAGS" --build "$BUILD")
+          fi
+          ids=$(printf '%s,%s' "$ids" "$TEST_IDS" | tr -s ',' | sed 's/^,//; s/,$//')
+          if [ -z "$ids" ]; then echo "No tests selected"; exit 1; fi
+          echo "Tests: $ids"
+          echo "test-ids=$ids" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup-safe-chain
+        if: env.BUILD_ID == ''
 
       # The app stops at launch without AUTH0_CLIENT_ID, which comes from the staging config. The
       # tests' own runs inject a placeholder instead, but MobileBoost launches the app as it is.
       - name: Prepare environment
+        if: env.BUILD_ID == ''
         uses: ./.github/actions/prepare_environment
         env:
           STAGING_XCCONFIG: ${{ secrets.STAGING_XCCONFIG }}
@@ -57,7 +127,18 @@ jobs:
 
       # Restore only: main's unit-test cache has the same app build, and saving from here would
       # make the nightly merge tests think main's cache is already fresh.
+      - name: Add the production config
+        if: env.BUILD_ID == '' && env.BUILD == 'production'
+        env:
+          PRODUCTION_XCCONFIG: ${{ secrets.PRODUCTION_XCCONFIG }}
+        run: |
+          if [ -z "$PRODUCTION_XCCONFIG" ]; then
+            echo "::error::The PRODUCTION_XCCONFIG secret is missing, so there is no production build"; exit 1
+          fi
+          echo "$PRODUCTION_XCCONFIG" | base64 --decode > firefox-ios/Client/Ecosia/BuildSettingsConfigurations/Production.xcconfig
+
       - name: Restore Xcode compilation cache
+        if: env.BUILD_ID == ''
         uses: actions/cache/restore@v4
         with:
           path: DerivedData/CompilationCache.noindex
@@ -65,25 +146,33 @@ jobs:
           restore-keys: |
             xcode-compilation-unit-tests-${{ runner.os }}-${{ runner.arch }}-
 
-      # Same scheme, configuration and destination as the unit tests, so the build is arm64 only.
-      # -quiet prints only warnings and errors, so the job needs no log formatter.
+      # Same scheme and destination as the unit tests, so the build is arm64 only. Testing for the beta
+      # app, Release for production. -quiet prints only warnings and errors, so the job needs no log
+      # formatter.
       - name: Build for the simulator
+        if: env.BUILD_ID == ''
         run: |
+          configuration=$([ "$BUILD" = production ] && echo Release || echo Testing)
+          echo "CONFIGURATION=$configuration" >> "$GITHUB_ENV"
           xcodebuild -quiet -scheme Ecosia \
             -project firefox-ios/Client.xcodeproj \
-            -configuration Testing \
+            -configuration "$configuration" \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
             -clonedSourcePackagesDirPath firefox-ios/SourcePackages \
             -derivedDataPath DerivedData \
             -skipMacroValidation \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
+            CODE_SIGNING_ALLOWED=NO \
             build
 
       # MobileBoost takes a simulator build as a zip with the .app at its root.
       - name: Package the app
+        if: env.BUILD_ID == ''
         id: package
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
         run: |
-          products=DerivedData/Build/Products/Testing-iphonesimulator
+          products=DerivedData/Build/Products/$CONFIGURATION-iphonesimulator
           app=$(find "$products" -maxdepth 1 -name '*.app' ! -name '*Tests*' | head -1)
           if [ -z "$app" ]; then
             echo "No app in $products"; ls -la "$products"; exit 1
@@ -92,13 +181,14 @@ jobs:
           ls -la Ecosia-simulator.zip
           # trigger lets a MobileBoost schedule start on the weekly build only ("On build upload",
           # filtered by metadata trigger: schedule).
-          metadata=$(jq -cn --arg branch "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
+          metadata=$(jq -cn --arg branch "$REF" --arg commit "$(git rev-parse HEAD)" \
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --arg trigger "$GITHUB_EVENT_NAME" \
-            '{branch: $branch, commit: $commit, workflowRun: $run, trigger: $trigger}')
+            --arg trigger "$GITHUB_EVENT_NAME" --arg build "$BUILD" \
+            '{branch: $branch, commit: $commit, workflowRun: $run, trigger: $trigger, build: $build}')
           echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
 
       - name: Upload build to MobileBoost
+        if: env.BUILD_ID == ''
         id: upload
         uses: MobileBoostHQ/actions/upload-build@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
         with:
@@ -111,19 +201,26 @@ jobs:
       # them to the job summary, and fails the job when a test fails or is blocked. Tests that have
       # no generated code yet are skipped with a warning.
       - name: Report the build
+        id: build
         env:
-          BUILD_ID: ${{ steps.upload.outputs.build-id }}
-        run: echo "MobileBoost build \`$BUILD_ID\` from \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          UPLOADED: ${{ steps.upload.outputs.build-id }}
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          id=${UPLOADED:-$BUILD_ID}
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          if [ -n "$UPLOADED" ]; then
+            echo "MobileBoost build \`$id\` ($BUILD) from \`$REF\` at \`$(git rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "MobileBoost build \`$id\`, uploaded earlier" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Run tests on MobileBoost
         uses: MobileBoostHQ/actions/run-tests@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
         with:
           api-key: ${{ secrets.MOBILEBOOST_API_KEY }}
           organisation-id: ${{ vars.MOBILEBOOST_ORG_ID }}
-          build-id: ${{ steps.upload.outputs.build-id }}
+          build-id: ${{ steps.build.outputs.id }}
           mode: ai-sdet
-          # A scheduled run has no inputs, so it runs the Critical Health Checks.
-          tags: ${{ github.event_name == 'schedule' && 'chc' || inputs.tags }}
-          test-ids: ${{ inputs.test-ids }}
+          test-ids: ${{ steps.select.outputs.test-ids }}
           async: 'false'
           timeout-minutes: '150'

@@ -1,14 +1,14 @@
 ---
 id: Q5CdQyQG0Rir5ZuX3uEQ
 title: search.count-and-seeds
-folder: Upgrade test plan / Search
-tags: upgrade-plan, search, smoke
+folder: iOS / Search
+tags: search, upgrade, smoke
 priority: P1
 platforms: ios
 ---
 Source: Ecosia's Firefox upgrade test plan, flow `search.count-and-seeds` in `firefox-ios/EcosiaUpgrade/test-plan/areas/search.md` (ecosia/ios-browser). Signed out, the seed counter in the homepage header collects one seed per day, not per search. Verified by hand in feature test dad46e79554c4e7d93c17a9a77c1f2ce (2026-12-07).
 
-App: Ecosia for iOS (beta build `com.ecosia.ecosiaapp.firefox`, staging backend), English device, signed out.
+App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the backend: the production build (`com.ecosia.ecosiaapp`) searches on `www.ecosia.org`, the beta build (`com.ecosia.ecosiaapp.firefox`) on `www.ecosia-staging.xyz`. Wherever a step says "Ecosia's search domain", expect the one of the build under test.
 
 ## Start state
 Fresh install.

@@ -9,6 +9,7 @@ in <area>/<title>.md.
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py diff    # compare with MobileBoost
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push    # create and update tests
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py pull    # write MobileBoost's tests to files
+    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py select --tags smoke --build beta  # test ids to run
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py env NAME...  # copy variables to MobileBoost
 
 diff, push, pull and env read the API key from MOBILEBOOST_API_KEY (mb_live_...).
@@ -19,6 +20,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -26,15 +28,21 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TESTS_DIR = HERE
-AREAS_DIR = HERE.parent.parent / "EcosiaUpgrade" / "test-plan" / "areas"
+PLAN_DIR = HERE.parent.parent / "EcosiaUpgrade" / "test-plan"
+PLAN_PATH = "firefox-ios/EcosiaUpgrade/test-plan"
 API = os.environ.get("MOBILEBOOST_API_URL", "https://api.mobileboost.io")
-ROOT_FOLDER = "Upgrade test plan"
+ROOT_FOLDER = "iOS"
 
-FIELDS = ("id", "title", "folder", "tags", "priority", "platforms")
+FIELDS = ("id", "title", "folder", "tags", "priority", "platforms", "locale", "start-on-older-version")
 REQUIRED = ("title", "folder")
 PRIORITIES = {"P0", "P1", "P2", "P3"}
 PLATFORMS = {"ios", "android"}
 MAX_SPEC = 20000
+# Every test belongs to at least one category; a run selects on them (README "Categories").
+CATEGORIES = ("upgrade", "chc", "smoke")
+BETA_ONLY = "beta-only"   # needs the staging backend (test accounts): never runs on a production build
+MANUAL = "manual"         # MobileBoost can't run it yet: kept as a spec, never selected
+REGIONS = {"de": "DE", "en": "US", "fr": "FR"}
 
 
 class SpecError(Exception):
@@ -49,7 +57,8 @@ def parse(path):
     match = re.match(r"---\n(.*?)\n---\n(.*)", text, re.S)
     if not match:
         raise SpecError(f"{path}: must start with a --- header block")
-    test = {"path": path, "id": "", "tags": [], "priority": "", "platforms": []}
+    test = {"path": path, "id": "", "tags": [], "priority": "", "platforms": [], "locale": "",
+            "start-on-older-version": ""}
     for line in match.group(1).splitlines():
         key, sep, value = line.partition(":")
         key, value = key.strip(), value.strip()
@@ -76,18 +85,49 @@ def render(test):
     return "\n".join(lines) + "\n" + test["spec"].strip() + "\n"
 
 
-def flow_ids():
-    """Every flow id heading in the test plan's area files, or None without a test plan.
+def plan_texts():
+    """The test plan's area and target files, or None without a test plan.
 
-    The test plan lives on the Firefox upgrade branch, so main has none to check against.
+    The plan lives on the Firefox upgrade branch. Elsewhere, UPGRADE_TEST_PLAN_REF names a git ref
+    to read it from (for example ecosia/upgrade/firefox); without one there is nothing to check.
     """
-    if not AREAS_DIR.is_dir():
+    if PLAN_DIR.is_dir():
+        return [p.read_text(encoding="utf-8")
+                for sub in ("areas", "targets") for p in sorted((PLAN_DIR / sub).glob("*.md"))]
+    ref = os.environ.get("UPGRADE_TEST_PLAN_REF")
+    if not ref:
+        return None
+    git = ["git", "-C", str(HERE)]
+    names = subprocess.run(git + ["ls-tree", "--full-tree", "-r", "--name-only", ref, PLAN_PATH],
+                           check=True, capture_output=True, text=True).stdout.split()
+    return [subprocess.run(git + ["show", f"{ref}:{name}"], check=True, capture_output=True,
+                           text=True).stdout
+            for name in names if re.search(r"/(areas|targets)/[^/]+\.md$", name)]
+
+
+def flow_ids():
+    """Every flow id heading in the test plan, or None without a test plan."""
+    texts = plan_texts()
+    if texts is None:
         return None
     ids = set()
-    for area in AREAS_DIR.glob("*.md"):
-        ids.update(re.findall(r"^## ([a-z0-9-]+\.[a-z0-9.-]+)\s*$",
-                              area.read_text(encoding="utf-8"), re.M))
+    for text in texts:
+        ids.update(re.findall(r"^## ([a-z0-9-]+\.[a-z0-9.-]+)\s*$", text, re.M))
     return ids
+
+
+def launch_params(test):
+    """The MobileBoost launch parameters a spec's locale stands for (none for English)."""
+    locale = test.get("locale")
+    if not locale or locale == "en":
+        return []
+    region = REGIONS.get(locale, locale.upper())
+    return [{"name": "AppleLanguages", "value": f"({locale})", "platforms": ["ios"]},
+            {"name": "AppleLocale", "value": f"{locale}_{region}", "platforms": ["ios"]}]
+
+
+def older_version(test):
+    return test.get("start-on-older-version") == "yes"
 
 
 def load(tests_dir=None, flows=None):
@@ -117,9 +157,16 @@ def load(tests_dir=None, flows=None):
             problems.append(f"{where}: the spec is empty")
         if len(t["spec"]) > MAX_SPEC:
             problems.append(f"{where}: the spec is over {MAX_SPEC} characters")
-        in_plan = t.get("folder", "").split(" / ")[0] == ROOT_FOLDER
-        if in_plan and flows is not None and t.get("title") not in flows:
-            problems.append(f"{where}: '{t.get('title')}' is not a flow in the test plan")
+        if not set(t["tags"]) & set(CATEGORIES):
+            problems.append(f"{where}: needs at least one of the tags {', '.join(CATEGORIES)}")
+        if "upgrade" in t["tags"] and flows is not None and t.get("title") not in flows:
+            problems.append(f"{where}: tagged upgrade, but '{t.get('title')}' is not a flow in the test plan")
+        if "chc" in t["tags"] and BETA_ONLY in t["tags"]:
+            problems.append(f"{where}: chc runs on the production build, so it can't be {BETA_ONLY}")
+        if t["locale"] and not re.fullmatch(r"[a-z]{2}", t["locale"]):
+            problems.append(f"{where}: locale must be a language code such as de")
+        if t["start-on-older-version"] not in ("", "yes"):
+            problems.append(f"{where}: start-on-older-version must be yes or left out")
         for key, seen in (("id", seen_ids), ("title", seen_titles)):
             if t.get(key) and t[key] in seen:
                 problems.append(f"{where}: same {key} as {seen[t[key]]}")
@@ -175,10 +222,17 @@ def normalise(t):
     only = t.get("onlyPlatforms")
     if only is None and isinstance(t.get("platforms"), dict):
         only = [p for p, state in t["platforms"].items() if not state.get("excluded")]
+    params = [{"name": p.get("name"), "value": p.get("value"), "platforms": sorted(p.get("platforms") or [])}
+              for p in t.get("launchParams") or []]
     return {"id": t.get("id") or t.get("testId"), "title": t.get("title", ""),
             "folderId": t.get("folderId"), "tags": t.get("tags") or [],
             "priority": t.get("priority") or "", "platforms": sorted(only or []),
+            "launchParams": params, "startOnOlderVersion": bool(t.get("startOnOlderVersion")),
             "spec": (t.get("description") or "").strip()}
+
+
+def _params_key(params):
+    return sorted((p["name"], p["value"], tuple(sorted(p["platforms"]))) for p in params)
 
 
 def changes(local, remote, folder_id):
@@ -196,6 +250,10 @@ def changes(local, remote, folder_id):
         patch["folderId"] = folder_id
     if local["platforms"] and sorted(local["platforms"]) != remote["platforms"]:
         patch["onlyPlatforms"] = local["platforms"]
+    if _params_key(launch_params(local)) != _params_key(remote.get("launchParams") or []):
+        patch["launchParams"] = launch_params(local)
+    if older_version(local) != bool(remote.get("startOnOlderVersion")):
+        patch["startOnOlderVersion"] = older_version(local)
     return patch
 
 
@@ -283,6 +341,10 @@ def cmd_push(args):
             body["priority"] = t["priority"]
         if t["platforms"]:
             body["onlyPlatforms"] = t["platforms"]
+        if launch_params(t):
+            body["launchParams"] = launch_params(t)
+        if older_version(t):
+            body["startOnOlderVersion"] = True
         created = api.call("POST", "/tests", body)
         t["id"] = created.get("testId") or created.get("id")
         t["path"].write_text(render(t), encoding="utf-8")
@@ -304,12 +366,41 @@ def cmd_pull(args):
             continue
         area = folder.split(" / ")[-1].lower().replace(" ", "-")
         path = local.get(r["id"]) or TESTS_DIR / area / f"{r['title']}.md"
+        languages = [p["value"] for p in r["launchParams"] if p["name"] == "AppleLanguages"]
         test = {"id": r["id"], "title": r["title"], "folder": folder, "tags": r["tags"],
-                "priority": r["priority"], "platforms": r["platforms"], "spec": r["spec"]}
+                "priority": r["priority"], "platforms": r["platforms"],
+                "locale": languages[0].strip("()") if languages else "",
+                "start-on-older-version": "yes" if r["startOnOlderVersion"] else "",
+                "spec": r["spec"]}
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render(test), encoding="utf-8")
         count += 1
     print(f"wrote {count} spec files from '{args.root}'")
+
+
+def select(tests, tags, build):
+    """The ids of the tests a run of these tags runs on this build ('beta' or 'production')."""
+    chosen, skipped = [], []
+    for t in tests:
+        if not set(t["tags"]) & set(tags) or MANUAL in t["tags"]:
+            continue
+        if build == "production" and BETA_ONLY in t["tags"]:
+            skipped.append(f"{t['title']} ({BETA_ONLY})")
+        elif not t["id"]:
+            skipped.append(f"{t['title']} (not on MobileBoost yet)")
+        else:
+            chosen.append(t["id"])
+    return chosen, skipped
+
+
+def cmd_select(args):
+    tags = [tag.strip() for tag in args.tags.split(",") if tag.strip()]
+    chosen, skipped = select(load(), tags, args.build)
+    for reason in skipped:
+        print(f"skipped {reason}", file=sys.stderr)
+    if not chosen:
+        raise SystemExit(f"no test to run for tags {', '.join(tags)} on a {args.build} build")
+    print(",".join(chosen))
 
 
 def cmd_env(args):
@@ -352,6 +443,11 @@ def main(argv=None):
     pull = sub.add_parser("pull", help="write MobileBoost's tests under a folder to files")
     pull.add_argument("--root", default=ROOT_FOLDER, help=f"top-level folder (default '{ROOT_FOLDER}')")
     pull.set_defaults(run=cmd_pull)
+    pick = sub.add_parser("select", help="print the ids of the tests a run selects, comma-separated")
+    pick.add_argument("--tags", required=True, help="comma-separated; a test runs if it has any of them")
+    pick.add_argument("--build", choices=("beta", "production"), default="beta",
+                      help=f"a production build leaves out {BETA_ONLY} tests")
+    pick.set_defaults(run=cmd_select)
     env = sub.add_parser("env", help="copy environment variables to MobileBoost, by name")
     env.add_argument("names", nargs="+", metavar="NAME")
     env.set_defaults(run=cmd_env)

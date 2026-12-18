@@ -1,14 +1,14 @@
 ---
 id: HqhCHSFNvPSaEe0LHC5w
 title: tabs.private-anonymous
-folder: Upgrade test plan / Tabs
-tags: upgrade-plan, tabs, smoke
+folder: iOS / Tabs
+tags: tabs, upgrade, smoke
 priority: P1
 platforms: ios
 ---
 Source: Ecosia's Firefox upgrade test plan, flow `tabs.private-anonymous` in `firefox-ios/EcosiaUpgrade/test-plan/areas/tabs.md` (ecosia/ios-browser). Private tabs leave no history and don't count searches. Verified by hand in feature test beac18085efd408d88c76ad8b4949522 (2026-12-07).
 
-App: Ecosia for iOS (beta build `com.ecosia.ecosiaapp.firefox`, staging backend), English device, signed out.
+App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the backend: the production build (`com.ecosia.ecosiaapp`) searches on `www.ecosia.org`, the beta build (`com.ecosia.ecosiaapp.firefox`) on `www.ecosia-staging.xyz`. Wherever a step says "Ecosia's search domain", expect the one of the build under test.
 
 ## Start state
 Fresh install.
