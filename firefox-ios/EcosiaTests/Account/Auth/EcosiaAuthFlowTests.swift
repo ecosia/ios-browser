@@ -26,7 +26,7 @@ final class EcosiaAuthFlowTests: XCTestCase {
         InvisibleTabManager.shared.clearAllInvisibleTabs()
         tabManager = TabAutoCloseTestMockTabManager()
         DependencyHelperMock().bootstrapDependencies(injectedTabManager: tabManager)
-        browserViewController = BrowserViewController(profile: MockProfile(), tabManager: tabManager)
+        browserViewController = BrowserViewController(profile: makeProfile(), tabManager: tabManager)
         auth0Provider = WebSessionClearingAuth0Provider()
         authService = EcosiaAuthenticationService(auth0Provider: auth0Provider)
         authService.skipUserInfoFetch = true
