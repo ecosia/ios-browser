@@ -50,7 +50,7 @@ public struct WebSessionCookies: Sendable {
     }
 
     /// `EASC` is cleared before a transfer but `ESID` isn't, so only a new `ESID` value shows that the transfer signed in.
-    public func isNewSession(previousSessionId: String?) -> Bool {
+    public func isSignedIn(since previousSessionId: String?) -> Bool {
         authSession != nil || (sessionId != nil && sessionId?.value != previousSessionId)
     }
 }

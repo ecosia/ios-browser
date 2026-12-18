@@ -45,23 +45,23 @@ final class WebSessionCookiesTests: XCTestCase {
                                               makeCookie("__Http-ESID", expires: expired)]).isPresent)
     }
 
-    func testIsNewSession_withEASC_isTrueWhateverTheESID() {
+    func testIsSignedInSince_withEASC_isTrueWhateverTheESID() {
         let cookies = WebSessionCookies(in: [makeCookie("EASC"), makeCookie("__Http-ESID", value: "old")])
 
-        XCTAssertTrue(cookies.isNewSession(previousSessionId: "old"))
+        XCTAssertTrue(cookies.isSignedIn(since: "old"))
     }
 
-    func testIsNewSession_withOnlyESID_needsADifferentValue() {
+    func testIsSignedInSince_withOnlyESID_needsADifferentValue() {
         let cookies = WebSessionCookies(in: [makeCookie("__Http-ESID", value: "current")])
 
-        XCTAssertTrue(cookies.isNewSession(previousSessionId: nil))
-        XCTAssertTrue(cookies.isNewSession(previousSessionId: "old"))
-        XCTAssertFalse(cookies.isNewSession(previousSessionId: "current"))
+        XCTAssertTrue(cookies.isSignedIn(since: nil))
+        XCTAssertTrue(cookies.isSignedIn(since: "old"))
+        XCTAssertFalse(cookies.isSignedIn(since: "current"))
     }
 
-    func testIsNewSession_withoutCookies_isFalse() {
-        XCTAssertFalse(WebSessionCookies(in: []).isNewSession(previousSessionId: nil))
-        XCTAssertFalse(WebSessionCookies(in: []).isNewSession(previousSessionId: "old"))
+    func testIsSignedInSince_withoutCookies_isFalse() {
+        XCTAssertFalse(WebSessionCookies(in: []).isSignedIn(since: nil))
+        XCTAssertFalse(WebSessionCookies(in: []).isSignedIn(since: "old"))
     }
 
     private func makeCookie(_ name: String,

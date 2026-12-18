@@ -87,7 +87,7 @@ public enum Cookie: String, CaseIterable {
         case .aiFreeSearching:
             return AIFreeSearchingCookieHandler()
         case .authSession, .sessionId:
-            return AuthSessionCookieHandler(cookie: self)
+            return WebSessionCookieHandler(cookie: self)
         }
     }
 
@@ -121,7 +121,7 @@ public enum Cookie: String, CaseIterable {
         removedCookieTypes.forEach { $0.handler.removed(in: cookieStore) }
         // Posted once when both go together, so that it triggers a single check
         if !removedCookieTypes.isDisjoint(with: [.authSession, .sessionId]) {
-            NotificationCenter.default.post(name: .EcosiaAuthSessionCookieRemoved, object: nil)
+            NotificationCenter.default.post(name: .EcosiaWebSessionCookieRemoved, object: nil)
         }
         return removedCookieTypes
     }

@@ -4,7 +4,7 @@
 
 import WebKit
 
-final class AuthSessionCookieHandler: BaseCookieHandler {
+final class WebSessionCookieHandler: BaseCookieHandler {
 
     /// - Parameter cookie: The web session cookie to handle, `EASC` or `ESID`.
     init(cookie: Cookie) {

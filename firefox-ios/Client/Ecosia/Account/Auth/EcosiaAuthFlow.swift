@@ -326,7 +326,7 @@ final class EcosiaAuthFlow {
         let webSessionCookies: WebSessionCookies
 
         var hasNewWebSession: Bool {
-            webSessionCookies.isNewSession(previousSessionId: previousSessionId)
+            webSessionCookies.isSignedIn(since: previousSessionId)
         }
     }
 

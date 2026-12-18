@@ -13,11 +13,11 @@ final class FileUploadAuthCookieSyncTests: XCTestCase {
     override func setUp() {
         super.setUp()
         Cookie.resetURLProvider()
-        AuthSessionCookieHandler.clearFromSharedStorage()
+        WebSessionCookieHandler.clearFromSharedStorage()
     }
 
     override func tearDown() {
-        AuthSessionCookieHandler.clearFromSharedStorage()
+        WebSessionCookieHandler.clearFromSharedStorage()
         super.tearDown()
     }
 

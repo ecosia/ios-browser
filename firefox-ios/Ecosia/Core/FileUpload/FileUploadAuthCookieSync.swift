@@ -32,7 +32,7 @@ enum FileUploadAuthCookieSync {
         }
 
         // A copy of a cookie the web no longer has would be sent along with the live one
-        AuthSessionCookieHandler.clearFromSharedStorage()
+        WebSessionCookieHandler.clearFromSharedStorage()
         webCookies.all.forEach(HTTPCookieStorage.shared.setCookie)
         EcosiaLogger.network.info("[FileUpload] Synced web session cookies to HTTPCookieStorage: \(webCookies.state)")
         return webCookies

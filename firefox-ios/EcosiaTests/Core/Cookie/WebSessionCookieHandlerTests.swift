@@ -5,7 +5,7 @@
 import XCTest
 @testable import Ecosia
 
-final class AuthSessionCookieHandlerTests: XCTestCase {
+final class WebSessionCookieHandlerTests: XCTestCase {
 
     func testClearFromSharedStorage_removesEASCCookie() {
         // Given: an EASC cookie (copied there by a previous file upload) alongside an unrelated cookie
@@ -24,7 +24,7 @@ final class AuthSessionCookieHandlerTests: XCTestCase {
         }
 
         // When
-        AuthSessionCookieHandler.clearFromSharedStorage()
+        WebSessionCookieHandler.clearFromSharedStorage()
 
         // Then
         let remainingNames = (storage.cookies ?? []).map(\.name)
@@ -40,7 +40,7 @@ final class AuthSessionCookieHandlerTests: XCTestCase {
         defer { storage.deleteCookie(unrelated) }
 
         // When
-        AuthSessionCookieHandler.clearFromSharedStorage()
+        WebSessionCookieHandler.clearFromSharedStorage()
 
         // Then
         let remainingNames = (storage.cookies ?? []).map(\.name)
@@ -60,7 +60,7 @@ final class AuthSessionCookieHandlerTests: XCTestCase {
         }
 
         // When
-        AuthSessionCookieHandler.clearFromSharedStorage()
+        WebSessionCookieHandler.clearFromSharedStorage()
 
         // Then
         let remaining = (storage.cookies ?? []).filter { $0.name == Cookie.authSession.rawValue }
@@ -73,7 +73,7 @@ final class AuthSessionCookieHandlerTests: XCTestCase {
         storage.setCookie(easc)
         defer { storage.deleteCookie(easc) }
 
-        AuthSessionCookieHandler(cookie: .authSession).removed(in: MockHTTPCookieStore())
+        WebSessionCookieHandler(cookie: .authSession).removed(in: MockHTTPCookieStore())
 
         XCTAssertFalse((storage.cookies ?? []).contains { $0.name == Cookie.authSession.rawValue })
     }
@@ -84,7 +84,7 @@ final class AuthSessionCookieHandlerTests: XCTestCase {
         storage.setCookie(esid)
         defer { storage.deleteCookie(esid) }
 
-        AuthSessionCookieHandler(cookie: .authSession).removed(in: MockHTTPCookieStore())
+        WebSessionCookieHandler(cookie: .authSession).removed(in: MockHTTPCookieStore())
 
         XCTAssertTrue((storage.cookies ?? []).contains { $0.name == Cookie.sessionId.rawValue })
     }
@@ -93,10 +93,10 @@ final class AuthSessionCookieHandlerTests: XCTestCase {
         let storage = HTTPCookieStorage.shared
         let esid = makeCookie(name: Cookie.sessionId.rawValue, value: "session", domain: ".ecosia.org")
 
-        AuthSessionCookieHandler(cookie: .sessionId).received(esid, in: MockHTTPCookieStore())
+        WebSessionCookieHandler(cookie: .sessionId).received(esid, in: MockHTTPCookieStore())
         XCTAssertTrue((storage.cookies ?? []).contains { $0.name == Cookie.sessionId.rawValue })
 
-        AuthSessionCookieHandler.clearFromSharedStorage()
+        WebSessionCookieHandler.clearFromSharedStorage()
         XCTAssertFalse((storage.cookies ?? []).contains { $0.name == Cookie.sessionId.rawValue })
     }
 

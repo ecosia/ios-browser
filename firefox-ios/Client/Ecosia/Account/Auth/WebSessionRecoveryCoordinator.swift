@@ -159,7 +159,7 @@ final class WebSessionRecoveryCoordinator {
 
     /// Removals cover the app running; launch and foreground cover anything that happened while it wasn't.
     private func observeWebSessionTriggers() {
-        observe(.EcosiaAuthSessionCookieRemoved, trigger: .cookieRemoved)
+        observe(.EcosiaWebSessionCookieRemoved, trigger: .cookieRemoved)
         observe(UIApplication.didBecomeActiveNotification, trigger: .foreground)
         observe(.EcosiaAuthStateChanged, trigger: .launch) {
             ($0.userInfo?["actionType"] as? EcosiaAuthActionType) == .authStateLoaded

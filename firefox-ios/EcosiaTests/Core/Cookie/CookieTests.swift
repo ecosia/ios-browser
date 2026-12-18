@@ -54,7 +54,7 @@ final class CookieTests: XCTestCase {
         let easc = HTTPCookie(properties: [.name: "EASC", .domain: ".ecosia.org", .path: "/", .value: "session"])!
         let esid = HTTPCookie(properties: [.name: "__Http-ESID", .domain: ".ecosia.org", .path: "/", .value: "session", .secure: true])!
         Cookie.received([easc, esid], in: cookieStore)
-        let removalPosted = expectation(forNotification: .EcosiaAuthSessionCookieRemoved, object: nil)
+        let removalPosted = expectation(forNotification: .EcosiaWebSessionCookieRemoved, object: nil)
 
         let removed = Cookie.received([easc], in: cookieStore)
 
@@ -68,7 +68,7 @@ final class CookieTests: XCTestCase {
         let esid = HTTPCookie(properties: [.name: "__Http-ESID", .domain: ".ecosia.org", .path: "/", .value: "session", .secure: true])!
         Cookie.received([easc, esid], in: cookieStore)
         var removalCount = 0
-        let observer = NotificationCenter.default.addObserver(forName: .EcosiaAuthSessionCookieRemoved, object: nil, queue: nil) { _ in
+        let observer = NotificationCenter.default.addObserver(forName: .EcosiaWebSessionCookieRemoved, object: nil, queue: nil) { _ in
             removalCount += 1
         }
         defer { NotificationCenter.default.removeObserver(observer) }
