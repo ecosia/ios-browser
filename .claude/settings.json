@@ -23,6 +23,8 @@
     ],
     "ask": [
       "Bash(sh tuist-setup.sh *)",
+      "Bash(./tuist-setup.sh)",
+      "Bash(./tuist-setup.sh *)",
       "Bash(gh pr merge *)",
       "Bash(git push)",
       "Bash(git push *)",
