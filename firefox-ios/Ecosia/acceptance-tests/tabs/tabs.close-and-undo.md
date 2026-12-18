@@ -24,8 +24,8 @@ Fresh install, signed out.
    Hint: Toolbar tabs button (`TabToolbar.tabsButton`) → new tab (`newTabButtonTabTray`), type the address, Go; again for wikipedia.org.
    Expected: The toolbar's tab counter shows 3.
 2. Goal: Close a tab and undo it.
-   Hint: Open the tab tray and tap the article tab's close button. Tap "Undo" on the toast.
-   Expected: After closing, the tray shows two tabs and an "Undo" toast. After Undo, it shows three again, the article among them.
+   Hint: Open the tab tray and tap the article tab's close button. Tap "Undo" on the toast if one shows; otherwise reopen the article from History's "Recently Closed" list (it opens in a new tab). The new tab tray (Firefox's tabTrayUIExperiments, on by default) shows no Undo toast by design.
+   Expected: After closing, the tray shows two tabs. After restoring, it shows three again, the article among them.
 3. Goal: Swipe a tab away.
    Hint: In the tray, swipe the Wikipedia tab to the left.
    Expected: The tray shows two tabs; Wikipedia is gone.
@@ -34,7 +34,7 @@ Fresh install, signed out.
    Expected: The app shows the homepage with "Ask, search, browse…", and the toolbar's tab counter shows 1.
 
 ## Notes for automation
-- If no Undo toast appears in step 2, record it and continue: the check is that the tab can be restored, not the toast's timing.
+- If no Undo toast appears in step 2, record it, then reopen the article from History's "Recently Closed" list (it opens in a new tab): the check is that the tab can be restored, not the toast's timing.
 
 ## Guardrails
 - Cookie notices: "Reject non-essential", never "Accept all".
