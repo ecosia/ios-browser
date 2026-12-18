@@ -7,7 +7,7 @@ import Foundation
 /// POST to the AI Worker to obtain a presigned upload URL and `file_id`.
 ///
 /// The route is protected by `setAuthNoOptOut` + `requireScopes(['write:conversations'])`.
-/// Today the middleware reads the `EASC` web session cookie; Bearer token support for
+/// Today the middleware reads the web session cookies (`EASC` or `ESID`); Bearer token support for
 /// native Auth0 clients is a pending backend change (see spike branch notes).
 struct FilePresignRequest: BaseRequest {
 
@@ -23,7 +23,7 @@ struct FilePresignRequest: BaseRequest {
 
     init(
         accessToken: String,
-        authSessionCookie: HTTPCookie? = nil,
+        webSessionCookies: [HTTPCookie] = [],
         cookieStorage: HTTPCookieStorage = .shared,
         apiRoot: URL = Environment.current.urlProvider.apiRoot
     ) {
@@ -34,25 +34,25 @@ struct FilePresignRequest: BaseRequest {
         if let cookieHeader = Self.cookieHeaderValue(
             cookieStorage: cookieStorage,
             apiRoot: apiRoot,
-            authSessionCookie: authSessionCookie
+            webSessionCookies: webSessionCookies
         ) {
             headers["Cookie"] = cookieHeader
         }
         additionalHeaders = headers
     }
 
-    /// Merges cookies already stored for the API host with the explicit auth-session cookie.
+    /// Merges cookies already stored for the API host with the explicit web session cookies.
     static func cookieHeaderValue(
         cookieStorage: HTTPCookieStorage,
         apiRoot: URL,
-        authSessionCookie: HTTPCookie?
+        webSessionCookies: [HTTPCookie]
     ) -> String? {
         var cookiesByName: [String: String] = [:]
         for cookie in cookieStorage.cookies(for: apiRoot) ?? [] {
             cookiesByName[cookie.name] = cookie.value
         }
-        if let authSessionCookie {
-            cookiesByName[authSessionCookie.name] = authSessionCookie.value
+        for cookie in webSessionCookies {
+            cookiesByName[cookie.name] = cookie.value
         }
         guard !cookiesByName.isEmpty else { return nil }
         return cookiesByName

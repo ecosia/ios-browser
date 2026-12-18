@@ -542,22 +542,22 @@ final class TriggerWebSessionRetransferSetting: HiddenSetting {
     }
 }
 
-/// Shortens the web session cookie's lifetime so QA can watch expiry handling without waiting 90 days.
+/// Shortens the web session cookies' lifetime so QA can watch expiry handling without waiting 90 days.
 final class ExpireWebSessionCookieSetting: HiddenSetting {
     private static let expiryDelays: [(label: String, seconds: TimeInterval)] = [
         ("5s", 5), ("30s", 30), ("60s", 60), ("5 min", 300)
     ]
 
     override var title: NSAttributedString? {
-        return NSAttributedString(string: "Debug: Expire Web Session Cookie (EASC)", attributes: [:])
+        return NSAttributedString(string: "Debug: Expire Web Session Cookies (EASC, ESID)", attributes: [:])
     }
 
     override var status: NSAttributedString? {
-        return NSAttributedString(string: "Rewrites EASC to expire after 5s, 30s, 60s or 5 min", attributes: [:])
+        return NSAttributedString(string: "Rewrites them to expire after 5s, 30s, 60s or 5 min", attributes: [:])
     }
 
     override func onClick(_ navigationController: UINavigationController?) {
-        let picker = AlertController(title: "Expire EASC after", message: nil, preferredStyle: .alert)
+        let picker = AlertController(title: "Expire session cookies after", message: nil, preferredStyle: .alert)
         Self.expiryDelays.forEach { delay in
             picker.addAction(UIAlertAction(title: delay.label, style: .default) { _ in
                 Task { @MainActor in
@@ -572,9 +572,9 @@ final class ExpireWebSessionCookieSetting: HiddenSetting {
     @MainActor
     private static func expire(after delay: (label: String, seconds: TimeInterval),
                                from navigationController: UINavigationController?) async {
-        let didRewrite = await rewriteAuthSessionCookie(expiringIn: delay.seconds)
+        let didRewrite = await expireWebSessionCookies(after: delay.seconds)
         let alert = AlertController(
-            title: didRewrite ? "EASC Expires in \(delay.label) ✅" : "No EASC Cookie",
+            title: didRewrite ? "Session Cookies Expire in \(delay.label) ✅" : "No Session Cookie",
             message: didRewrite
                 ? "Background the app until it expires, or kill and reopen it."
                 : "Log in first so the web session exists.",
@@ -589,38 +589,32 @@ final class ExpireWebSessionCookieSetting: HiddenSetting {
         }
     }
 
-    private static func rewriteAuthSessionCookie(expiringIn delay: TimeInterval) async -> Bool {
-        let cookieStore: CookieStoreProtocol = WKWebsiteDataStore.default().httpCookieStore
-        guard let authSessionCookie = Cookie.authSessionCookie(in: await cookieStore.allCookies()),
-              var properties = authSessionCookie.properties else {
-            return false
+    private static func expireWebSessionCookies(after delay: TimeInterval) async -> Bool {
+        await WebSessionCookies.rewriteCurrent { properties in
+            // Max-Age takes precedence over Expires, so it has to go for the new expiry to apply
+            properties.removeValue(forKey: .maximumAge)
+            properties[.expires] = Date().addingTimeInterval(delay)
         }
-        // Max-Age takes precedence over Expires, so it has to go for the new expiry to apply
-        properties.removeValue(forKey: .maximumAge)
-        properties[.expires] = Date().addingTimeInterval(delay)
-        guard let shortLivedCookie = HTTPCookie(properties: properties) else { return false }
-        await cookieStore.setCookie(shortLivedCookie)
-        return true
     }
 }
 
-/// Makes the web find the session invalid on the next Ecosia page load, so it deletes `EASC` the way it does for a dead session.
+/// Makes the web find the session invalid on the next Ecosia page load, so it deletes the cookies the way it does for a dead session.
 final class CorruptWebSessionCookieSetting: HiddenSetting {
     override var title: NSAttributedString? {
-        return NSAttributedString(string: "Debug: Corrupt Web Session Cookie (EASC)", attributes: [:])
+        return NSAttributedString(string: "Debug: Corrupt Web Session Cookies (EASC, ESID)", attributes: [:])
     }
 
     override var status: NSAttributedString? {
-        return NSAttributedString(string: "Opening AI chat makes the web delete EASC", attributes: [:])
+        return NSAttributedString(string: "Opening AI chat makes the web delete them", attributes: [:])
     }
 
     override func onClick(_ navigationController: UINavigationController?) {
         Task { @MainActor in
-            let didCorrupt = await Self.corruptAuthSessionCookie()
+            let didCorrupt = await WebSessionCookies.rewriteCurrent { $0[.value] = "corrupted" }
             let alert = AlertController(
-                title: didCorrupt ? "EASC Corrupted ✅" : "No EASC Cookie",
+                title: didCorrupt ? "Session Cookies Corrupted ✅" : "No Session Cookie",
                 message: didCorrupt
-                    ? "Open AI chat: the web deletes the corrupted cookie and the web session is restored."
+                    ? "Open AI chat: the web deletes the corrupted cookies and the web session is restored."
                     : "Log in first so the web session exists.",
                 preferredStyle: .alert
             )
@@ -633,17 +627,22 @@ final class CorruptWebSessionCookieSetting: HiddenSetting {
             }
         }
     }
+}
 
-    private static func corruptAuthSessionCookie() async -> Bool {
+private extension WebSessionCookies {
+    /// Returns whether there was a web session cookie to rewrite.
+    @MainActor
+    static func rewriteCurrent(_ transform: (inout [HTTPCookiePropertyKey: Any]) -> Void) async -> Bool {
         let cookieStore: CookieStoreProtocol = WKWebsiteDataStore.default().httpCookieStore
-        guard let authSessionCookie = Cookie.authSessionCookie(in: await cookieStore.allCookies()),
-              var properties = authSessionCookie.properties else {
-            return false
+        var didRewrite = false
+        for cookie in await current().all {
+            guard var properties = cookie.properties else { continue }
+            transform(&properties)
+            guard let rewrittenCookie = HTTPCookie(properties: properties) else { continue }
+            await cookieStore.setCookie(rewrittenCookie)
+            didRewrite = true
         }
-        properties[.value] = "corrupted"
-        guard let corruptedCookie = HTTPCookie(properties: properties) else { return false }
-        await cookieStore.setCookie(corruptedCookie)
-        return true
+        return didRewrite
     }
 }
 

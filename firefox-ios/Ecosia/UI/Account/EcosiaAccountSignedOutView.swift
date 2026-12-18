@@ -202,6 +202,7 @@ struct EcosiaAccountSignedOutView_Previews: PreviewProvider {
         EcosiaAccountSignedOutView(
             viewModel: EcosiaAccountImpactViewModel(
                 onLogin: {},
+                onLogout: {},
                 onDismiss: {}
             ),
             windowUUID: .XCTestDefaultUUID,

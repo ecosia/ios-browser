@@ -45,14 +45,17 @@ final class WallpaperPickerViewModel: ObservableObject {
     @Published private(set) var failedImageID: String?
 
     let windowUUID: WindowUUID
+    private let analyticsLabel: Analytics.Label.WallpaperPicker
     private let manager: EcosiaWallpaperManager
     private let dispatchStore: DispatchStore
     private var cancellables: Set<AnyCancellable> = []
 
     init(windowUUID: WindowUUID,
+         analyticsLabel: Analytics.Label.WallpaperPicker,
          manager: EcosiaWallpaperManager = .shared,
          dispatchStore: DispatchStore = store) {
         self.windowUUID = windowUUID
+        self.analyticsLabel = analyticsLabel
         self.manager = manager
         self.dispatchStore = dispatchStore
         currentWallpaperID = manager.currentWallpaperID
@@ -159,12 +162,16 @@ final class WallpaperPickerViewModel: ObservableObject {
     }
 
     private func select(_ image: WallpaperManifestImage) {
+        let changesWallpaper = image.id != currentWallpaperID
         downloadingImageID = image.id
         failedImageID = nil
         Task {
             do {
                 try await manager.select(image)
                 refreshHomepage()
+                if changesWallpaper {
+                    Analytics.shared.ntpWallpaperChanged(to: image.id, via: analyticsLabel)
+                }
             } catch is CancellationError {
                 // A later selection replaced this one and owns the spinner, even when it picked the same photo.
                 return
@@ -179,11 +186,15 @@ final class WallpaperPickerViewModel: ObservableObject {
     }
 
     private func selectSolid() {
+        let changesWallpaper = currentWallpaperID != EcosiaSolidWallpaper.ID
         downloadingImageID = nil
         failedImageID = nil
         do {
             try manager.selectSolid()
             refreshHomepage()
+            if changesWallpaper {
+                Analytics.shared.ntpWallpaperChanged(to: EcosiaSolidWallpaper.ID, via: analyticsLabel)
+            }
         } catch {
             EcosiaLogger.error("Solid wallpaper selection failed: \(error.localizedDescription)")
         }

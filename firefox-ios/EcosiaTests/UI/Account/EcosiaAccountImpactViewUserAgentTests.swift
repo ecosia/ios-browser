@@ -15,7 +15,7 @@ final class EcosiaAccountImpactViewUserAgentTests: XCTestCase {
 
         // When
         let view = EcosiaAccountImpactView(
-            viewModel: EcosiaAccountImpactViewModel(onLogin: {}, onDismiss: {}),
+            viewModel: EcosiaAccountImpactViewModel(onLogin: {}, onLogout: {}, onDismiss: {}),
             windowUUID: .XCTestDefaultUUID,
             webViewUserAgent: expectedUserAgent
         )

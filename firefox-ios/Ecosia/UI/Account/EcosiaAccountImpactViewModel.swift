@@ -15,6 +15,7 @@ public class EcosiaAccountImpactViewModel: ObservableObject {
 
     // MARK: - Private Properties
     private let onLoginAction: () -> Void
+    private let onLogoutAction: () -> Void
     private let onDismissAction: () -> Void
     private let authStateProvider: EcosiaAuthUIStateProvider
     private var cancellables = Set<AnyCancellable>()
@@ -22,9 +23,11 @@ public class EcosiaAccountImpactViewModel: ObservableObject {
     // MARK: - Initialization
     public init(
         onLogin: @escaping () -> Void,
+        onLogout: @escaping () -> Void,
         onDismiss: @escaping () -> Void
     ) {
         self.onLoginAction = onLogin
+        self.onLogoutAction = onLogout
         self.onDismissAction = onDismiss
         self.authStateProvider = EcosiaAuthUIStateProvider.shared
 
@@ -92,13 +95,9 @@ public class EcosiaAccountImpactViewModel: ObservableObject {
         Analytics.shared.accountImpactCardCtaClicked()
     }
 
-    /// Handles the logout action by delegating to Auth.shared
-    public func handleLogout() async {
-        do {
-            try await EcosiaAuthenticationService.shared.logout()
-        } catch {
-            EcosiaLogger.auth.error("Failed to logout: \(error)")
-        }
+    /// Handles the logout action
+    public func handleLogout() {
+        onLogoutAction()
     }
 }
 

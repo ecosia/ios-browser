@@ -19,6 +19,6 @@ extension Notification.Name {
     /// UserInfo contains `hasOptedOutOfChatThreads`.
     public static let EcosiaChatThreadsOptOutDidChange = Notification.Name("EcosiaChatThreadsOptOutDidChange")
 
-    /// Posted on the main queue when the web session cookie (`EASC`) disappears from the web view cookie store, including when it expires
-    public static let EcosiaAuthSessionCookieRemoved = Notification.Name("EcosiaAuthSessionCookieRemoved")
+    /// Posted on the main queue when a web session cookie (`EASC` or `ESID`) disappears from the web view cookie store, including when it expires
+    public static let EcosiaWebSessionCookieRemoved = Notification.Name("EcosiaWebSessionCookieRemoved")
 }

@@ -53,6 +53,22 @@ final class HomePageSettingViewControllerEcosiaTests: XCTestCase {
         XCTAssertTrue(identifiers.contains(A11y.always))
     }
 
+    func testGenerateSettings_firstSectionIsWallpaperOnly() throws {
+        let sections = createSubject().generateSettings()
+
+        let wallpaperSection = try XCTUnwrap(sections.first)
+        XCTAssertNil(wallpaperSection.title)
+        XCTAssertEqual(wallpaperSection.children.count, 1)
+        XCTAssertTrue(wallpaperSection.children.first is WallpaperSetting)
+    }
+
+    func testGenerateSettings_wallpaperSettingReportsTheCustomisationPanel() throws {
+        let sections = createSubject().generateSettings()
+
+        let wallpaperSetting = try XCTUnwrap(sections.first?.children.first as? WallpaperSetting)
+        XCTAssertEqual(wallpaperSetting.analyticsLabel, .customisationPanel)
+    }
+
     // MARK: - Helpers
 
     private func createSubject() -> HomePageSettingViewController {

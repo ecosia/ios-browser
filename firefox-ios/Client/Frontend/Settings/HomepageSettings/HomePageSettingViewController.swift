@@ -76,7 +76,11 @@ final class HomePageSettingViewController: SettingsTableViewController,
         let customizeHomePageSection = customizeHomeSettingSection()
         return [startAtHomeSection, customizeFirefoxHomeSection, customizeHomePageSection]
          */
-        return [startAtHomeSection, customizeFirefoxHomeSection]
+        // Ecosia: The wallpaper entry leads the screen, on its own (MOB-5448)
+        let wallpaperSection = SettingSection(children: [
+            WallpaperSetting(settings: self, analyticsLabel: .customisationPanel, showsIcon: true)
+        ])
+        return [wallpaperSection, startAtHomeSection, customizeFirefoxHomeSection]
     }
 
     private func customizeHomeSettingSection() -> SettingSection {

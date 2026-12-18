@@ -14,7 +14,11 @@ public protocol CrashManager: Sendable {
     func send(message: String,
               category: LoggerCategory,
               level: LoggerLevel,
+              /* Ecosia: added tags param below
               extraEvents: [String: String]?)
+              */
+              extraEvents: [String: String]?,
+              tags: [String: String]?)
 }
 
 /**
@@ -244,7 +248,11 @@ public final class DefaultCrashManager: CrashManager, @unchecked Sendable {
     public func send(message: String,
                      category: LoggerCategory,
                      level: LoggerLevel,
+                     /* Ecosia: added tags param below
                      extraEvents: [String: String]?) {
+                     */
+                     extraEvents: [String: String]?,
+                     tags: [String: String]? = nil) {
         enabledLock.lock()
         defer { enabledLock.unlock() }
         guard enabled else { return }
@@ -260,6 +268,11 @@ public final class DefaultCrashManager: CrashManager, @unchecked Sendable {
                               category: category,
                               level: level,
                               extra: extraEvents)
+        // Ecosia: Tagged events keep what varies out of the message, so group them by message and not by stack trace.
+        if let tags {
+            event.tags?.merge(tags) { current, _ in current }
+            event.fingerprint = [message]
+        }
         captureEvent(event: event)
     }
 
@@ -276,6 +289,10 @@ public final class DefaultCrashManager: CrashManager, @unchecked Sendable {
             // forwarded to Sentry, making category unsearchable in the issue list. Forward it.
             if let tags = event.tags {
                 scope.setTags(tags)
+            }
+            // Ecosia: Forward the grouping set in `send`.
+            if let fingerprint = event.fingerprint {
+                scope.setFingerprint(fingerprint)
             }
         })
     }

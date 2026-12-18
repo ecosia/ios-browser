@@ -330,6 +330,7 @@ extension String {
 
         // Wallpapers
         case wallpaper = "Wallpaper"
+        case wallpaperSettingSubtitle = "Browse images from our tree planting projects"
         case wallpaperSolid = "Solid"
         case wallpaperLoadErrorTitle = "Unable to load image"
         case wallpaperLoadErrorMessage = "We couldn't load the background images. Check your connection and try again."

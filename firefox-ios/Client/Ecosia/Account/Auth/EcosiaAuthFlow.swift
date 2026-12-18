@@ -159,12 +159,11 @@ final class EcosiaAuthFlow {
         // A logout while the tab loaded would otherwise leave the web signed in on its own
         guard isStillLoggedIn else {
             EcosiaLogger.auth.info("Web session re-transfer abandoned: logged out while it ran")
-            try? await authService.auth0Provider.clearSession()
+            await signOutOfWeb()
             return .loggedOut
         }
 
-        let hasWebSession = await hasAuthSessionCookie()
-        if hasWebSession, tabResult.landedOnSuccess || tabResult.timedOut {
+        if tabResult.hasNewWebSession, tabResult.landedOnSuccess || tabResult.timedOut {
             EcosiaLogger.auth.info("Silent web session re-transfer completed")
             return .retransferred
         }
@@ -177,7 +176,7 @@ final class EcosiaAuthFlow {
 
         // A failure page is already reported by InvisibleTabSession
         if tabResult.landedOnSuccess {
-            EcosiaLogger.auth.sentry("Silent web session re-transfer landed without a web session")
+            reportMissingWebSession(after: tabResult)
         } else {
             EcosiaLogger.auth.error("Silent web session re-transfer failed")
         }
@@ -240,7 +239,9 @@ final class EcosiaAuthFlow {
                 )
 
                 // Step 3: Session cleanup and invisible tab flow
-                try await performSessionCleanup(onFlowCompleted: onFlowCompleted)
+                let success = await signOutOfWeb()
+                EcosiaLogger.auth.info("Ecosia logout flow completed: \(success)")
+                onFlowCompleted?(success)
 
             case .webSessionRetransfer:
                 throw AuthError.authFlowConfigurationError("Web session re-transfer runs through startWebSessionRetransfer()")
@@ -279,7 +280,8 @@ final class EcosiaAuthFlow {
         }
 
         EcosiaLogger.auth.info("Performing native Auth0 logout")
-        try await authService.logout()
+        // The web session has to outlive this for the web sign-out to end it on the server
+        try await authService.logout(triggerWebLogout: false)
         EcosiaLogger.auth.info("Native Auth0 logout completed")
     }
 
@@ -303,7 +305,12 @@ final class EcosiaAuthFlow {
         EcosiaLogger.session.info("Retrieving session transfer token for SSO")
         await authService.getSessionTransferToken(trigger: "\(type)-transfer")
 
-        let success = try await runSessionTransferTab(in: browserViewController).landedOnSuccess
+        let tabResult = try await runSessionTransferTab(in: browserViewController)
+        let landedWithoutWebSession = tabResult.landedOnSuccess && !tabResult.timedOut && !tabResult.hasNewWebSession
+        if landedWithoutWebSession {
+            reportMissingWebSession(after: tabResult)
+        }
+        let success = tabResult.landedOnSuccess && !landedWithoutWebSession
         EcosiaLogger.auth.info("Ecosia auth flow completed: \(success)")
         if !success {
             await logOutNativelyAfterFailedSessionTransfer()
@@ -315,6 +322,12 @@ final class EcosiaAuthFlow {
         let landedOnSuccess: Bool
         let timedOut: Bool
         let wasStillLoading: Bool
+        let previousSessionId: String?
+        let webSessionCookies: WebSessionCookies
+
+        var hasNewWebSession: Bool {
+            webSessionCookies.isSignedIn(since: previousSessionId)
+        }
     }
 
     /// Installs the transfer cookie and waits for the invisible tab to land or time out.
@@ -327,6 +340,7 @@ final class EcosiaAuthFlow {
 
         // The web reuses a still-valid session on sign-in, keeping its original 90-day lifetime
         await clearAuthSessionCookies()
+        let previousSessionId = await WebSessionCookies.current().sessionId?.value
         await InvisibleTabSession.installSessionCookie(from: authService)
 
         EcosiaLogger.invisibleTabs.info("Creating invisible tab session for \(type)")
@@ -343,15 +357,19 @@ final class EcosiaAuthFlow {
             session.startMonitoring { [weak self] success in
                 Task { @MainActor in
                     self?.activeSession = nil
+                    let webSessionCookies = await WebSessionCookies.current()
                     continuation.resume(returning: SessionTransferTabResult(landedOnSuccess: success,
                                                                             timedOut: !session.didLand,
-                                                                            wasStillLoading: session.isLoading))
+                                                                            wasStillLoading: session.isLoading,
+                                                                            previousSessionId: previousSessionId,
+                                                                            webSessionCookies: webSessionCookies))
                 }
             }
         }
     }
 
-    /// There can be more than one, e.g. on another path or a subdomain, and any left behind would be sent along
+    /// There can be more than one `EASC`, e.g. on another path or a subdomain, and any left behind would be sent along.
+    /// `ESID` stays: the web sign-in ends its server session, which deleting it here would leave behind.
     private func clearAuthSessionCookies() async {
         let cookieStore = WKWebsiteDataStore.default().httpCookieStore
         let domain = EcosiaEnvironment.current.urlProvider.domain
@@ -370,58 +388,77 @@ final class EcosiaAuthFlow {
     }
 
     /// A transfer can land on a page that looks fine without the web having set a session.
-    private func hasAuthSessionCookie() async -> Bool {
-        let cookieStore: CookieStoreProtocol = WKWebsiteDataStore.default().httpCookieStore
-        let cookies = await cookieStore.allCookies()
-        return Cookie.authSessionCookie(in: cookies) != nil
+    private func reportMissingWebSession(after tabResult: SessionTransferTabResult) {
+        let message = tabResult.webSessionCookies.sessionId == nil
+            ? "Session transfer landed without a web session"
+            : "Session transfer left the previous ESID value"
+        EcosiaLogger.auth.sentry(message, tags: [WebSessionCookies.sentryTag: tabResult.webSessionCookies.state,
+                                                 "flow": "\(type)"])
     }
 
     /// A failed session transfer means the web session was never actually authenticated,
     /// so clear native credentials too instead of leaving native "logged in" with no working web session.
-    /// `triggerWebLogout: false` since the web side already failed to authenticate; nothing there to log out of.
+    /// A transfer doesn't remove the previous `ESID`, so the web can still be signed in with it.
     private func logOutNativelyAfterFailedSessionTransfer() async {
         do {
             try await authService.logout(triggerWebLogout: false)
         } catch {
             EcosiaLogger.auth.error("Native-only logout after failed session transfer also failed: \(error)")
+            return
+        }
+        if await WebSessionCookies.current().isPresent {
+            await signOutOfWeb()
         }
     }
 
-    private func performSessionCleanup(onFlowCompleted: ((Bool) -> Void)?) async throws {
+    /// Ends the web session on the server, then removes what it left on the device. Call it once logged out natively.
+    @discardableResult
+    private func signOutOfWeb() async -> Bool {
+        let success = await runWebSignOutTab()
 
-        guard let browserViewController = browserViewController else {
-            throw AuthError.authFlowConfigurationError("BrowserViewController not available")
+        // A login completed meanwhile owns the cookies now
+        guard !authService.isLoggedIn else { return success }
+
+        let remainingCookies = await WebSessionCookies.current()
+        if remainingCookies.isPresent {
+            EcosiaLogger.auth.sentry("Web sign-out failed, deleting the web session locally",
+                                     tags: [WebSessionCookies.sentryTag: remainingCookies.state,
+                                            "flow": "\(type)"])
         }
+        // Also removes Auth0's own session, which the next sign-in could otherwise reuse
+        try? await authService.auth0Provider.clearSession()
+        return success
+    }
 
-        // Get logout URL
-        // Debug hook: loads /accounts/error directly instead of the real sign-up URL.
+    private func runWebSignOutTab() async -> Bool {
+        guard let browserViewController else { return false }
+
+        // Debug hook: loads /accounts/error directly instead of the real sign-out URL.
         logIfSimulatingSessionTransferFailure()
         let logoutURL = SimulateSessionTransferFailureSetting.isEnabled
             ? SimulateSessionTransferFailureSetting.forcedErrorPageURL
             : EcosiaEnvironment.current.urlProvider.logoutURL
 
-        // Create invisible tab session for logout (must be on main thread for UI operations)
         EcosiaLogger.invisibleTabs.info("Creating invisible tab session for logout")
-        let session = try await MainActor.run {
-            try InvisibleTabSession(
-                url: logoutURL,
-                browserViewController: browserViewController,
-                timeout: 10.0
-            )
+        let session: InvisibleTabSession
+        do {
+            // The native logout's own state change can arrive late and would close the tab before the web signed out
+            session = try InvisibleTabSession(url: logoutURL,
+                                              browserViewController: browserViewController,
+                                              timeout: 10.0,
+                                              closesOnAuthStateChange: false)
+        } catch {
+            EcosiaLogger.auth.error("Could not start the web sign-out tab: \(error)")
+            return false
         }
 
         // Retain session until completion
         activeSession = session
 
-        // Wait for session completion (startMonitoring is main-actor isolated)
-        await withCheckedContinuation { continuation in
-            Task { @MainActor in
-                session.startMonitoring { [weak self] success in
-                    self?.activeSession = nil // Release session
-                    EcosiaLogger.auth.info("Ecosia logout flow completed: \(success)")
-                    onFlowCompleted?(success)
-                    continuation.resume()
-                }
+        return await withCheckedContinuation { continuation in
+            session.startMonitoring { [weak self] success in
+                self?.activeSession = nil
+                continuation.resume(returning: success)
             }
         }
     }

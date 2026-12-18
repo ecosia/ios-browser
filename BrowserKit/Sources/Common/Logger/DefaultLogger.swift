@@ -72,7 +72,28 @@ public struct DefaultLogger: Logger {
         crashManager.send(message: message,
                           category: category,
                           level: level,
+                          /* Ecosia: added tags arg below
                           extraEvents: extraEvents)
+                          */
+                          extraEvents: extraEvents,
+                          tags: nil)
+    }
+
+    // Ecosia: `Logger.log` can't carry tags, which Sentry can search and alert on.
+    public func logToSentry(_ message: String,
+                            category: LoggerCategory,
+                            tags: [String: String],
+                            extra: [String: String]? = nil,
+                            file: String = #filePath,
+                            function: String = #function,
+                            line: Int = #line) {
+        let details = reduce(extraEvents: tags.merging(extra ?? [:]) { tag, _ in tag })
+        logger.error("\(message) - \(details)", file: file, function: function, line: line, context: category)
+        crashManager.send(message: message,
+                          category: category,
+                          level: .fatal,
+                          extraEvents: extra,
+                          tags: tags)
     }
 
     public func copyLogsToDocuments() {

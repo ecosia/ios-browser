@@ -833,14 +833,14 @@ final class HomepageViewController: UIViewController,
             }
         case .topSite(let site, let textColor):
             return configuredCell(cellType: TopSiteCell.self, at: indexPath) { cell in
-                // Ecosia: Enable glass style before configure() so adjustBlur runs with the flag set.
-                cell.ecosiaGlassStyleEnabled = true
+                // Ecosia: Set the NTP tile style before configure() so adjustBlur runs with it.
+                applyEcosiaNTPTileStyle(to: cell)
                 cell.configure(site, position: indexPath.row, theme: currentTheme, textColor: textColor)
             }
         case .addShortcutTile(let textColor):
             return configuredCell(cellType: TopSiteCell.self, at: indexPath) { cell in
                 // Ecosia: Same glass treatment as the surrounding shortcut tiles.
-                cell.ecosiaGlassStyleEnabled = true
+                applyEcosiaNTPTileStyle(to: cell)
                 cell.configureAddShortcutTile(theme: currentTheme, textColor: textColor)
             }
         case .topSiteEmpty:

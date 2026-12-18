@@ -62,6 +62,14 @@
       "localesThemes": "en, light only"
     },
     {
+      "area": "Impact cell (solid background)",
+      "sources": [
+        "firefox-ios/Client/Ecosia/UI/NTP/Impact/**"
+      ],
+      "snapshotTest": "HomepageComponentTests.testNTPImpactCell_onSolidBackground",
+      "localesThemes": "en, light + dark"
+    },
+    {
       "area": "NTP search bar",
       "sources": [
         "firefox-ios/Client/Ecosia/UI/NTP/SearchBar/**"

@@ -244,6 +244,13 @@ open class Analytics {
             .label(label.rawValue))
     }
 
+    public func ntpWallpaperChanged(to wallpaperID: String, via label: Label.WallpaperPicker) {
+        track(Structured(category: Category.ntp.rawValue,
+                         action: Action.wallpaperChanged.rawValue)
+            .label(label.rawValue)
+            .property(wallpaperID))
+    }
+
     public func ntpTopSite(_ action: Action.TopSite, property: Property.TopSite, position: NSNumber? = nil) {
         track(Structured(category: Category.ntp.rawValue,
                          action: action.rawValue)

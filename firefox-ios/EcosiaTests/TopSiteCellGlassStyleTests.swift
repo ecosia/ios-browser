@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Common
+import Ecosia
 import SiteImageView
 import Storage
 import UIKit
@@ -42,6 +43,30 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
         let faviconIndex = try XCTUnwrap(container.subviews.firstIndex { $0 is FaviconImageView })
         XCTAssertLessThan(blurIndex, tintIndex)
         XCTAssertLessThan(tintIndex, faviconIndex)
+    }
+
+    // MARK: - Solid background
+
+    func testSolidTile_lightTheme_isElevatedWithoutGlass() throws {
+        let cell = makeCell(appearance: .themed, theme: LightTheme())
+
+        try assertSolidTile(in: cell, theme: LightTheme())
+    }
+
+    func testSolidTile_darkTheme_isElevatedWithoutGlass() throws {
+        let cell = makeCell(appearance: .themed, theme: DarkTheme())
+
+        try assertSolidTile(in: cell, theme: DarkTheme())
+    }
+
+    func testGlassToSolid_removesBlurTintAndBorder() throws {
+        let cell = makeCell(appearance: .wallpaper, theme: LightTheme())
+
+        cell.ecosiaGlassAppearance = .themed
+        cell.configure(makeTopSite(), position: 0, theme: LightTheme(), textColor: nil)
+        cell.layoutIfNeeded()
+
+        try assertSolidTile(in: cell, theme: LightTheme())
     }
 
     // MARK: - Tablet layout
@@ -99,6 +124,29 @@ final class TopSiteCellGlassStyleTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    private func makeCell(appearance: NTPGlassAppearance, theme: Theme) -> TopSiteCell {
+        let cell = TopSiteCell(frame: CGRect(origin: .zero, size: TopSiteCell.UX.imageBackgroundSize))
+        cell.ecosiaGlassStyleEnabled = true
+        cell.ecosiaGlassAppearance = appearance
+        cell.configure(makeTopSite(), position: 0, theme: theme, textColor: nil)
+        cell.layoutIfNeeded()
+        return cell
+    }
+
+    private func assertSolidTile(
+        in cell: TopSiteCell,
+        theme: Theme,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let favicon = try XCTUnwrap(cell.contentView.allSubviews.first { $0 is FaviconImageView }, file: file, line: line)
+        let tile = try XCTUnwrap(favicon.superview, file: file, line: line)
+        XCTAssertFalse(tile.subviews.contains { $0 is UIVisualEffectView }, file: file, line: line)
+        XCTAssertNil(cell.viewWithTag(TopSiteCell.EcosiaUX.glassTintTag), file: file, line: line)
+        XCTAssertEqual(tile.layer.borderWidth, 0, file: file, line: line)
+        XCTAssertEqual(tile.backgroundColor, theme.colors.ecosia.backgroundElevation1, file: file, line: line)
+    }
 
     private var phoneFaviconSize: CGSize {
         let side = TopSiteCell.UX.imageBackgroundSize.width - 2 * TopSiteCell.EcosiaUX.glassIconInset

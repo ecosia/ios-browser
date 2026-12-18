@@ -67,7 +67,8 @@ extension HomepageViewController {
                 items: showRows ? viewModel.impactItems : [],
                 title: title,
                 delegate: ecosiaAdapter?.impactDelegate,
-                theme: themeManager.getCurrentTheme(for: windowUUID)
+                theme: themeManager.getCurrentTheme(for: windowUUID),
+                glassAppearance: ecosiaNTPGlassAppearance
             )
             viewModel.registerCell(impactCell, forSectionIndex: sectionIndex)
         }
