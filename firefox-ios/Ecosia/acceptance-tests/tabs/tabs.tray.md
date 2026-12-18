@@ -2,7 +2,7 @@
 id: nixR7c0QNV5BT2h5B8Dr
 title: tabs.tray
 folder: iOS / Tabs
-tags: tabs, upgrade, chc
+tags: tabs, upgrade, chc, smoke
 priority: P1
 platforms: ios
 ---
