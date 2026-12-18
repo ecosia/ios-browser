@@ -14,6 +14,11 @@ final class WallpaperManifestTests: XCTestCase {
         manifest = try WallpaperFixtures.mockManifest
     }
 
+    override func tearDown() {
+        manifest = WallpaperManifest(items: [])
+        super.tearDown()
+    }
+
     private func item(_ path: String...) -> WallpaperManifestItem? {
         item(at: path)
     }
@@ -79,6 +84,63 @@ final class WallpaperManifestTests: XCTestCase {
         let manifest = try JSONDecoder().decode(WallpaperManifest.self, from: Data(json.utf8))
 
         XCTAssertEqual(manifest.items.map(\.id), ["kept"])
+    }
+
+    func test_decode_skipsImagesWhoseIDContainsASlash() throws {
+        let ids = try decodedImageIDs(["kenya", "../kenya", "kenya/..", "a/b", "/"])
+
+        XCTAssertEqual(ids, ["kenya"])
+    }
+
+    func test_decode_skipsImagesWhoseIDIsNotAFolderName() throws {
+        let ids = try decodedImageIDs(["kenya", ".", "..", ""])
+
+        XCTAssertEqual(ids, ["kenya"])
+    }
+
+    func test_decode_skipsImagesWhoseIDIsAFirefoxWallpaperFolderOrID() throws {
+        let ids = try decodedImageIDs(["kenya", "thumbnails", "metadata", "fxDefault", "ecosia-default"])
+
+        XCTAssertEqual(ids, ["kenya"])
+    }
+
+    func test_decode_keepsImagesWhoseIDOnlyResemblesAReservedOne() throws {
+        let resembling = ["thumbnail", "my-thumbnails", "metadata-2", "fxdefault", "ecosia-default-2", "...", ".hidden", "Ken_ya 2"]
+
+        let ids = try decodedImageIDs(resembling)
+
+        XCTAssertEqual(ids, resembling)
+    }
+
+    func test_decode_skipsImagesWhoseIDContainsAPartFirefoxRemovesFromFolderNames() throws {
+        let ids = try decodedImageIDs(["kenya", ".._portrait", "kenya_portrait", "kenya_landscape", "_iPad", "kenya_iPhone_portrait"])
+
+        XCTAssertEqual(ids, ["kenya"])
+    }
+
+    func test_decode_keepsImagesWhoseIDOnlyResemblesAPartFirefoxRemoves() throws {
+        let resembling = ["portrait", "kenya-portrait", "kenya_Portrait", "kenya_ipad", "kenya_thumbnail"]
+
+        let ids = try decodedImageIDs(resembling)
+
+        XCTAssertEqual(ids, resembling)
+    }
+
+    func test_decode_skipsImagesWithAnUnusableIDInsideFolders() throws {
+        let images = ["kenya", "thumbnails", "../kenya"].map(imageJSON(id:)).joined(separator: ",")
+        let json = #"{"items": [{"type": "folder", "id": "africa", "title": "t", "items": ["# + images + "]}]}"
+
+        let manifest = try JSONDecoder().decode(WallpaperManifest.self, from: Data(json.utf8))
+
+        XCTAssertEqual(manifest.items.images.map(\.id), ["kenya"])
+    }
+
+    func test_decode_keepsFoldersWhateverTheirID() throws {
+        let json = #"{"items": [{"type": "folder", "id": "../africa_portrait", "title": "t", "items": ["# + imageJSON(id: "kenya") + "]}]}"
+
+        let manifest = try JSONDecoder().decode(WallpaperManifest.self, from: Data(json.utf8))
+
+        XCTAssertEqual(manifest.items.images.map(\.id), ["kenya"])
     }
 
     func test_decode_readsTheLogoTextColor() {
@@ -221,6 +283,16 @@ final class WallpaperManifestTests: XCTestCase {
 private func decodeImage(_ fields: String) throws -> WallpaperManifestImage? {
     let json = #"{"items": [{"type": "image", "id": "kenya", "title": "kenya", "thumbnail": "t.webp", "# + fields + "}]}"
     return try JSONDecoder().decode(WallpaperManifest.self, from: Data(json.utf8)).items.images.first
+}
+
+/// Decodes top-level images with the given IDs and returns the IDs the manifest kept.
+private func decodedImageIDs(_ ids: [String]) throws -> [String] {
+    let json = #"{"items": ["# + ids.map(imageJSON(id:)).joined(separator: ",") + "]}"
+    return try JSONDecoder().decode(WallpaperManifest.self, from: Data(json.utf8)).items.map(\.id)
+}
+
+private func imageJSON(id: String) -> String {
+    #"{"type": "image", "id": "\#(id)", "title": "t", "thumbnail": "t.webp", "phone": {"portrait": "p.webp"}}"#
 }
 
 private extension WallpaperManifestItem {

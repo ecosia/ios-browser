@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+// Ecosia: Ecosia framework for the bundled wallpaper images.
+import Ecosia
 import Foundation
 import Shared
 
@@ -96,7 +98,10 @@ struct Wallpaper: Equatable {
     }
 
     var hasImage: Bool {
+        /* Ecosia: Solid is stored under its own ID but shows no image
         type != .none
+         */
+        type != .none && id != EcosiaSolidWallpaper.ID
     }
 
     var needsToFetchResources: Bool {
@@ -128,9 +133,9 @@ struct Wallpaper: Equatable {
         // If it's a default (empty) wallpaper
         guard type == .other else { return nil }
 
-        // Ecosia: Check for bundled asset first (offline-first approach)
+        // Ecosia: Check for bundled asset first (offline-first approach), loaded from the Ecosia framework where it lives
         if let assetName = bundledAssetName {
-            if let bundledImage = UIImage(named: assetName) {
+            if let bundledImage = UIImage.ecosia(named: assetName) {
                 // For thumbnails, return a scaled-down version of the bundled image
                 if imageType == .thumbnail {
                     let targetSize = CGSize(width: 200, height: 200)

@@ -108,8 +108,11 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
             imageView.image = info.image
             imageContainer.isHidden = info.image == nil
             imageView.accessibilityIdentifier = info.imageAccessibilityIdentifier
-            setTitle(info.title)
+            setTitle(info.title())
             subtitleLabel.text = info.subtitle
+            // The row starts at zero until the counter loads, so VoiceOver must follow every value.
+            labelsStack.accessibilityLabel = info.accessibilityLabel()
+            labelsStack.accessibilityIdentifier = info.accessibilityIdentifier
         }
     }
 
@@ -162,7 +165,7 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
         labelsStack.addArrangedSubview(subtitleLabel)
         labelsStack.isAccessibilityElement = true
         labelsStack.shouldGroupAccessibilityChildren = true
-        labelsStack.accessibilityLabel = info.accessibilityLabel
+        labelsStack.accessibilityLabel = info.accessibilityLabel()
         labelsStack.accessibilityIdentifier = info.accessibilityIdentifier
 
         addSubview(labelsStack)
@@ -236,7 +239,7 @@ final class NTPImpactRowView: UIView, ThemeApplicable {
         imageView.image = info.image
         imageContainer.isHidden = info.image == nil
         imageView.accessibilityIdentifier = info.imageAccessibilityIdentifier
-        setTitle(info.title)
+        setTitle(info.title())
         subtitleLabel.text = info.subtitle
     }
 
