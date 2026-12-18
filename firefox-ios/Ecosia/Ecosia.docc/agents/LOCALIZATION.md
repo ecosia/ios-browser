@@ -1,28 +1,19 @@
 # Localization
 
-## String Management
+All user-facing text must be localised. Debug and developer-only text must not be. Strings are managed in **Transifex**, and English (`en`) is the source language.
 
-- Localization keys are organized in the enum `Key` within `firefox-ios/Ecosia/L10N/String.swift`
-- All user-facing strings MUST be localized
-- Reference language is `en` (English)
-- Always add the English reference in `firefox-ios/Ecosia/L10N/en.lproj/Ecosia.strings`
-- `Ecosia.strings` and `Plurals.stringsdict` files are UTF-8 without a BOM, so GitHub can show their diffs. Keep that encoding when editing them (CI checks it)
-- DO NOT localize debug strings or developer-only content
-- Managed via **Transifex**
+## Adding a String
 
-## Never Add Ecosia Strings to Firefox Files
+1. Check `firefox-ios/Ecosia/L10N/String.swift` first: the key may already exist. Reuse an existing Firefox string when it already covers the concept.
+2. Add the key to the `Key` enum in `firefox-ios/Ecosia/L10N/String.swift`.
+3. Add the English value to `firefox-ios/Ecosia/L10N/en.lproj/Ecosia.strings` only. The translation workflow brings in the other languages.
+4. Use it with `String.localized(.key)` (UIKit) or `EcosiaText(.key)` (SwiftUI).
 
-- **NEVER** add new `MZLocalizedString` entries to `firefox-ios/Shared/Strings.swift` for Ecosia-specific UI
-- `Shared/Strings.swift` is Mozilla/Firefox's string catalog
-- Before adding a new key, **always check** `firefox-ios/Ecosia/L10N/String.swift` first — the key may already exist
-- For Firefox strings that already cover a concept, reuse them rather than duplicating
+Never add `MZLocalizedString` entries to `firefox-ios/Shared/Strings.swift` for Ecosia UI. That file is Firefox's string catalogue.
 
-## Adding a New String
+## Details
 
-Add the key to `Key` enum in `firefox-ios/Ecosia/L10N/String.swift`, add the English value in `en.lproj/Ecosia.strings`, then reference it with `String.localized(.key)` (UIKit) or `EcosiaText(.key)` (SwiftUI). For a full step-by-step example, see the Translations section of [README.md](../README.md#translations).
-
-## Advanced Usage
-
-- Markdown in localized strings: use `EcosiaText` component (auto-parses markdown)
-- Pluralization: `String.localizedPlural(.key, num: count)`
-- After upstream merges, rebrand Mozilla strings: `python3 ecosify-strings.py firefox-ios`
+- `Ecosia.strings` and `Plurals.stringsdict` are UTF-8 without a BOM so GitHub can show their diffs. Keep that encoding (CI checks it).
+- Markdown in a string: render it with `EcosiaText`, which parses markdown.
+- Plurals: `String.localizedPlural(.key, num: count)` with an entry in `Plurals.stringsdict`.
+- The full Transifex workflow is in the Translations section of [README.md](../README.md#translations).
