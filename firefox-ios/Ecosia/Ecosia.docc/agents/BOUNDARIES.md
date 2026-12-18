@@ -1,6 +1,6 @@
 # Agent Boundaries
 
-Rules that apply to every task. See [AGENTS.md](../../../AGENTS.md) for overview; [CONTEXT.md](./CONTEXT.md) for what to do before changing code.
+Rules that apply to every task. See [AGENTS.md](../../../../AGENTS.md) for overview; [CONTEXT.md](./CONTEXT.md) for what to do before changing code.
 
 ## Always
 
@@ -35,7 +35,7 @@ Default to none. Code that needs a comment to be understood usually means the co
 Before doing any of these, ask the user:
 
 - Adding new dependencies
-- Modifying Firefox core files (anything outside `Ecosia/` and `Client/Ecosia/`)
+- Modifying Firefox core files (anything outside `firefox-ios/Ecosia/`, `firefox-ios/Client/Ecosia/` and `firefox-ios/EcosiaTests/`)
 - Schema or API changes
 - Changes to `BrowserKit/` shared package
 - Creating additional documentation, quickstarts, or ADRs
