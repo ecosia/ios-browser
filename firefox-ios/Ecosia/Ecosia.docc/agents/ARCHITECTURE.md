@@ -1,36 +1,44 @@
 # Architecture & Firefox Fork Conventions
 
-This is a **fork of Mozilla Firefox iOS** with Ecosia customizations layered on top. Minimize modifications to Firefox core to reduce upstream merge conflicts.
+This is a fork of Mozilla Firefox iOS. Keep changes to Firefox core small to reduce upstream merge conflicts.
 
 ## Key Directories
 
 | Path | Purpose |
 |---|---|
-| `firefox-ios/Ecosia/` | **Ecosia Framework** — isolated Ecosia logic (analytics, core models, networking, experiments, UI). New Ecosia code goes here. |
-| `firefox-ios/Client/Ecosia/` | Ecosia code within the Client target (extensions on Firefox classes, NTP, settings, onboarding). Legacy location — prefer the framework when possible. |
-| `firefox-ios/Client/` | Firefox Client app — Ecosia modifications are marked with `// Ecosia:` comments. |
-| `firefox-ios/EcosiaTests/` | Ecosia unit tests and snapshot tests. |
-| `BrowserKit/` | Shared Swift package (Common, Redux, SiteImageView, TabDataStore, WebEngine, etc.). |
+| `firefox-ios/Ecosia/` | **Ecosia framework**: isolated Ecosia logic (analytics, core models, networking, feature management, UI). New Ecosia code goes here. |
+| `firefox-ios/Client/Ecosia/` | Ecosia code inside the Client target (extensions on Firefox classes, NTP, settings, wallpapers). Legacy location; prefer the framework. |
+| `firefox-ios/Client/` | Firefox Client app. Ecosia changes are marked with `// Ecosia:` comments. |
+| `firefox-ios/EcosiaTests/` | Ecosia unit and snapshot tests. |
+| `BrowserKit/` | Shared Firefox Swift package (Common, Redux, SiteImageView, TabDataStore, WebEngine, …). Ask before changing it. |
 
-## Core Ecosia Modules (inside `firefox-ios/Ecosia/`)
+## Ecosia Framework Modules (`firefox-ios/Ecosia/`)
 
-- **Core/** — `User`, `Environment`, `HTTPClient`, `Statistics`, `SearchesCounter`, `Navigation`
-- **Analytics/** — Snowplow-based analytics via `Analytics.shared`
-- **FeatureManagement/** — feature toggles and Unleash client: `Unleash/Experiments/` for A/B experiments, `Unleash/FeatureFlags/` for remote on/off toggles
-- **Braze/** — Push notification integration (`BrazeService`)
-- **UI/** — SwiftUI/UIKit design system, NTP components, settings, onboarding
+- **Core/**: `User`, environments, `HTTPClient`, `Statistics`, `SearchesCounter`, `Navigation`, `EcosiaLogger`
+- **Analytics/**: Snowplow analytics via `Analytics.shared`
+- **FeatureManagement/Unleash/**: `Experiments/` for A/B experiments, `FeatureFlags/` for remote on/off toggles
+- **Braze/**: push notifications (`BrazeService`)
+- **UI/**: SwiftUI/UIKit design system, NTP components, settings, onboarding
 
-## Extension Pattern for Firefox Customization
+## Extending Firefox Classes
 
-Ecosia extends Firefox classes via `+Ecosia` extension files in `firefox-ios/Client/Ecosia/Extensions/` (e.g., `BrowserViewController+Ecosia.swift`). Use this pattern to add behavior to Firefox classes without modifying their original files.
+Add behaviour to a Firefox class in a `+Ecosia` extension file under `firefox-ios/Client/Ecosia/Extensions/` (e.g. `BrowserViewController+Ecosia.swift`) instead of editing the original file.
 
-## Commenting Rules for Ecosia Code in Firefox Files
+## Marking Changes in Firefox Files
 
-Use `// Ecosia: <reason>` for new code additions. Use `/* Ecosia: <reason> … */` to comment out original Firefox code, keeping it visible inside the block, then place the Ecosia replacement immediately after — this preserves context for upstream merges. For full examples of the swap pattern and shared declaration pattern, see the Update Ecosia Comments section of [README.md](../README.md).
+Use `// Ecosia: <reason>` above added code. To replace Firefox code, comment it out in a `/* Ecosia: <reason> … */` block and put the replacement right after it, so upstream merges keep the context:
+
+```swift
+/* Ecosia: Match the Ecosia app version
+let appVersionPredicate = (appVersionString?.contains("Firefox") ?? false) == true
+*/
+let appVersionPredicate = (appVersionString?.contains("Ecosia") ?? false) == true
+```
 
 ## Environment Detection
 
-Environments are detected by bundle ID in `firefox-ios/Ecosia/Core/Environment/Environment.swift`:
+`firefox-ios/Ecosia/Core/Environment/Environment.swift` picks the environment from the bundle ID:
+
 - `com.ecosia.ecosiaapp` → production
 - `com.ecosia.ecosiaapp.firefox` → staging
-- Any other → debug
+- anything else → debug
