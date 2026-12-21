@@ -202,7 +202,9 @@ run_wizard() {
 
 # Values that aren't secret are remembered here between runs, outside the repository. Secrets go
 # straight to GitHub and are never written to disk by this wizard.
-ENV_FILE="${ENV_FILE:-$HOME/.config/ecosia-agents/setup.env}"
+# The library has already defaulted ENV_FILE to ./.env, so choose the location here; override
+# with WIZARD_ENV_FILE.
+ENV_FILE="${WIZARD_ENV_FILE:-$HOME/.config/ecosia-agents/setup.env}"
 mkdir -p "$(dirname "$ENV_FILE")"
 
 REPO="ecosia/ios-browser"
