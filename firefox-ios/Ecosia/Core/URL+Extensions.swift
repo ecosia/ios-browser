@@ -71,12 +71,14 @@ extension URL {
         urlProvider: URLProvider = EcosiaEnvironment.current.urlProvider,
         autoRedirect: Bool = false
     ) -> URL {
-        var components = URLComponents(url: urlProvider.root, resolvingAgainstBaseURL: false)!
+        let variant = AnswerExperienceVariant.current
+        var components = URLComponents(url: variant.webPreviewRoot ?? urlProvider.root, resolvingAgainstBaseURL: false)!
         components.path = "/\(vertical.rawValue)"
         var queryItems = [item(name: .query, value: query), item(name: .typeTag, value: "iosapp")]
         if autoRedirect {
             queryItems.append(item(name: .autoRedirect, value: "1"))
         }
+        queryItems += variant.webPreviewSearchItems
         components.queryItems = queryItems
         return components.url!
     }
@@ -248,7 +250,8 @@ extension URL {
         guard isBrowser(), let host else { return false }
         let domain = urlProvider.domain.lowercased()
         let normalizedHost = host.lowercased()
-        return normalizedHost == domain || normalizedHost.hasSuffix(".\(domain)")
+        return normalizedHost == domain || normalizedHost.hasSuffix(".\(domain)") ||
+            normalizedHost == AnswerExperienceVariant.current.webPreviewRoot?.host
     }
 
     private var components: URLComponents? {

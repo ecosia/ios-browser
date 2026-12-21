@@ -75,10 +75,24 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertTrue(AnswerExperienceVariant.isFocusedChat(tabURL: preview, webViewURL: preview, variant: .hideBarsWithWebHeader))
     }
 
-    func testOnlyTheWebHeaderVariantLoadsAIChatFromTheWebPreview() {
-        XCTAssertEqual(AnswerExperienceVariant.hideBarsWithWebHeader.aiChatRoot?.host, "core-36104.www.ecosia-dev.xyz")
-        XCTAssertNil(AnswerExperienceVariant.hideBarsWithPagePatch.aiChatRoot)
-        XCTAssertNil(AnswerExperienceVariant.off.aiChatRoot)
+    func testOnlyTheWebHeaderVariantLoadsFromTheWebPreview() {
+        XCTAssertEqual(AnswerExperienceVariant.hideBarsWithWebHeader.webPreviewRoot?.host, "core-36104.www.ecosia-dev.xyz")
+        XCTAssertNil(AnswerExperienceVariant.hideBarsWithPagePatch.webPreviewRoot)
+        XCTAssertNil(AnswerExperienceVariant.off.webPreviewRoot)
+        XCTAssertTrue(AnswerExperienceVariant.off.webPreviewSearchItems.isEmpty)
+    }
+
+    func testTheWebHeaderVariantSearchesOnTheWebPreview() {
+        let stored = AnswerExperienceVariant.current
+        defer { AnswerExperienceVariant.current = stored }
+        AnswerExperienceVariant.current = .hideBarsWithWebHeader
+
+        let url = URL.ecosiaSearchWithQuery("trees")
+
+        XCTAssertEqual(url.host, "core-36104.www.ecosia-dev.xyz")
+        XCTAssertTrue(url.absoluteString.contains("feature-ai-chat-available=enabled"))
+        XCTAssertTrue(url.isEcosiaSearchQuery())
+        XCTAssertEqual(url.getEcosiaSearchQuery(), "trees")
     }
 
     func testOtherPagesOnAWebPreviewAreNotFocusedChat() {

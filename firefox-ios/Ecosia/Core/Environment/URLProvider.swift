@@ -228,7 +228,7 @@ public enum URLProvider {
         files: [AIChatFileQuery] = [],
         additionalQueryItems: [URLQueryItem] = []
     ) -> URL {
-        let baseURL = (AnswerExperienceVariant.current.aiChatRoot ?? root).appendingPathComponent("ai-chat")
+        let baseURL = (AnswerExperienceVariant.current.webPreviewRoot ?? root).appendingPathComponent("ai-chat")
         var items: [URLQueryItem] = []
         if let origin {
             items.append(URLQueryItem(name: "origin", value: origin.rawValue))

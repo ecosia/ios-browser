@@ -55,9 +55,17 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         }
     }
 
-    /// Where AI Chat loads from instead of the environment's site: the web prototype needs its PR preview.
-    public var aiChatRoot: URL? {
+    /// Where AI Chat and Ecosia searches load from instead of the environment's site: the web prototype needs its
+    /// PR preview, and the AI Overview hands over to AI Chat only within one site.
+    public var webPreviewRoot: URL? {
         self == .hideBarsWithWebHeader ? URL(string: "https://core-36104.www.ecosia-dev.xyz") : nil
+    }
+
+    /// Turns on the AI Overview with its AI Chat follow-up on the preview, which a PR preview doesn't by default.
+    public var webPreviewSearchItems: [URLQueryItem] {
+        guard webPreviewRoot != nil else { return [] }
+        return ["feature-ai-chat-available", "feature-cs-3285-aio-v2-release", "feature-cs-aio-january-release"]
+            .map { URLQueryItem(name: $0, value: "enabled") }
     }
 
     /// Whether a tab is shown as focused chat. The web view's URL wins: it already holds a load that hasn't committed.
