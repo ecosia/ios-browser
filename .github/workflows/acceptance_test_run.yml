@@ -45,11 +45,6 @@ on:
         description: 'A build already on MobileBoost to run instead of building one (ref is then ignored)'
         required: false
         default: ''
-  # TEMPORARY (MOB-5044): uploads a main-like build (this branch adds no app code), then an
-  # upgrade/firefox build after it, for the update-path tests. Remove before merging.
-  push:
-    branches: [je-mob-5044-mobileboost-pilot]
-    paths: [.github/workflows/acceptance_test_run.yml]
   schedule:
     - cron: '0 22 * * 2'  # Tuesdays 22:00 UTC, when BrowserStack runs the iOS Critical Health Checks
 
@@ -61,14 +56,9 @@ jobs:
     runs-on: macos-26-xlarge
     name: Run acceptance tests on MobileBoost
     timeout-minutes: 180
-    # TEMPORARY (MOB-5044): a push builds upgrade/firefox (the main-like build is already uploaded).
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: ${{ github.event_name == 'push' && fromJSON('["upgrade/firefox"]') || fromJSON('[""]') }}
     env:
       # A scheduled run has no inputs: the Critical Health Checks on the latest release's production build.
-      BUILD: ${{ github.event_name == 'schedule' && 'production' || github.event_name == 'push' && 'beta' || inputs.build }}
+      BUILD: ${{ github.event_name == 'schedule' && 'production' || inputs.build }}
       TAGS: ${{ github.event_name == 'schedule' && 'chc' || inputs.tags }}
       BUILD_ID: ${{ inputs.build-id }}
     concurrency:
@@ -82,7 +72,7 @@ jobs:
         if: env.BUILD_ID == ''
         env:
           GH_TOKEN: ${{ github.token }}
-          INPUT_REF: ${{ inputs.ref || matrix.ref }}
+          INPUT_REF: ${{ inputs.ref }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             ref=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
@@ -111,8 +101,7 @@ jobs:
       - name: Select the tests
         id: select
         env:
-          # TEMPORARY (MOB-5044): a push runs one short test (search.count-and-seeds).
-          TEST_IDS: ${{ github.event_name == 'push' && 'Q5CdQyQG0Rir5ZuX3uEQ' || inputs.test-ids }}
+          TEST_IDS: ${{ inputs.test-ids }}
         run: |
           ids=""
           if [ -n "$TAGS" ]; then
