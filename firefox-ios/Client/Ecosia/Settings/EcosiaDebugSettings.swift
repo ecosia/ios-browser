@@ -277,6 +277,26 @@ final class UnleashBrazeIntegrationSetting: UnleashVariantResetSetting {
     }
 }
 
+final class UnleashNTPKeyboardUpSetting: HiddenSetting {
+    override var title: NSAttributedString? {
+        NSAttributedString(string: "Debug: Unleash NTP Keyboard Up variant", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        let assigned = Unleash.isEnabled(.ntpKeyboardUp) ? Unleash.getVariant(.ntpKeyboardUp).name : "toggle off"
+        let override = NTPKeyboardUpExperiment.debugVariantOverride?.rawValue ?? "none"
+        return NSAttributedString(string: "Unleash: \(assigned), override: \(override) (Click to cycle override)",
+                                  attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        let overrides: [NTPKeyboardUpVariant?] = [nil] + NTPKeyboardUpVariant.allCases
+        let currentIndex = overrides.firstIndex(of: NTPKeyboardUpExperiment.debugVariantOverride) ?? 0
+        NTPKeyboardUpExperiment.debugVariantOverride = overrides[(currentIndex + 1) % overrides.count]
+        settings.tableView.reloadData()
+    }
+}
+
 final class UnleashNativeSRPVAnalyticsSetting: UnleashVariantResetSetting {
     override var titleName: String? {
         "Native SRPV Analytics"
