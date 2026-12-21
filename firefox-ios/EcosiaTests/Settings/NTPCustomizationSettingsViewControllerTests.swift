@@ -6,6 +6,7 @@
 @testable import Ecosia
 
 import Common
+import SnowplowTracker
 import XCTest
 
 final class NTPCustomizationSettingsViewControllerTests: XCTestCase {
@@ -55,7 +56,46 @@ final class NTPCustomizationSettingsViewControllerTests: XCTestCase {
         XCTAssertTrue(showOnHomepageSection.children[1] is NTPCustomizationSetting)
     }
 
+    // MARK: - NTPCustomizationSetting
+
+    @MainActor
+    func testNTPCustomizationSetting_eachConfigHasAUniquePrefKeyForSettingsTelemetry() {
+        let prefKeys = CustomizableNTPSettingConfig.allCases.map { createSetting(config: $0).prefKey }
+
+        XCTAssertTrue(prefKeys.allSatisfy { $0?.isEmpty == false })
+        XCTAssertEqual(Set(prefKeys).count, prefKeys.count)
+    }
+
+    @MainActor
+    func testNTPCustomizationSetting_togglingTheSwitchSavesTheSettingAndTracksTheChange() {
+        let analyticsSpy = AnalyticsSpy()
+        Analytics.shared = analyticsSpy
+        let originalValue = User.shared.showClimateImpact
+        defer {
+            User.shared.showClimateImpact = originalValue
+            Analytics.shared = Analytics()
+        }
+        User.shared.showClimateImpact = true
+        let setting = createSetting(config: .climateImpact)
+        let control = UISwitch()
+        control.isOn = false
+
+        setting.switchValueChanged(control)
+
+        XCTAssertFalse(User.shared.showClimateImpact)
+        let event = analyticsSpy.trackedEvents
+            .compactMap { $0 as? Structured }
+            .first { $0.category == Analytics.Category.ntp.rawValue }
+        XCTAssertEqual(event?.action, Analytics.Action.NTPCustomization.disable.rawValue)
+        XCTAssertEqual(event?.label, Analytics.Label.NTP.impact.rawValue)
+    }
+
     // MARK: - Helper
+
+    @MainActor
+    private func createSetting(config: CustomizableNTPSettingConfig) -> NTPCustomizationSetting {
+        NTPCustomizationSetting(prefs: MockProfile().prefs, theme: EcosiaLightTheme(), config: config)
+    }
 
     @MainActor
     private func createSubject() -> NTPCustomizationSettingsViewController {

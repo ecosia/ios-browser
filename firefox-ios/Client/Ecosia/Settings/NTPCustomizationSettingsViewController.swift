@@ -56,8 +56,11 @@ final class NTPCustomizationSetting: BoolSetting {
     private var config: CustomizableNTPSettingConfig = .topSites
 
     convenience init(prefs: Prefs, theme: Theme, config: CustomizableNTPSettingConfig) {
+        // `BoolSetting.switchValueChanged` needs a unique key for Firefox's settings telemetry;
+        // without one it hits an `assertionFailure` on every toggle. The value is stored by `writeBool`.
         self.init(prefs: prefs,
                   theme: theme,
+                  prefKey: "ntp_customization_\(config.accessibilityIdentifierPrefix)",
                   defaultValue: true,
                   titleText: .localized(config.localizedTitleKey))
         self.config = config
