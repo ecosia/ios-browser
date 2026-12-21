@@ -16,6 +16,9 @@ Fresh install, signed out.
    Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"); skip any further tour screens.
    Expected: The welcome screen shows on first launch. Afterwards the Ecosia homepage shows with its search field and nothing covering it.
 0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
+0.3. Goal: Give the homepage a shortcut that can disappear and come back.
+   Hint: A visited site doesn't become a shortcut on its own. Open wikipedia.org, add it as a shortcut from the context menu, then go back to the homepage.
+   Expected: The homepage shows a Wikipedia shortcut.
 
 ## Steps
 1. Tap the customise button (`ntp_customize_button`). Screenshot.

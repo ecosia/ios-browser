@@ -24,7 +24,7 @@ Fresh install, signed out.
 3. Tap the trees counter. Screenshot what opens, then close it.
 
 ## Expected
-Both counters show a number with a German label and their icons (`total_trees_image`, `total_invested_image`); the numbers tick up between screenshots; tapping opens the same impact screen as main. Labels that are English on both builds are a production bug, not a regression.
+Both counters show a number with a German label and the trees counter its tree icon (`total_trees_image`; the invested counter has no icon); the numbers tick up between screenshots; tapping opens the same impact screen as main. Labels that are English on both builds are a production bug, not a regression.
 
 ## Notes for automation
 - The plan compares this flow with a main build ("as main", "matches main"). A run here has one build: judge the steps against what they describe, and don't fail a step only because you can't compare it with main. Differences from main are found by MobileBoost's visual check against a main build's run.

@@ -23,7 +23,7 @@ Fresh install, signed out.
 3. If an iPad simulator is available, repeat step 1 there; iPad uses the desktop user agent by default.
 
 ## Expected
-Each string is the same as main's, apart from the app version, build number and iOS version in it, and the differences the target file lists in Intended changes. Any other difference fails. Desktop mode sends `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15` on every domain without an override, Google included. What other domains get (PayPal, Google, ecosia.org and the webcompat overrides) can't be seen on httpbin: `search.user-agent-pinned` covers it.
+Each string is the same as main's, apart from the app version, build number and iOS version in it, and the differences the target file lists in Intended changes. Any other difference fails. Desktop mode sends `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/<the device's iOS major.minor> Safari/605.1.15` on every domain without an override, Google included (on an iOS 26.2 device that is `Version/26.2`). Any other Safari version, such as `Version/18.6`, is a bug and fails. What other domains get (PayPal, Google, ecosia.org and the webcompat overrides) can't be seen on httpbin: `search.user-agent-pinned` covers it.
 
 ## Notes for automation
 - The plan compares this flow with a main build ("as main", "matches main"). A run here has one build: judge the steps against what they describe, and don't fail a step only because you can't compare it with main. Differences from main are found by MobileBoost's visual check against a main build's run.

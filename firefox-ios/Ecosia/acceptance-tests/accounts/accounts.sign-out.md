@@ -6,7 +6,7 @@ tags: accounts, upgrade, beta-only
 priority: P1
 platforms: ios
 ---
-Source: Ecosia's Firefox upgrade test plan, flow `accounts.sign-out` in `firefox-ios/EcosiaUpgrade/test-plan/areas/accounts.md` (ecosia/ios-browser), merged with `AccountsLoginTest` in ecosia/mobile-acceptance-testing (`src/test/java/Ecosia/Mobile/IOSTests/Accounts/`), which runs weekly on BrowserStack. Signing out in the app signs out on Ecosia's website too.
+Source: Ecosia's Firefox upgrade test plan, flow `accounts.sign-out` in `firefox-ios/EcosiaUpgrade/test-plan/areas/accounts.md` (ecosia/ios-browser), merged with `AccountsLoginTest` in ecosia/mobile-acceptance-testing (`src/test/java/Ecosia/Mobile/IOSTests/Accounts/`), which runs weekly on BrowserStack. Signing out in the app signs out on Ecosia's website too (the app recognises the website's ESID session cookie; fixed by MOB-5409 in Ecosia's Jira, builds without that fix leave the website signed in).
 
 App: Ecosia for iOS, iPhone, English. The run's build decides the backend: the production build (`com.ecosia.ecosiaapp`) searches on `www.ecosia.org`, the beta build (`com.ecosia.ecosiaapp.firefox`) on `www.ecosia-staging.xyz`. Wherever a step says "Ecosia's search domain", expect the one of the build under test.
 
