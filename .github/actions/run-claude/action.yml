@@ -1,0 +1,66 @@
+name: 'Run Claude Code headless'
+description: 'Run the Claude Code CLI on a prompt file with an allow-list of tools and keep the transcript (firefox-ios/EcosiaAgents)'
+
+inputs:
+  prompt-file:
+    description: 'Path to the prompt'
+    required: true
+  allowed-tools:
+    description: 'Comma-separated --allowedTools list; every other tool is denied'
+    required: true
+  disallowed-tools:
+    description: 'Comma-separated --disallowedTools list; it wins over allowed-tools'
+    required: false
+    default: ''
+  max-turns:
+    description: 'Upper bound on agent turns, which bounds the cost of a run'
+    required: false
+    default: '100'
+  working-directory:
+    description: 'Directory Claude works in'
+    required: false
+    default: '.'
+  add-dirs:
+    description: 'Space-separated extra directories Claude may read'
+    required: false
+    default: ''
+  transcript:
+    description: 'Where to write the stream-json transcript'
+    required: true
+  anthropic-api-key:
+    description: 'The ANTHROPIC_API_KEY secret'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - uses: ./.github/actions/setup-safe-chain
+
+    # Same CLI version as the MobileBoost PR Test Agent (MOB-5044).
+    - name: Install Claude Code
+      shell: bash
+      run: npm install -g @anthropic-ai/claude-code@2.1.346
+
+    - name: Run Claude Code
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        PROMPT_FILE: ${{ inputs.prompt-file }}
+        TOOLS: ${{ inputs.allowed-tools }}
+        DENIED: ${{ inputs.disallowed-tools }}
+        MAX_TURNS: ${{ inputs.max-turns }}
+        ADD_DIRS: ${{ inputs.add-dirs }}
+        TRANSCRIPT: ${{ inputs.transcript }}
+      run: |
+        dirs=()
+        for d in $ADD_DIRS; do dirs+=(--add-dir "$d"); done
+        if [ -n "$DENIED" ]; then dirs+=(--disallowedTools "$DENIED"); fi
+        # A failed or capped run still leaves a transcript; claude_result.py decides what it means.
+        claude -p "$(cat "$PROMPT_FILE")" \
+          --allowedTools "$TOOLS" \
+          --max-turns "$MAX_TURNS" \
+          "${dirs[@]}" \
+          --output-format stream-json --verbose > "$TRANSCRIPT" || true
+        jq -r 'select(.type == "result") | "Claude: \(.subtype), \(.num_turns) turns, $\(.total_cost_usd), \(.duration_ms / 60000 | floor) min"' \
+          "$TRANSCRIPT" | tee -a "$GITHUB_STEP_SUMMARY"

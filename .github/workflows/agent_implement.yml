@@ -1,0 +1,390 @@
+name: Agent implement
+
+# The Implementer of the agentic delivery pipeline (firefox-ios/EcosiaAgents/README.md).
+# - A member adds ready-for-agent to an Agent Ticket, a GitHub issue titled "[MOB-1234] Summary"
+#   whose description is the Spec: the Implementer opens a draft PR that closes it.
+# - The agent loop (agent_loop.yml) dispatches this workflow with a pr to fix Findings.
+# Three jobs keep secrets apart: prepare reads GitHub; implement runs Claude with read-only
+# access and only the Anthropic key; publish checks the result with the default branch's scripts and
+# pushes with the Ecosia Agents app token, which is minted only there.
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Number of a new Agent Ticket (GitHub issue)'
+        required: false
+      pr:
+        description: 'Number of the agent PR to fix'
+        required: false
+      sha:
+        description: 'Head commit the fix is for; the run skips if the PR has moved on'
+        required: false
+      reason:
+        description: 'review (Findings, counts towards the round limit) or human (feedback)'
+        required: false
+        default: review
+
+permissions: {}
+
+concurrency:
+  group: agent-implement-${{ github.event.issue.number || inputs.issue || inputs.pr }}
+  cancel-in-progress: false
+
+env:
+  ISSUE_INPUT: ${{ github.event.issue.number || inputs.issue }}
+  PR_INPUT: ${{ inputs.pr }}
+  SHA_INPUT: ${{ inputs.sha }}
+  REASON: ${{ inputs.reason || 'review' }}
+  AGENTS: firefox-ios/EcosiaAgents
+
+jobs:
+  prepare:
+    name: Agent · prepare
+    # Adding a label needs triage access, so only people trusted with the repository can start a run.
+    if: >-
+      github.repository == 'ecosia/ios-browser' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.label.name == 'ready-for-agent' && github.event.sender.type == 'User'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+      checks: read
+      statuses: read
+      actions: read
+    outputs:
+      mode: ${{ steps.resolve.outputs.mode }}
+      key: ${{ steps.spec.outputs.key || steps.resolve.outputs.key }}
+      branch: ${{ steps.resolve.outputs.branch || steps.branch.outputs.branch }}
+      base: ${{ steps.resolve.outputs.base || steps.branch.outputs.base }}
+      pr: ${{ steps.resolve.outputs.pr }}
+      round: ${{ steps.resolve.outputs.round }}
+      skip: ${{ steps.resolve.outputs.skip }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Resolve the request
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAX_ROUNDS: ${{ vars.AGENTS_MAX_FIX_ROUNDS || '3' }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ISSUE_INPUT" ]; then
+            if ! [[ "$ISSUE_INPUT" =~ ^[0-9]+$ ]]; then echo "::error::Not an issue number"; exit 1; fi
+            { echo "mode=new"; echo "issue=$ISSUE_INPUT"; echo "round=0"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! [[ "$PR_INPUT" =~ ^[0-9]+$ ]]; then echo "::error::Give an issue or a pr"; exit 1; fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_INPUT")
+          ref=$(jq -r .head.ref <<<"$pr"); sha=$(jq -r .head.sha <<<"$pr")
+          if [ "$(jq -r .state <<<"$pr")" != open ] || [[ "$ref" != agent/* ]] \
+            || [ "$(jq -r .head.repo.full_name <<<"$pr")" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::PR #$PR_INPUT is not an open agent PR"; exit 1
+          fi
+          key=$(grep -oiE 'mob-[0-9]+' <<<"$ref" | head -1 | tr '[:lower:]' '[:upper:]')
+          round=$(python3 "$AGENTS/scripts/loop.py" round --pr "$PR_INPUT")
+          skip=false
+          if [ "$REASON" = review ]; then
+            if [ "$SHA_INPUT" != "$sha" ]; then echo "PR moved on from $SHA_INPUT; nothing to do."; skip=true; fi
+            if [ "$round" -ge "$MAX_ROUNDS" ]; then echo "Round limit reached."; skip=true; fi
+            round=$((round + 1))
+          fi
+          { echo "mode=fix"; echo "key=$key"; echo "pr=$PR_INPUT"; echo "branch=$ref"; echo "base=$sha"
+            echo "round=$round"; echo "skip=$skip"; } >> "$GITHUB_OUTPUT"
+
+      - name: Check the issue is an Agent Ticket
+        if: steps.resolve.outputs.mode == 'new'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.resolve.outputs.issue }}
+        run: |
+          if ! python3 "$AGENTS/scripts/issue.py" check "$ISSUE" > "$RUNNER_TEMP/problems.txt"; then
+            while read -r p; do echo "::error::Issue #$ISSUE is not an Agent Ticket: $p"; done < "$RUNNER_TEMP/problems.txt"
+            exit 1
+          fi
+
+      - name: Tell the labeler
+        if: failure() && steps.resolve.outputs.mode == 'new'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.resolve.outputs.issue }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "@$GITHUB_ACTOR the agents did not start on this issue ($RUN_URL):"
+            echo
+            sed 's/^/- /' "$RUNNER_TEMP/problems.txt" 2>/dev/null || echo "- see the run"
+            echo
+            echo "Fix it, then remove and add \`ready-for-agent\` again."
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Fetch the Spec
+        id: spec
+        if: steps.resolve.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.resolve.outputs.issue }}
+          PR: ${{ steps.resolve.outputs.pr }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/agent"
+          if [ -n "$ISSUE" ]; then
+            python3 "$AGENTS/scripts/issue.py" ticket "$ISSUE" --out "$RUNNER_TEMP/agent/spec.md" > "$RUNNER_TEMP/agent/ticket.json"
+          else
+            python3 "$AGENTS/scripts/issue.py" for-pr "$PR" --out "$RUNNER_TEMP/agent/spec.md" > "$RUNNER_TEMP/agent/ticket.json"
+          fi
+          echo "key=$(jq -r .key "$RUNNER_TEMP/agent/ticket.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Name the branch
+        id: branch
+        if: steps.resolve.outputs.mode == 'new'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ steps.spec.outputs.key }}
+        run: |
+          set -euo pipefail
+          prefix="agent/$(tr '[:upper:]' '[:lower:]' <<<"$KEY")"
+          # The trailing dash keeps MOB-12 from matching MOB-1234's branch.
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$prefix-" --jq '.[].ref')
+          if [ -n "$existing" ]; then
+            echo "::error::$KEY already has an agent branch ($existing). Comment on its PR instead."; exit 1
+          fi
+          slug=$(jq -r .summary "$RUNNER_TEMP/agent/ticket.json" | tr '[:upper:]' '[:lower:]' \
+            | sed -E 's/[^a-z0-9]+/-/g; s/^-+//' | cut -c1-40 | sed -E 's/-+$//')
+          { echo "branch=$prefix-$slug"; echo "base=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+
+      - name: Collect the fix context
+        if: steps.resolve.outputs.mode == 'fix' && steps.resolve.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.resolve.outputs.pr }}
+        run: |
+          cd "$AGENTS/scripts"
+          python3 context.py --pr "$PR" --out "$RUNNER_TEMP/agent/context.md"
+
+      - name: Keep the inputs
+        if: steps.resolve.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-input
+          path: ${{ runner.temp }}/agent
+
+  implement:
+    name: Agent · implement
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      MODE: ${{ needs.prepare.outputs.mode }}
+      BRANCH: ${{ needs.prepare.outputs.branch }}
+      BASE: ${{ needs.prepare.outputs.base }}
+      AGENT_ROUND: ${{ needs.prepare.outputs.round }}
+    steps:
+      # The default branch, for the skills, scripts and actions; the agent never edits it.
+      - name: Checkout the default branch
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Checkout the work tree
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.base }}
+          path: work
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-input
+          path: ${{ runner.temp }}/agent
+
+      # The repo's prepare-commit-msg hook adds the [MOB-1234] prefix from the branch name; commit-msg adds
+      # the round, which the loop counts against the round limit.
+      - name: Prepare git
+        working-directory: work
+        env:
+          GIT_NAME: ${{ vars.AGENTS_GIT_NAME || 'ecosia-agents[bot]' }}
+          GIT_EMAIL: ${{ vars.AGENTS_GIT_EMAIL || 'ecosia-agents[bot]@users.noreply.github.com' }}
+        run: |
+          git switch --quiet -c "$BRANCH"
+          git config user.name "$GIT_NAME"
+          git config user.email "$GIT_EMAIL"
+          hooks="$RUNNER_TEMP/hooks"
+          mkdir -p "$hooks"
+          cp "$GITHUB_WORKSPACE/hooks/prepare-commit-msg" "$hooks/"
+          printf '#!/bin/sh\ngit interpret-trailers --in-place --if-exists replace --trailer "Agent-Round: $AGENT_ROUND" "$1"\n' > "$hooks/commit-msg"
+          chmod +x "$hooks/"*
+          git config core.hooksPath "$hooks"
+
+      - name: Write the prompt
+        run: |
+          skill="$GITHUB_WORKSPACE/$AGENTS/skills/implement-ticket/SKILL.md"
+          if [ "$MODE" = new ]; then
+            details="Mode: new. Branch \`$BRANCH\` is checked out from \`origin/main\` at \`$BASE\`."
+          else
+            details="Mode: fix, round $AGENT_ROUND. Branch \`$BRANCH\` is checked out at the PR head \`$BASE\`. The fix context is $RUNNER_TEMP/agent/context.md."
+          fi
+          cat > "$RUNNER_TEMP/agent/prompt.md" <<EOF
+          You are the Implementer agent. Read $skill and follow it exactly.
+
+          $details
+          The Spec is $RUNNER_TEMP/agent/spec.md. Your working directory is the repository.
+
+          Commit your work with git; never push. End with the JSON result the skill describes.
+          EOF
+
+      - name: Run the Implementer
+        uses: ./.github/actions/run-claude
+        env:
+          AGENT_ROUND: ${{ needs.prepare.outputs.round }}
+        with:
+          prompt-file: ${{ runner.temp }}/agent/prompt.md
+          working-directory: work
+          add-dirs: ${{ runner.temp }}/agent ${{ github.workspace }}/firefox-ios/EcosiaAgents
+          transcript: ${{ runner.temp }}/agent/transcript.jsonl
+          max-turns: '150'
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Writes stay inside the work tree and out of its .git directory, so the agent cannot
+          # plant a git hook, git config or script that a later git call or step would run.
+          disallowed-tools: >-
+            Edit(./.git/**),Write(./.git/**),MultiEdit(./.git/**),NotebookEdit,WebFetch,WebSearch
+          allowed-tools: >-
+            Read,Edit(./**),Write(./**),MultiEdit(./**),Glob,Grep,Task,TodoWrite,
+            Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),
+            Bash(git add:*),Bash(git rm:*),Bash(git mv:*),Bash(git commit:*),Bash(git restore:*),
+            Bash(git ls-files:*),Bash(git grep:*),Bash(ls:*),Bash(wc:*)
+
+      - name: Read the result
+        run: |
+          schema=implement; [ "$MODE" = fix ] && schema=fix
+          python3 "$AGENTS/scripts/claude_result.py" "$RUNNER_TEMP/agent/transcript.jsonl" \
+            --schema "$schema" --out "$RUNNER_TEMP/agent/result.json"
+          jq . "$RUNNER_TEMP/agent/result.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Bundle the commits
+        working-directory: work
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::The Implementer left uncommitted changes"; git status --short; exit 1
+          fi
+          count=$(git rev-list --count "$BASE..HEAD")
+          echo "$count new commit(s)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$count" -eq 0 ]; then exit 0; fi
+          for c in $(git rev-list "$BASE..HEAD"); do
+            if ! git log -1 --format=%B "$c" | grep -q "^Agent-Round: $AGENT_ROUND$"; then
+              echo "::error::Commit $c bypassed the commit hooks"; exit 1
+            fi
+          done
+          git bundle create "$RUNNER_TEMP/agent/changes.bundle" "$BASE..$BRANCH"
+
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-output
+          path: |
+            ${{ runner.temp }}/agent/result.json
+            ${{ runner.temp }}/agent/changes.bundle
+            ${{ runner.temp }}/agent/transcript.jsonl
+          if-no-files-found: ignore
+
+  publish:
+    name: Agent · publish
+    needs: [prepare, implement]
+    if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the default branch
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-input
+          path: ${{ runner.temp }}/agent
+
+      - name: Download the result
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/agent
+
+      # Minted after the agent has finished, so the agent never sees it. Without workflows permission
+      # the app cannot push changes to .github/workflows even if the guardrail missed one.
+      - name: Create the Ecosia Agents app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AGENTS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTS_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - name: Publish
+        env:
+          IN: ${{ runner.temp }}/agent
+          MODE: ${{ needs.prepare.outputs.mode }}
+          KEY: ${{ needs.prepare.outputs.key }}
+          BRANCH: ${{ needs.prepare.outputs.branch }}
+          BASE: ${{ needs.prepare.outputs.base }}
+          PR: ${{ needs.prepare.outputs.pr }}
+          ROUND: ${{ needs.prepare.outputs.round }}
+          IMPLEMENT_RESULT: ${{ needs.implement.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          JIRA_SITE_URL: ${{ vars.JIRA_SITE_URL || 'https://ecosia.atlassian.net' }}
+        run: bash "$AGENTS/scripts/publish_implementer.sh"
+
+  # A fix run that fails before or during publishing would leave agent/fix pending, and the loop
+  # waiting on it for ever. Stop the PR for a human instead.
+  report-failure:
+    name: Agent · report a failed fix run
+    needs: [prepare, implement, publish]
+    if: >-
+      always() && inputs.pr != '' && needs.prepare.outputs.skip != 'true' &&
+      (needs.prepare.result != 'success' || needs.publish.result != 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ needs.prepare.outputs.pr || inputs.pr }}
+      SHA: ${{ inputs.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Stop for a human
+        run: |
+          if [ -n "$SHA" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f context=agent/fix -f state=error \
+              -f description="The Implementer run failed" -f target_url="$RUN_URL" >/dev/null
+          fi
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label agent-stuck
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "<!-- agent:stuck -->
+          The Implementer run failed before it could report back: $RUN_URL. A human needs to look; remove \`agent-stuck\` to hand the PR back to the agents."
