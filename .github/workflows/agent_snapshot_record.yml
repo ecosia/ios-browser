@@ -135,10 +135,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           token: ${{ steps.app-token.outputs.token }}
+          # The push step pushes with this token, so keep it in the git config on purpose.
+          persist-credentials: true
 
       - name: Download the references
         if: needs.record.result == 'success'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: recorded-snapshots
           path: ${{ runner.temp }}/recorded

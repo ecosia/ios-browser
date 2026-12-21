@@ -107,7 +107,7 @@ jobs:
           persist-credentials: false
 
       - name: Download the inputs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: review-input
           path: ${{ runner.temp }}/agent
@@ -185,12 +185,14 @@ jobs:
 
       - name: Download the result
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: review-output
           path: ${{ runner.temp }}/agent
 
       - name: Publish the Verdict
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           result="$RUNNER_TEMP/agent/result.json"
@@ -213,4 +215,4 @@ jobs:
             if [ "$(jq -r .verdict "$result")" = pass ]; then state=success; else state=failure; fi
             status "$state" "$blocking blocking, $other non-blocking" "$url"
           fi
-          gh workflow run agent_loop.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}" -f pr="$PR"
+          gh workflow run agent_loop.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f pr="$PR"
