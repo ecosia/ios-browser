@@ -61,11 +61,11 @@ jobs:
     runs-on: macos-26-xlarge
     name: Run acceptance tests on MobileBoost
     timeout-minutes: 180
-    # TEMPORARY (MOB-5044): a push builds this commit, then upgrade/firefox, one after the other.
+    # TEMPORARY (MOB-5044): a push builds upgrade/firefox (the main-like build is already uploaded).
     strategy:
-      max-parallel: 1
+      fail-fast: false
       matrix:
-        ref: ${{ github.event_name == 'push' && fromJSON('["", "upgrade/firefox"]') || fromJSON('[""]') }}
+        ref: ${{ github.event_name == 'push' && fromJSON('["upgrade/firefox"]') || fromJSON('[""]') }}
     env:
       # A scheduled run has no inputs: the Critical Health Checks on the latest release's production build.
       BUILD: ${{ github.event_name == 'schedule' && 'production' || github.event_name == 'push' && 'beta' || inputs.build }}
