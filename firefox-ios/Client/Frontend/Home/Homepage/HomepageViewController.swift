@@ -203,6 +203,8 @@ final class HomepageViewController: UIViewController,
         // and the bounds are final, lets the impact card stretch to its full
         // size and pushes TopSites back to its proper position.
         homepageCollectionView?.collectionViewLayout.invalidateLayout()
+        // Ecosia: Focus the omnibox once the NTP is in a window (NTP keyboard up experiment)
+        ecosiaViewDidAppear()
     }
 
     override func viewWillDisappear(_ animated: Bool) {

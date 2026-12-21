@@ -299,6 +299,13 @@ extension HomepageViewController: @MainActor HomepageDataModelDelegate {
             state: homepageState,
             jumpBackInDisplayConfig: getJumpBackInDisplayConfig()
         )
+
+        focusNTPSearchIfNeeded()
+    }
+
+    /// The NTP isn't always in a window yet in `viewWillAppear`, e.g. when it's embedded for a new tab.
+    func ecosiaViewDidAppear() {
+        focusNTPSearchIfNeeded()
     }
 
     /// Enables scrolling in iPhone landscape (compact vertical size class) where the NTP
