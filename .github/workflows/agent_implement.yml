@@ -258,6 +258,7 @@ jobs:
           add-dirs: ${{ runner.temp }}/agent ${{ github.workspace }}/firefox-ios/EcosiaAgents
           transcript: ${{ runner.temp }}/agent/transcript.jsonl
           max-turns: '150'
+          model: ${{ vars.AGENTS_IMPLEMENTER_MODEL || 'claude-opus-5-5' }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           # Writes stay inside the work tree and out of its .git directory, so the agent cannot
           # plant a git hook, git config or script that a later git call or step would run.
