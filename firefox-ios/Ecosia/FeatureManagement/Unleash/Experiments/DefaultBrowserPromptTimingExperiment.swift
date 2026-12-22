@@ -15,4 +15,17 @@ public struct DefaultBrowserPromptTimingExperiment: UnleashExperiment {
     public static var toggle: Unleash.Toggle.Name { .defaultBrowserPromptTiming }
 
     private init() {}
+
+    /// Searches made before the prompt can show.
+    public static var requiredSearchCount: Int {
+        requiredSearchCount(for: variant)
+    }
+
+    static func requiredSearchCount(for variant: Variant?) -> Int {
+        switch variant {
+        case .variantA: return 0
+        case .variantB: return 3
+        case .control, nil: return 51
+        }
+    }
 }

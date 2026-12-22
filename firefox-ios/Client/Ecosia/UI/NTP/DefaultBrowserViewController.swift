@@ -13,8 +13,6 @@ protocol DefaultBrowserDelegate: AnyObject {
 
 @MainActor
 final class DefaultBrowserViewController: UIViewController, Themeable {
-    static let minSearchCountToTrigger = 50
-
     struct UX {
         static let imageHeight: CGFloat = 300
         static let wavesHeight: CGFloat = 92

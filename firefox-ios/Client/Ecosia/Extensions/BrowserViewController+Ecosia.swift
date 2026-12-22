@@ -69,10 +69,11 @@ extension BrowserViewController {
     static func isEligibleForEcosiaDefaultBrowserSearchPromo(
         searchCount: Int,
         isDefaultBrowser: Bool,
-        promoAlreadyShown: Bool
+        promoAlreadyShown: Bool,
+        requiredSearchCount: Int
     ) -> Bool {
         guard !isDefaultBrowser else { return false }
-        guard searchCount > DefaultBrowserViewController.minSearchCountToTrigger else { return false }
+        guard searchCount >= requiredSearchCount else { return false }
         guard !promoAlreadyShown else { return false }
         return true
     }
@@ -85,7 +86,8 @@ extension BrowserViewController {
         guard Self.isEligibleForEcosiaDefaultBrowserSearchPromo(
             searchCount: User.shared.searchCount,
             isDefaultBrowser: DefaultBrowserUtility().isDefaultBrowser,
-            promoAlreadyShown: User.shared.defaultBrowserSearchPromoShown
+            promoAlreadyShown: User.shared.defaultBrowserSearchPromoShown,
+            requiredSearchCount: DefaultBrowserPromptTimingExperiment.requiredSearchCount
         ) else { return }
 
         guard presentedViewController == nil else { return }
