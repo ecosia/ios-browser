@@ -23,9 +23,16 @@ extension BrowserViewController {
         view.backgroundColor = theme.colors.ecosia.backgroundPrimaryDecorative
     }
 
+    /// Brings the browser in after the welcome screen closes without a sign-in request.
+    func finishWelcomeTransition() {
+        animateToolbarsIn { [weak self] in
+            self?.ecosiaPresentDefaultBrowserPromoIfOnNTP()
+        }
+    }
+
     /// Animates the top and bottom toolbars sliding in from the edges
     /// This is called after the welcome screen fades out
-    func animateToolbarsIn() {
+    func animateToolbarsIn(completion: (() -> Void)? = nil) {
         let margin: CGFloat = 20 // Additional margin to ensure views are fully hidden
         let topOffset = -(header.frame.height + view.safeAreaInsets.top + margin)
         let bottomOffset = bottomContainer.frame.height + view.safeAreaInsets.bottom + margin
@@ -45,7 +52,8 @@ extension BrowserViewController {
                 self?.header.transform = .identity
                 self?.bottomContainer.transform = .identity
                 self?.contentContainer.alpha = 1
-            }
+            },
+            completion: { _ in completion?() }
         )
     }
 }

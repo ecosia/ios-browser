@@ -107,7 +107,8 @@ final class EcosiaAuth {
     }
 
     /// Starts the login authentication flow
-    func login() {
+    /// - Parameter completion: Called once the flow has ended, whatever its result.
+    func login(completion: (() -> Void)? = nil) {
         guard let browserViewController = browserViewController else {
             fatalError("BrowserViewController not available for auth flow")
         }
@@ -121,6 +122,7 @@ final class EcosiaAuth {
         // Start the authentication process. Ecosia: Task { @MainActor in } so flow runs on main (UI/tab ops).
         Task { @MainActor in
             await performLogin(flow)
+            completion?()
         }
     }
 
@@ -240,8 +242,15 @@ final class EcosiaAuth {
     ///
     /// - Parameter browserViewController: The `BrowserViewController` to use for the auth flow.
     static func performWelcomeSignIn(browserViewController: BrowserViewController) {
-        EcosiaAuth(browserViewController: browserViewController).login()
+        isWelcomeSignInInProgress = true
+        EcosiaAuth(browserViewController: browserViewController).login { [weak browserViewController] in
+            isWelcomeSignInInProgress = false
+            browserViewController?.ecosiaPresentDefaultBrowserPromoIfOnNTP()
+        }
     }
+
+    /// The sign-in sheet opens asynchronously, so other screens must not take its place meanwhile.
+    private(set) static var isWelcomeSignInInProgress = false
 
     // MARK: - State Queries
 

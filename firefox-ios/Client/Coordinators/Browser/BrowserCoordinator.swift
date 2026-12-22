@@ -123,7 +123,7 @@ class BrowserCoordinator: BaseCoordinator,
         })
         */
         router.dismiss(animated: true) { [weak self] in
-            self?.browserViewController.animateToolbarsIn()
+            self?.browserViewController.finishWelcomeTransition()
         }
         remove(child: coordinator)
 

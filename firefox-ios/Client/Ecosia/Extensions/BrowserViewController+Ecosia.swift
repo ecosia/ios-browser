@@ -92,9 +92,18 @@ extension BrowserViewController {
 
         guard presentedViewController == nil else { return }
         guard viewIfLoaded?.window != nil else { return }
+        guard !EcosiaAuth.isWelcomeSignInInProgress else { return }
 
         let controller = DefaultBrowserViewController(windowUUID: windowUUID, delegate: self)
         present(controller, animated: true, completion: nil)
+    }
+
+    /// For moments outside the NTP hook in `embedContent`, e.g. once the welcome screen has closed.
+    func ecosiaPresentDefaultBrowserPromoIfOnNTP() {
+        // A first launch from a link in another app opens on that page, not the NTP.
+        guard contentContainer.contentController is HomepageViewController,
+              tabManager.selectedTab?.isPrivate == false else { return }
+        ecosiaMaybePresentDefaultBrowserPromoForSearchThreshold()
     }
 }
 

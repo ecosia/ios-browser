@@ -207,7 +207,7 @@ class SceneCoordinator: BaseCoordinator,
 
         browserCoordinator.browserViewController.prepareToolbarsForWelcomeTransition()
         router.dismiss(animated: true) {
-            browserCoordinator.browserViewController.animateToolbarsIn()
+            browserCoordinator.browserViewController.finishWelcomeTransition()
         }
         remove(child: coordinator)
     }
