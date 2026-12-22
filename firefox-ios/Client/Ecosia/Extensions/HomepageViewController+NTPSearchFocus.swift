@@ -20,9 +20,16 @@ extension HomepageViewController {
         _ = searchBar.becomeFirstResponder()
     }
 
-    /// A screen being dismissed doesn't count, so the first NTP gets the keyboard as the welcome screen goes away.
+    /// Checks the NTP and its ancestors. A screen being dismissed doesn't count, so the first NTP gets the keyboard
+    /// as the welcome screen goes away.
     private var isCoveredByPresentedScreen: Bool {
-        guard let presented = presentedViewController else { return false }
-        return !presented.isBeingDismissed
+        var controller: UIViewController? = self
+        while let current = controller {
+            if let presented = current.presentedViewController, !presented.isBeingDismissed {
+                return true
+            }
+            controller = current.parent
+        }
+        return false
     }
 }

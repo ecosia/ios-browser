@@ -1172,6 +1172,19 @@ final class AnalyticsContextTests: XCTestCase, @unchecked Sendable {
                        [["mob_ios_ntp_keyboard_up": "variant_b"]])
     }
 
+    func testNTPReturnedAfterTimeAwayWithDisabledToggleHasNoExperimentGroup() {
+        let previousModel = Unleash.model
+        Unleash.model.toggles = [Unleash.Toggle(name: Unleash.Toggle.Name.ntpKeyboardUp.rawValue,
+                                                enabled: false,
+                                                variant: .init(name: "variant_b", enabled: true, payload: nil))]
+        defer { Unleash.model = previousModel }
+
+        analyticsSpy.ntpReturnedAfterTimeAway()
+
+        let event = analyticsSpy.trackedEvents.first as? Structured
+        XCTAssertEqual(event?.entities.compactMap { $0.data["ab_tests"] }.count, 0)
+    }
+
     func testNTPWallpaperChangedTracksTheWallpaperIDUnderThePickersLabel() {
         // Act
         analyticsSpy.ntpWallpaperChanged(to: "kenya1", via: .settings)

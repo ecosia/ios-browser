@@ -73,6 +73,12 @@ open class Analytics {
         return SelfDescribingJson(schema: abTestSchema, andDictionary: abTestContext)
     }
 
+    /// Like the experiments themselves, a disabled toggle counts as not enrolled.
+    private static func getExperimentContext(from toggle: Unleash.Toggle.Name) -> SelfDescribingJson? {
+        guard Unleash.isEnabled(toggle) else { return nil }
+        return getTestContext(from: toggle)
+    }
+
     public func reset() {
         User.shared.analyticsId = .init()
         tracker = Self.makeTracker()
@@ -246,7 +252,7 @@ open class Analytics {
         let event = Structured(category: Category.ntp.rawValue,
                                action: Action.view.rawValue)
             .label(Label.NTP.returnAfterTimeAway.rawValue)
-        if let context = Self.getTestContext(from: .ntpKeyboardUp) {
+        if let context = Self.getExperimentContext(from: .ntpKeyboardUp) {
             event.entities.append(context)
         }
         track(event)
@@ -676,7 +682,7 @@ extension Analytics {
             event.entities.append(brazeContext)
         }
         Self.abTestToggles.forEach { toggle in
-            if let context = Self.getTestContext(from: toggle) {
+            if let context = Self.getExperimentContext(from: toggle) {
                 event.entities.append(context)
             }
         }
