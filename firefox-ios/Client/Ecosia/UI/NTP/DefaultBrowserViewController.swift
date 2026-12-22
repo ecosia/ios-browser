@@ -9,6 +9,7 @@ import Ecosia
 @MainActor
 protocol DefaultBrowserDelegate: AnyObject {
     func defaultBrowserDidShow(_ defaultBrowser: DefaultBrowserViewController)
+    func defaultBrowserDidDismiss(_ defaultBrowser: DefaultBrowserViewController)
 }
 
 @MainActor
@@ -171,6 +172,13 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
         super.viewDidAppear(animated)
         modalTransitionStyle = .crossDissolve
         self.delegate?.defaultBrowserDidShow(self)
+    }
+
+    // Also covers a swipe down, which doesn't go through the buttons.
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard isBeingDismissed else { return }
+        delegate?.defaultBrowserDidDismiss(self)
     }
 
     private func setupViews() {

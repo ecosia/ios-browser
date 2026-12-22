@@ -23,6 +23,10 @@ extension BrowserViewController: DefaultBrowserDelegate {
     func defaultBrowserDidShow(_ defaultBrowser: DefaultBrowserViewController) {
         User.shared.markDefaultBrowserSearchPromoAsShown()
     }
+
+    func defaultBrowserDidDismiss(_ defaultBrowser: DefaultBrowserViewController) {
+        ecosiaEmbeddedHomepage?.focusNTPSearchIfNeeded()
+    }
 }
 
 // MARK: - NTP omnibox session
@@ -78,17 +82,21 @@ extension BrowserViewController {
         return true
     }
 
+    static var isEcosiaDefaultBrowserPromoDue: Bool {
+        isEligibleForEcosiaDefaultBrowserSearchPromo(
+            searchCount: User.shared.searchCount,
+            isDefaultBrowser: DefaultBrowserUtility().isDefaultBrowser,
+            promoAlreadyShown: User.shared.defaultBrowserSearchPromoShown,
+            requiredSearchCount: DefaultBrowserPromptTimingExperiment.requiredSearchCount
+        )
+    }
+
     /// Presents the default-browser promo once the search-count threshold is crossed.
     /// Safe to call repeatedly — the User flag prevents double-presentation.
     func ecosiaMaybePresentDefaultBrowserPromoForSearchThreshold() {
         guard #available(iOS 14, *) else { return }
 
-        guard Self.isEligibleForEcosiaDefaultBrowserSearchPromo(
-            searchCount: User.shared.searchCount,
-            isDefaultBrowser: DefaultBrowserUtility().isDefaultBrowser,
-            promoAlreadyShown: User.shared.defaultBrowserSearchPromoShown,
-            requiredSearchCount: DefaultBrowserPromptTimingExperiment.requiredSearchCount
-        ) else { return }
+        guard Self.isEcosiaDefaultBrowserPromoDue else { return }
 
         guard presentedViewController == nil else { return }
         guard viewIfLoaded?.window != nil else { return }
