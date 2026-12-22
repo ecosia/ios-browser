@@ -160,7 +160,9 @@ jobs:
             echo "::error::$KEY already has an agent branch ($existing). Comment on its PR instead."; exit 1
           fi
           slug=$(jq -r .summary "$RUNNER_TEMP/agent/ticket.json" | tr '[:upper:]' '[:lower:]' \
-            | sed -E 's/[^a-z0-9]+/-/g; s/^-+//' | cut -c1-40 | sed -E 's/-+$//')
+            | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')
+          # At most 40 characters, ending on a whole word.
+          if [ "${#slug}" -gt 40 ]; then slug=$(cut -c1-41 <<<"$slug" | sed -E 's/-[^-]*$//'); fi
           { echo "branch=$prefix-$slug"; echo "base=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
 
       - name: Collect the fix context
@@ -258,7 +260,7 @@ jobs:
           add-dirs: ${{ runner.temp }}/agent ${{ github.workspace }}/firefox-ios/EcosiaAgents
           transcript: ${{ runner.temp }}/agent/transcript.jsonl
           max-turns: '150'
-          model: ${{ vars.AGENTS_IMPLEMENTER_MODEL || 'claude-opus-5-5' }}
+          model: ${{ vars.AGENTS_IMPLEMENTER_MODEL || 'claude-opus-5-6' }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           # Writes stay inside the work tree and out of its .git directory, so the agent cannot
           # plant a git hook, git config or script that a later git call or step would run.

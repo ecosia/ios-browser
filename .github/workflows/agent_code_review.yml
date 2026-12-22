@@ -138,7 +138,7 @@ jobs:
           add-dirs: ${{ runner.temp }}/agent ${{ github.workspace }}/firefox-ios/EcosiaAgents
           transcript: ${{ runner.temp }}/agent/transcript.jsonl
           max-turns: '80'
-          model: ${{ vars.AGENTS_REVIEWER_MODEL || 'claude-opus-5-5' }}
+          model: ${{ vars.AGENTS_REVIEWER_MODEL || 'claude-opus-5-6' }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           allowed-tools: >-
             Read,Glob,Grep,Task,TodoWrite,

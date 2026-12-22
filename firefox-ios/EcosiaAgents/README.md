@@ -80,7 +80,7 @@ Run [setup/wizard.sh](setup/wizard.sh) once; it walks through each step.
 | `JIRA_SITE_URL` | variable | Optional, default `https://ecosia.atlassian.net`; only for links to the Jira ticket. |
 | `AGENTS_REVIEWERS` | variable | Reviewers requested at hand-back, e.g. `ecosia/ios`. |
 | `AGENTS_MAX_FIX_ROUNDS` | variable | Optional, default 3. |
-| `AGENTS_IMPLEMENTER_MODEL`, `AGENTS_REVIEWER_MODEL`, `AGENTS_QA_MODEL` | variables | Optional Claude model ID per agent, default `claude-opus-5-5`. The Code Reviewer's sub-agents use the Code Reviewer's model. Change one at a time, so a pilot result can be traced to it. |
+| `AGENTS_IMPLEMENTER_MODEL`, `AGENTS_REVIEWER_MODEL`, `AGENTS_QA_MODEL` | variables | Optional Claude model ID per agent, default `claude-opus-5-6`. The Code Reviewer's sub-agents use the Code Reviewer's model. Change one at a time, so a pilot result can be traced to it. |
 
 ## Files
 
