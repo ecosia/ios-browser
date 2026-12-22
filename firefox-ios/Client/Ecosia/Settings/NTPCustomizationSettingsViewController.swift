@@ -58,6 +58,7 @@ final class NTPCustomizationSetting: BoolSetting {
     convenience init(prefs: Prefs, theme: Theme, config: CustomizableNTPSettingConfig) {
         self.init(prefs: prefs,
                   theme: theme,
+                  prefKey: config.settingKey,
                   defaultValue: true,
                   titleText: .localized(config.localizedTitleKey))
         self.config = config

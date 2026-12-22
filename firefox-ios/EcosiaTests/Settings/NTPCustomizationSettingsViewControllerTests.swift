@@ -6,6 +6,7 @@
 @testable import Ecosia
 
 import Common
+import SnowplowTracker
 import XCTest
 
 final class NTPCustomizationSettingsViewControllerTests: XCTestCase {
@@ -53,6 +54,50 @@ final class NTPCustomizationSettingsViewControllerTests: XCTestCase {
         XCTAssertEqual(showOnHomepageSection.children.count, 2)
         XCTAssertTrue(showOnHomepageSection.children[0] is HomePageSettingViewController.TopSitesSettings)
         XCTAssertTrue(showOnHomepageSection.children[1] is NTPCustomizationSetting)
+    }
+
+    @MainActor
+    func testToggleClimateImpact_savesTheSettingAndTracksTheChange() throws {
+        let originalValue = User.shared.showClimateImpact
+        let analyticsSpy = AnalyticsSpy()
+        Analytics.shared = analyticsSpy
+        defer {
+            User.shared.showClimateImpact = originalValue
+            Analytics.shared = Analytics()
+        }
+        User.shared.showClimateImpact = true
+        let setting = try XCTUnwrap(createSubject().generateSettings()[1].children[1] as? NTPCustomizationSetting)
+        let switchView = setting.control.switchView
+
+        switchView.isOn = false
+        setting.switchValueChanged(switchView)
+        XCTAssertFalse(User.shared.showClimateImpact)
+
+        switchView.isOn = true
+        setting.switchValueChanged(switchView)
+        XCTAssertTrue(User.shared.showClimateImpact)
+
+        let events = analyticsSpy.trackedEvents
+            .compactMap { $0 as? Structured }
+            .filter { $0.label == Analytics.Label.NTP.impact.rawValue }
+        XCTAssertEqual(events.map(\.action), [
+            Analytics.Action.NTPCustomization.disable.rawValue,
+            Analytics.Action.NTPCustomization.enable.rawValue
+        ])
+    }
+
+    @MainActor
+    func testClosingTheScreen_notifiesTheHomepageToRefresh() {
+        let subject = createSubject()
+        let settingsDelegate = MockSettingsDelegate()
+        subject.settingsDelegate = settingsDelegate
+        let homepageNotified = expectation(forNotification: .HomePanelPrefsChanged, object: nil)
+
+        withExtendedLifetime(settingsDelegate) {
+            subject.viewWillDisappear(false)
+        }
+
+        wait(for: [homepageNotified], timeout: 1)
     }
 
     // MARK: - Helper

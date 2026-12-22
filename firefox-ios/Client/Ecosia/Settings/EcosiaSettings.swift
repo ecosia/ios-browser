@@ -7,9 +7,11 @@ import UIKit
 import Shared
 import Ecosia
 
-// Ecosia: Optional default so NTP customization and other Ecosia settings can call reloadHomepage().
+// Ecosia: The homepage can stay on screen beneath the settings sheet, so `viewWillAppear` may not refresh it.
 extension SettingsDelegate {
-    func reloadHomepage() {}
+    func reloadHomepage() {
+        NotificationCenter.default.post(name: .HomePanelPrefsChanged, object: nil)
+    }
 }
 
 func ecosiaDisclosureIndicator(theme: Theme) -> UIImageView {
