@@ -400,9 +400,33 @@ extension Tab {
     }
 }
 
+/// Lets AI Chat's own back button leave the chat like the native close button, since the web can't reach the
+/// native home page.
+final class FocusedChatBackHandler: NSObject, WKScriptMessageHandler {
+    static let name = "ecosiaFocusedChatBack"
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame else { return }
+        var responder: UIResponder? = message.webView
+        while let current = responder {
+            if let browser = current as? BrowserViewController {
+                browser.ecosiaDidTapFocusedChatClose()
+                return
+            }
+            responder = current.next
+        }
+    }
+}
+
 extension UserScriptManager {
     /// Adds the answer experience page patch when its variant is on.
     static func ecosiaAddAnswerExperiencePagePatch(to webView: WKWebView?) {
+        // Scripts are injected again on changes, and adding a handler twice under one name crashes
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: FocusedChatBackHandler.name)
+        if AnswerExperienceVariant.current.keepsNavigationToolbar {
+            webView?.configuration.userContentController.add(FocusedChatBackHandler(), name: FocusedChatBackHandler.name)
+        }
         guard let source = AnswerExperienceVariant.current.pageScriptSource else { return }
         let script = WKUserScript(source: source,
                                   injectionTime: .atDocumentStart,
@@ -446,6 +470,11 @@ extension BrowserViewController {
     /// Whether the browser chrome is hidden for focused chat right now.
     var ecosiaIsFocusedChatApplied: Bool {
         (objc_getAssociatedObject(self, &FocusedChatAssociatedKeys.chrome) as? FocusedChatChrome)?.isApplied ?? false
+    }
+
+    /// Whether focused chat hides the bottom toolbar right now.
+    var ecosiaFocusedChatHidesNavigationToolbar: Bool {
+        ecosiaIsFocusedChatApplied && !AnswerExperienceVariant.current.keepsNavigationToolbar
     }
 
     /// The status bar style over the page-coloured strip, while in focused chat.
@@ -991,6 +1020,9 @@ extension BrowserViewController {
         ecosiaUpdateFocusedChat(animated: false)
         if chrome.isApplied {
             updateFocusedChatControlsPosition(chrome)
+            if previous.keepsNavigationToolbar != chrome.variant.keepsNavigationToolbar {
+                animateFocusedChatChrome(isApplied: true, animated: false, chrome: chrome)
+            }
         }
     }
 
@@ -1018,6 +1050,9 @@ extension BrowserViewController {
         let addressToolbar = addressToolbarContainer
         let navigationToolbar = focusedChatNavigationToolbar
         let showsNavigationToolbar = toolbarHelper.shouldShowNavigationToolbar(for: traitCollection)
+        let keepsNavigation = AnswerExperienceVariant.current.keepsNavigationToolbar
+        let hideNavigation = (isApplied && !keepsNavigation) || !showsNavigationToolbar
+        let showsControls = isApplied && !keepsNavigation
 
         view.layoutIfNeeded()
         if isApplied {
@@ -1031,15 +1066,16 @@ extension BrowserViewController {
             // Start from off-screen so the bars slide back in.
             addressToolbar.transform = CGAffineTransform(translationX: 0, y: addressOffset)
             addressToolbar.alpha = 0
-            navigationToolbar?.transform = CGAffineTransform(translationX: 0, y: navigationOffset)
-            navigationToolbar?.alpha = 0
+            if !keepsNavigation {
+                navigationToolbar?.transform = CGAffineTransform(translationX: 0, y: navigationOffset)
+                navigationToolbar?.alpha = 0
+            }
         }
-        chrome.controlsGroup.isHidden = false
+        chrome.controlsGroup.isHidden = keepsNavigation
 
         let changes = { [weak self] in
             guard let self else { return }
             self.ecosiaUpdateAddressToolbarVisibility()
-            let hideNavigation = isApplied || !showsNavigationToolbar
             if navigationToolbar?.isHidden != hideNavigation {
                 navigationToolbar?.isHidden = hideNavigation
             }
@@ -1048,15 +1084,19 @@ extension BrowserViewController {
             }
             addressToolbar.transform = transform(addressOffset)
             addressToolbar.alpha = isApplied ? 0 : 1
-            navigationToolbar?.transform = transform(navigationOffset)
-            navigationToolbar?.alpha = isApplied ? 0 : 1
+            if !keepsNavigation {
+                navigationToolbar?.transform = transform(navigationOffset)
+                navigationToolbar?.alpha = isApplied ? 0 : 1
+            }
             chrome.statusBarStrip.alpha = isApplied ? 1 : 0
             chrome.homeIndicatorSpacerHeightConstraint?.constant = self.view.safeAreaInsets.bottom
-            if chrome.homeIndicatorSpacer.isHidden == isApplied {
-                chrome.homeIndicatorSpacer.isHidden = !isApplied
+            // The bottom toolbar covers the home indicator area itself
+            let hideSpacer = !(isApplied && hideNavigation)
+            if chrome.homeIndicatorSpacer.isHidden != hideSpacer {
+                chrome.homeIndicatorSpacer.isHidden = hideSpacer
             }
-            chrome.showControlsGlass(isApplied)
-            chrome.controls.forEach { $0.alpha = isApplied ? 1 : 0 }
+            chrome.showControlsGlass(showsControls)
+            chrome.controls.forEach { $0.alpha = showsControls ? 1 : 0 }
             self.view.layoutIfNeeded()
         }
 
@@ -1067,7 +1107,7 @@ extension BrowserViewController {
             addressToolbar.alpha = 1
             navigationToolbar?.transform = .identity
             navigationToolbar?.alpha = 1
-            chrome.controlsGroup.isHidden = !chrome.isApplied
+            chrome.controlsGroup.isHidden = !chrome.isApplied || AnswerExperienceVariant.current.keepsNavigationToolbar
             self.updateBlurViews()
             self.setNeedsStatusBarAppearanceUpdate()
         }

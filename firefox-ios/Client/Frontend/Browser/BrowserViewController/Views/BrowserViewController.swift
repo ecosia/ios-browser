@@ -890,10 +890,10 @@ class BrowserViewController: UIViewController,
         let showNavToolbar = toolbarHelper.shouldShowNavigationToolbar(for: newCollection)
         let showTopTabs = toolbarHelper.shouldShowTabStrip(for: newCollection)
 
-        /* Ecosia: Focused chat keeps the navigation toolbar hidden (answer experience prototype)
+        /* Ecosia: Focused chat can keep the navigation toolbar hidden (answer experience prototype)
         if showNavToolbar {
          */
-        if showNavToolbar && !ecosiaIsFocusedChatApplied {
+        if showNavToolbar && !ecosiaFocusedChatHidesNavigationToolbar {
             navigationToolbarContainer.isHidden = false
             navigationToolbarContainer.applyTheme(theme: currentTheme())
             updateTabCountUsingTabManager(self.tabManager)

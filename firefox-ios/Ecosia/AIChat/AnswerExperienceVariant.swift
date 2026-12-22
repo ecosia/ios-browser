@@ -42,6 +42,12 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         self != .off
     }
 
+    /// Whether the bottom toolbar stays in focused chat. AI Chat's own floating header then stands in for the
+    /// native pill, so the pill isn't shown.
+    public var keepsNavigationToolbar: Bool {
+        self == .hideBarsWithWebHeader
+    }
+
     /// Whether a script runs in AI Chat pages, which also moves the native pill to the top right.
     public var hasPagePatch: Bool {
         pageScriptSource != nil
@@ -61,11 +67,18 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         self == .hideBarsWithWebHeader ? URL(string: "https://core-36104.www.ecosia-dev.xyz") : nil
     }
 
-    /// Turns on the AI Overview with its AI Chat follow-up on the preview, which a PR preview doesn't by default.
+    /// Turns on the AI Overview with its AI Chat follow-up on the preview, which a PR preview doesn't by default:
+    /// for every search, and outside the ads test (cs-3337), whose control group gets no overview.
     public var webPreviewSearchItems: [URLQueryItem] {
         guard webPreviewRoot != nil else { return [] }
-        return ["feature-ai-chat-available", "feature-cs-3285-aio-v2-release", "feature-cs-aio-january-release"]
-            .map { URLQueryItem(name: $0, value: "enabled") }
+        return [
+            URLQueryItem(name: "feature-aie-ai-overviews", value: "aio_enabled"),
+            URLQueryItem(name: "feature-force-ai-overviews", value: "enabled"),
+            URLQueryItem(name: "feature-cs-3337-aio-ads-impact", value: "control"),
+            URLQueryItem(name: "feature-ai-chat-available", value: "enabled"),
+            URLQueryItem(name: "feature-cs-3285-aio-v2-release", value: "enabled"),
+            URLQueryItem(name: "feature-cs-aio-january-release", value: "enabled"),
+        ]
     }
 
     /// Whether a tab is shown as focused chat. The web view's URL wins: it already holds a load that hasn't committed.
@@ -118,8 +131,8 @@ public enum AnswerExperienceVariant: String, CaseIterable {
     })();
     """
 
-    /// Tells AI Chat it is shown as focused chat, so it swaps its site header for floating buttons and leaves
-    /// the top right free for the native pill. Same timing and path rules as the page patch.
+    /// Tells AI Chat it is shown as focused chat, so it swaps its site header for floating buttons.
+    /// Same timing and path rules as the page patch.
     public static let webHeaderScriptSource = """
     (function () {
       if (window.__ecosiaAnswerExperienceWebHeader) { return; }

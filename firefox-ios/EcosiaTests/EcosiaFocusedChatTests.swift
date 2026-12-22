@@ -70,6 +70,10 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertNil(AnswerExperienceVariant.hideBars.pageScriptSource)
     }
 
+    func testOnlyTheWebHeaderVariantKeepsTheNavigationToolbar() {
+        XCTAssertEqual(AnswerExperienceVariant.allCases.filter(\.keepsNavigationToolbar), [.hideBarsWithWebHeader])
+    }
+
     func testAIChatOnAWebPreviewIsFocusedChat() {
         let preview = URL(string: "https://core-36104.www.ecosia-dev.xyz/ai-chat")!
         XCTAssertTrue(AnswerExperienceVariant.isFocusedChat(tabURL: preview, webViewURL: preview, variant: .hideBarsWithWebHeader))
@@ -91,6 +95,7 @@ final class EcosiaFocusedChatTests: XCTestCase {
 
         XCTAssertEqual(url.host, "core-36104.www.ecosia-dev.xyz")
         XCTAssertTrue(url.absoluteString.contains("feature-ai-chat-available=enabled"))
+        XCTAssertTrue(url.absoluteString.contains("feature-cs-3337-aio-ads-impact=control"))
         XCTAssertTrue(url.isEcosiaSearchQuery())
         XCTAssertEqual(url.getEcosiaSearchQuery(), "trees")
     }
