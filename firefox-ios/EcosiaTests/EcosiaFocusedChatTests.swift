@@ -70,8 +70,8 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertNil(AnswerExperienceVariant.hideBars.pageScriptSource)
     }
 
-    func testOnlyTheWebHeaderVariantKeepsTheNavigationToolbar() {
-        XCTAssertEqual(AnswerExperienceVariant.allCases.filter(\.keepsNavigationToolbar), [.hideBarsWithWebHeader])
+    func testOnlyTheWebHeaderVariantHasAWebHeader() {
+        XCTAssertEqual(AnswerExperienceVariant.allCases.filter(\.hasWebHeader), [.hideBarsWithWebHeader])
     }
 
     func testAIChatOnAWebPreviewIsFocusedChat() {

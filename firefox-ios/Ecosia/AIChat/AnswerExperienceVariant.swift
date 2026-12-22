@@ -42,9 +42,8 @@ public enum AnswerExperienceVariant: String, CaseIterable {
         self != .off
     }
 
-    /// Whether the bottom toolbar stays in focused chat. AI Chat's own floating header then stands in for the
-    /// native pill, so the pill isn't shown.
-    public var keepsNavigationToolbar: Bool {
+    /// Whether AI Chat draws its own floating header, which stands in for the native pill.
+    public var hasWebHeader: Bool {
         self == .hideBarsWithWebHeader
     }
 

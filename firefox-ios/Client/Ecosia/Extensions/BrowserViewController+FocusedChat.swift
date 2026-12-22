@@ -400,8 +400,8 @@ extension Tab {
     }
 }
 
-/// Lets AI Chat's own back button leave the chat like the native close button, since the web can't reach the
-/// native home page.
+/// Lets AI Chat's own header leave the chat, since the web can't reach the native home page or the tab's history:
+/// its × acts like the native close button, and its new chat ("home") goes to the home page.
 final class FocusedChatBackHandler: NSObject, WKScriptMessageHandler {
     static let name = "ecosiaFocusedChatBack"
 
@@ -411,7 +411,11 @@ final class FocusedChatBackHandler: NSObject, WKScriptMessageHandler {
         var responder: UIResponder? = message.webView
         while let current = responder {
             if let browser = current as? BrowserViewController {
-                browser.ecosiaDidTapFocusedChatClose()
+                if message.body as? String == "home" {
+                    browser.ecosiaLeaveFocusedChatToHome()
+                } else {
+                    browser.ecosiaDidTapFocusedChatClose()
+                }
                 return
             }
             responder = current.next
@@ -424,7 +428,7 @@ extension UserScriptManager {
     static func ecosiaAddAnswerExperiencePagePatch(to webView: WKWebView?) {
         // Scripts are injected again on changes, and adding a handler twice under one name crashes
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: FocusedChatBackHandler.name)
-        if AnswerExperienceVariant.current.keepsNavigationToolbar {
+        if AnswerExperienceVariant.current.hasWebHeader {
             webView?.configuration.userContentController.add(FocusedChatBackHandler(), name: FocusedChatBackHandler.name)
         }
         guard let source = AnswerExperienceVariant.current.pageScriptSource else { return }
@@ -470,11 +474,6 @@ extension BrowserViewController {
     /// Whether the browser chrome is hidden for focused chat right now.
     var ecosiaIsFocusedChatApplied: Bool {
         (objc_getAssociatedObject(self, &FocusedChatAssociatedKeys.chrome) as? FocusedChatChrome)?.isApplied ?? false
-    }
-
-    /// Whether focused chat hides the bottom toolbar right now.
-    var ecosiaFocusedChatHidesNavigationToolbar: Bool {
-        ecosiaIsFocusedChatApplied && !AnswerExperienceVariant.current.keepsNavigationToolbar
     }
 
     /// The status bar style over the page-coloured strip, while in focused chat.
@@ -660,6 +659,13 @@ extension BrowserViewController {
             tab.loadRequest(PrivilegedRequest(url: HomePanelType.topSites.internalUrl) as URLRequest)
         }
         // Both loads change the web view's URL straight away, so the bars come back without waiting for the page
+        ecosiaUpdateFocusedChat()
+    }
+
+    /// New chat in AI Chat's own header: the next chat starts from the native home page.
+    func ecosiaLeaveFocusedChatToHome() {
+        guard ecosiaIsFocusedChatApplied, let tab = tabManager.selectedTab else { return }
+        tab.loadRequest(PrivilegedRequest(url: HomePanelType.topSites.internalUrl) as URLRequest)
         ecosiaUpdateFocusedChat()
     }
 
@@ -1020,7 +1026,7 @@ extension BrowserViewController {
         ecosiaUpdateFocusedChat(animated: false)
         if chrome.isApplied {
             updateFocusedChatControlsPosition(chrome)
-            if previous.keepsNavigationToolbar != chrome.variant.keepsNavigationToolbar {
+            if previous.hasWebHeader != chrome.variant.hasWebHeader {
                 animateFocusedChatChrome(isApplied: true, animated: false, chrome: chrome)
             }
         }
@@ -1050,9 +1056,9 @@ extension BrowserViewController {
         let addressToolbar = addressToolbarContainer
         let navigationToolbar = focusedChatNavigationToolbar
         let showsNavigationToolbar = toolbarHelper.shouldShowNavigationToolbar(for: traitCollection)
-        let keepsNavigation = AnswerExperienceVariant.current.keepsNavigationToolbar
-        let hideNavigation = (isApplied && !keepsNavigation) || !showsNavigationToolbar
-        let showsControls = isApplied && !keepsNavigation
+        let hasWebHeader = AnswerExperienceVariant.current.hasWebHeader
+        let hideNavigation = isApplied || !showsNavigationToolbar
+        let showsControls = isApplied && !hasWebHeader
 
         view.layoutIfNeeded()
         if isApplied {
@@ -1066,12 +1072,10 @@ extension BrowserViewController {
             // Start from off-screen so the bars slide back in.
             addressToolbar.transform = CGAffineTransform(translationX: 0, y: addressOffset)
             addressToolbar.alpha = 0
-            if !keepsNavigation {
-                navigationToolbar?.transform = CGAffineTransform(translationX: 0, y: navigationOffset)
-                navigationToolbar?.alpha = 0
-            }
+            navigationToolbar?.transform = CGAffineTransform(translationX: 0, y: navigationOffset)
+            navigationToolbar?.alpha = 0
         }
-        chrome.controlsGroup.isHidden = keepsNavigation
+        chrome.controlsGroup.isHidden = hasWebHeader
 
         let changes = { [weak self] in
             guard let self else { return }
@@ -1084,16 +1088,12 @@ extension BrowserViewController {
             }
             addressToolbar.transform = transform(addressOffset)
             addressToolbar.alpha = isApplied ? 0 : 1
-            if !keepsNavigation {
-                navigationToolbar?.transform = transform(navigationOffset)
-                navigationToolbar?.alpha = isApplied ? 0 : 1
-            }
+            navigationToolbar?.transform = transform(navigationOffset)
+            navigationToolbar?.alpha = isApplied ? 0 : 1
             chrome.statusBarStrip.alpha = isApplied ? 1 : 0
             chrome.homeIndicatorSpacerHeightConstraint?.constant = self.view.safeAreaInsets.bottom
-            // The bottom toolbar covers the home indicator area itself
-            let hideSpacer = !(isApplied && hideNavigation)
-            if chrome.homeIndicatorSpacer.isHidden != hideSpacer {
-                chrome.homeIndicatorSpacer.isHidden = hideSpacer
+            if chrome.homeIndicatorSpacer.isHidden == isApplied {
+                chrome.homeIndicatorSpacer.isHidden = !isApplied
             }
             chrome.showControlsGlass(showsControls)
             chrome.controls.forEach { $0.alpha = showsControls ? 1 : 0 }
@@ -1107,7 +1107,7 @@ extension BrowserViewController {
             addressToolbar.alpha = 1
             navigationToolbar?.transform = .identity
             navigationToolbar?.alpha = 1
-            chrome.controlsGroup.isHidden = !chrome.isApplied || AnswerExperienceVariant.current.keepsNavigationToolbar
+            chrome.controlsGroup.isHidden = !chrome.isApplied || AnswerExperienceVariant.current.hasWebHeader
             self.updateBlurViews()
             self.setNeedsStatusBarAppearanceUpdate()
         }
