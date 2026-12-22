@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       tags:
-        description: 'Comma-separated tags (upgrade, chc, smoke, or an area); a test runs if it has any of them'
+        description: 'Comma-separated tags (upgrade, chc, smoke, or an area); a test runs if it has any of them. none: only test-ids, or just upload the build'
         required: false
         default: 'smoke'
       test-ids:
@@ -39,6 +39,10 @@ on:
         default: beta
       ref:
         description: 'Branch, tag or commit to build, for example upgrade/firefox (default: this run''s ref)'
+        required: false
+        default: ''
+      version:
+        description: 'Version to give the build, for example 13.0.0 (default: the ref''s own). An update-path test needs an older version on MobileBoost to start from'
         required: false
         default: ''
       build-id:
@@ -61,8 +65,9 @@ jobs:
       BUILD: ${{ github.event_name == 'schedule' && 'production' || inputs.build }}
       TAGS: ${{ github.event_name == 'schedule' && 'chc' || inputs.tags }}
       BUILD_ID: ${{ inputs.build-id }}
+      VERSION: ${{ inputs.version }}
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -106,8 +111,11 @@ jobs:
           MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
           TEST_IDS: ${{ inputs.test-ids }}
         run: |
+          if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must look like 13.0.0"; exit 1
+          fi
           ids=""
-          if [ -n "$TAGS" ]; then
+          if [ -n "$TAGS" ] && [ "$TAGS" != none ]; then
             status=0
             ids=$(python3 -I .acceptance-specs/firefox-ios/Ecosia/acceptance-tests/sync.py select \
               --tags "$TAGS" --build "$BUILD" --generated-only 2> select.log) || status=$?
@@ -120,6 +128,7 @@ jobs:
             if [ "$status" -ne 0 ]; then exit "$status"; fi
           fi
           ids=$(printf '%s,%s' "$ids" "$TEST_IDS" | tr -s ',' | sed 's/^,//; s/,$//')
+          if [ -z "$ids" ] && [ "$TAGS" = none ]; then echo "No tests: only uploading the build"; exit 0; fi
           if [ -z "$ids" ]; then echo "No tests selected"; exit 1; fi
           echo "Tests: $ids"
           echo "test-ids=$ids" >> "$GITHUB_OUTPUT"
@@ -177,6 +186,7 @@ jobs:
             -skipMacroValidation \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             CODE_SIGN_IDENTITY=- \
+            ${VERSION:+"MARKETING_VERSION=$VERSION"} \
             build
 
       # MobileBoost takes a simulator build as a zip with the .app at its root.
@@ -198,8 +208,9 @@ jobs:
           # filtered by metadata trigger: schedule).
           metadata=$(jq -cn --arg branch "$REF" --arg commit "$(git rev-parse HEAD)" \
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --arg trigger "$GITHUB_EVENT_NAME" --arg build "$BUILD" \
-            '{branch: $branch, commit: $commit, workflowRun: $run, trigger: $trigger, build: $build}')
+            --arg trigger "$GITHUB_EVENT_NAME" --arg build "$BUILD" --arg version "$VERSION" \
+            '{branch: $branch, commit: $commit, workflowRun: $run, trigger: $trigger, build: $build}
+              + (if $version == "" then {} else {versionLabel: $version} end)')
           echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
 
       - name: Upload build to MobileBoost
@@ -229,6 +240,7 @@ jobs:
           fi
 
       - name: Run tests on MobileBoost
+        if: steps.select.outputs.test-ids != ''
         uses: MobileBoostHQ/actions/run-tests@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
         with:
           api-key: ${{ secrets.MOBILEBOOST_API_KEY }}

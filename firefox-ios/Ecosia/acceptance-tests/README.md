@@ -104,8 +104,9 @@ Copies each named environment variable to the MobileBoost variable of the same n
 gh workflow run acceptance_test_run.yml -f tags=upgrade -f ref=upgrade/firefox -f build=beta
 ```
 
-- **Inputs:** `tags` (default `smoke`) and `test-ids` choose the tests; `build` is `beta` or `production`; `ref` is the branch, tag or commit to build (default the run's own); `build-id` runs a build already on MobileBoost instead of building one.
+- **Inputs:** `tags` (default `smoke`; `none` for only `test-ids`, or just the upload) and `test-ids` choose the tests; `build` is `beta` or `production`; `ref` is the branch, tag or commit to build (default the run's own); `version` relabels the build (default the ref's own version); `build-id` runs a build already on MobileBoost instead of building one.
 - **Which tests:** always the specs of the workflow's own ref, through `sync.py select`, whatever ref it builds. So `upgrade/firefox` needs neither this workflow nor the specs.
+- **Update-path tests** (`start-on-older-version`) start from a build with a lower version. MobileBoost doesn't document which one it picks, so upload a `main` build whose version is the highest below the upgrade's, for example `main` as 12.8.1 and `upgrade/firefox` as 13.0.0.
 - **Builds:** the iOS Simulator, scheme `Ecosia`, arm64. `beta` is configuration `Testing` (bundle id `com.ecosia.ecosiaapp.firefox`, staging backend from the `STAGING_XCCONFIG` secret). `production` is configuration `Release` (bundle id `com.ecosia.ecosiaapp`, production backend), and needs the `PRODUCTION_XCCONFIG` secret: the base64 of `Production.xcconfig`.
 - **Results:** it waits for them, writes them to the job summary and fails when a test fails or is blocked. Tests without generated code are left out, because MobileBoost rejects the whole run otherwise; the summary lists them. A test named in `test-ids` is never left out.
 - It uses the `MOBILEBOOST_API_KEY` secret and the `MOBILEBOOST_ORG_ID` variable. GitHub offers a manual trigger only once the workflow file is on `main`, and runs the schedule only from `main`.
