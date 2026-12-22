@@ -98,14 +98,26 @@ jobs:
           path: .acceptance-specs
           sparse-checkout: firefox-ios/Ecosia/acceptance-tests
 
+      # MobileBoost rejects the whole run when one test has no generated code, so select leaves those
+      # out. The job summary lists every test left out: a green run didn't test them.
       - name: Select the tests
         id: select
         env:
+          MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
           TEST_IDS: ${{ inputs.test-ids }}
         run: |
           ids=""
           if [ -n "$TAGS" ]; then
-            ids=$(python3 -I .acceptance-specs/firefox-ios/Ecosia/acceptance-tests/sync.py select --tags "$TAGS" --build "$BUILD")
+            status=0
+            ids=$(python3 -I .acceptance-specs/firefox-ios/Ecosia/acceptance-tests/sync.py select \
+              --tags "$TAGS" --build "$BUILD" --generated-only 2> select.log) || status=$?
+            cat select.log
+            if grep -q '^skipped ' select.log; then
+              echo "::warning::$(grep -c '^skipped ' select.log) selected tests were left out; see the job summary"
+              { echo "Left out of this run:"; echo; sed -n 's/^skipped /- /p' select.log; echo; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            rm select.log
+            if [ "$status" -ne 0 ]; then exit "$status"; fi
           fi
           ids=$(printf '%s,%s' "$ids" "$TEST_IDS" | tr -s ',' | sed 's/^,//; s/,$//')
           if [ -z "$ids" ]; then echo "No tests selected"; exit 1; fi
@@ -201,8 +213,7 @@ jobs:
           metadata: ${{ steps.package.outputs.metadata }}
 
       # ai-sdet runs the generated test code for the Platform tests. Waits for the results, writes
-      # them to the job summary, and fails the job when a test fails or is blocked. Tests that have
-      # no generated code yet are skipped with a warning.
+      # them to the job summary, and fails the job when a test fails or is blocked.
       - name: Report the build
         id: build
         env:

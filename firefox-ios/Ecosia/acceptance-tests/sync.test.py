@@ -227,6 +227,24 @@ class Select(unittest.TestCase):
     def test_any_tag_matches_and_manual_never_runs(self):
         self.assertEqual(sync.select(self.tests(), ["smoke", "chc"], "beta")[0], ["a", "b", "e"])
 
+    def test_tests_without_generated_code_are_left_out_and_reported(self):
+        chosen, skipped = sync.select(self.tests(), ["smoke"], "beta", {"a"})
+        self.assertEqual(chosen, ["a"])
+        self.assertIn("b (no generated code yet)", skipped)
+
+    def generated_ids(self, tests):
+        api = sync.Api("key")
+        with mock.patch.object(api, "call", lambda method, path: {"tests": tests}):
+            return api.generated_ids()
+
+    def test_generated_ids_need_a_code_file(self):
+        self.assertEqual(self.generated_ids([{"id": "a", "codeFilePath": "test_a.py"},
+                                             {"testId": "b", "codeFilePath": None}, {"id": "c"}]), {"a"})
+
+    def test_a_missing_code_file_field_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            self.generated_ids([{"id": "a"}])
+
 
 class EnvApi:
     def __init__(self, existing):

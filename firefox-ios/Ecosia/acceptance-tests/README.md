@@ -87,7 +87,7 @@ MOBILEBOOST_API_KEY=mb_live_… ECOSIA_TEST_PASSWORD=… python3 -I firefox-ios/
 python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py select --tags chc --build production
 ```
 
-Prints the ids of the tests a run of these tags selects, comma-separated, leaving out `manual` tests and, with `--build production`, `beta-only` ones. The run workflow uses it.
+Prints the ids of the tests a run of these tags selects, comma-separated, leaving out `manual` tests and, with `--build production`, `beta-only` ones. `--generated-only` also asks MobileBoost (so it needs `MOBILEBOOST_API_KEY`) and leaves out tests without generated code. The run workflow uses it.
 
 Copies each named environment variable to the MobileBoost variable of the same name, creating it or replacing its value. A spec names a credential by its variable, for example `ECOSIA_TEST_EMAIL`; the test reads it from MobileBoost. Nothing is copied when one of the names isn't set, and no value is printed.
 
@@ -107,7 +107,7 @@ gh workflow run acceptance_test_run.yml -f tags=upgrade -f ref=upgrade/firefox -
 - **Inputs:** `tags` (default `smoke`) and `test-ids` choose the tests; `build` is `beta` or `production`; `ref` is the branch, tag or commit to build (default the run's own); `build-id` runs a build already on MobileBoost instead of building one.
 - **Which tests:** always the specs of the workflow's own ref, through `sync.py select`, whatever ref it builds. So `upgrade/firefox` needs neither this workflow nor the specs.
 - **Builds:** the iOS Simulator, scheme `Ecosia`, arm64. `beta` is configuration `Testing` (bundle id `com.ecosia.ecosiaapp.firefox`, staging backend from the `STAGING_XCCONFIG` secret). `production` is configuration `Release` (bundle id `com.ecosia.ecosiaapp`, production backend), and needs the `PRODUCTION_XCCONFIG` secret: the base64 of `Production.xcconfig`.
-- **Results:** it waits for them, writes them to the job summary and fails when a test fails or is blocked. Tests without generated code yet are skipped.
+- **Results:** it waits for them, writes them to the job summary and fails when a test fails or is blocked. Tests without generated code are left out, because MobileBoost rejects the whole run otherwise; the summary lists them. A test named in `test-ids` is never left out.
 - It uses the `MOBILEBOOST_API_KEY` secret and the `MOBILEBOOST_ORG_ID` variable. GitHub offers a manual trigger only once the workflow file is on `main`, and runs the schedule only from `main`.
 - The upload's metadata carries `trigger` (`schedule` or `workflow_dispatch`), `build` and the ref, so a MobileBoost schedule can start on the weekly build alone.
 

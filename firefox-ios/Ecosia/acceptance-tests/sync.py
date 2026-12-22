@@ -12,7 +12,7 @@ in <area>/<title>.md.
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py select --tags smoke --build beta  # test ids to run
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py env NAME...  # copy variables to MobileBoost
 
-diff, push, pull and env read the API key from MOBILEBOOST_API_KEY (mb_live_...).
+diff, push, pull, env and select --generated-only read the API key from MOBILEBOOST_API_KEY (mb_live_...).
 See README.md for the file format and what each command changes.
 """
 
@@ -201,6 +201,13 @@ class Api:
     def tests(self):
         return [normalise(t) for t in self.call("GET", "/tests").get("tests", [])]
 
+    def generated_ids(self):
+        """The ids of the tests that have generated code. MobileBoost rejects a whole run when one hasn't."""
+        tests = self.call("GET", "/tests").get("tests", [])
+        if tests and not any("codeFilePath" in t for t in tests):
+            raise SystemExit("GET /tests no longer returns codeFilePath, so select can't tell which tests have code")
+        return {t.get("id") or t.get("testId") for t in tests if t.get("codeFilePath")}
+
     def folders(self):
         """Folder path -> id."""
         body = self.call("GET", "/tests/folders")
@@ -368,8 +375,10 @@ def cmd_pull(args):
     print(f"wrote {count} spec files from '{args.root}'")
 
 
-def select(tests, tags, build):
-    """The ids of the tests a run of these tags runs on this build ('beta' or 'production')."""
+def select(tests, tags, build, generated=None):
+    """The ids of the tests a run of these tags runs on this build ('beta' or 'production').
+
+    With 'generated', the ids of the tests that have generated code, the others are left out."""
     chosen, skipped = [], []
     for t in tests:
         if not set(t["tags"]) & set(tags) or MANUAL in t["tags"]:
@@ -378,6 +387,8 @@ def select(tests, tags, build):
             skipped.append(f"{t['title']} ({BETA_ONLY})")
         elif not t["id"]:
             skipped.append(f"{t['title']} (not on MobileBoost yet)")
+        elif generated is not None and t["id"] not in generated:
+            skipped.append(f"{t['title']} (no generated code yet)")
         else:
             chosen.append(t["id"])
     return chosen, skipped
@@ -385,7 +396,8 @@ def select(tests, tags, build):
 
 def cmd_select(args):
     tags = [tag.strip() for tag in args.tags.split(",") if tag.strip()]
-    chosen, skipped = select(load(), tags, args.build)
+    generated = api_from_env().generated_ids() if args.generated_only else None
+    chosen, skipped = select(load(), tags, args.build, generated)
     for reason in skipped:
         print(f"skipped {reason}", file=sys.stderr)
     if not chosen:
@@ -437,6 +449,8 @@ def main(argv=None):
     pick.add_argument("--tags", required=True, help="comma-separated; a test runs if it has any of them")
     pick.add_argument("--build", choices=("beta", "production"), default="beta",
                       help=f"a production build leaves out {BETA_ONLY} tests")
+    pick.add_argument("--generated-only", action="store_true",
+                      help="ask MobileBoost, and leave out tests without generated code")
     pick.set_defaults(run=cmd_select)
     env = sub.add_parser("env", help="copy environment variables to MobileBoost, by name")
     env.add_argument("names", nargs="+", metavar="NAME")
