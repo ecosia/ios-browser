@@ -161,6 +161,7 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
         applyTheme()
 
         listenForThemeChanges(withNotificationCenter: notificationCenter)
+        presentationController?.delegate = self
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -280,6 +281,12 @@ final class DefaultBrowserViewController: UIViewController, Themeable {
         dismiss(animated: true) {
             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!, options: [:])
         }
+    }
+}
+
+extension DefaultBrowserViewController: UIAdaptivePresentationControllerDelegate {
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        Analytics.shared.defaultBrowser(.close)
     }
 }
 

@@ -13,7 +13,7 @@ open class Analytics {
     static let impactBalanceSchema = "iglu:org.ecosia/impact_balance/jsonschema/1-0-0"
     private static let abTestRoot = "ab_tests"
     /// Experiments whose Unleash assignment, control included, goes on launch and resume events.
-    private static var abTestToggles: [Unleash.Toggle.Name] { [.ntpKeyboardUp] }
+    private static var abTestToggles: [Unleash.Toggle.Name] { [.ntpKeyboardUp, .defaultBrowserPromptTiming] }
     private static let namespace = "ios_sp"
     private static let privateNamespace = "ios_sp_anonymous"
     static let installSchema = "iglu:org.ecosia/ios_install_event/jsonschema/1-0-0"
@@ -148,10 +148,14 @@ open class Analytics {
     }
 
     public func defaultBrowser(_ action: Action.Promo) {
-        track(Structured(category: Category.browser.rawValue,
-                         action: action.rawValue)
+        let event = Structured(category: Category.browser.rawValue,
+                               action: action.rawValue)
             .label(Label.DefaultBrowser.promo.rawValue)
-            .property(Property.home.rawValue))
+            .property(Property.home.rawValue)
+        if let context = Self.getExperimentContext(from: .defaultBrowserPromptTiming) {
+            event.entities.append(context)
+        }
+        track(event)
     }
 
     public func defaultBrowserSettingsShowsDetailViewVia(_ label: Label.DefaultBrowser) {
