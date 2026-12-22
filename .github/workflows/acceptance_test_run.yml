@@ -149,6 +149,8 @@ jobs:
       # Same scheme and destination as the unit tests, so the build is arm64 only. Testing for the beta
       # app, Release for production. -quiet prints only warnings and errors, so the job needs no log
       # formatter.
+      # The identity "-" signs ad hoc ("Sign to Run Locally"), so Release needs no certificate. Never turn
+      # signing off: iOS won't launch an unsigned app, and MobileBoost then reports only "no device".
       - name: Build for the simulator
         if: env.BUILD_ID == ''
         run: |
@@ -162,7 +164,7 @@ jobs:
             -derivedDataPath DerivedData \
             -skipMacroValidation \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY=- \
             build
 
       # MobileBoost takes a simulator build as a zip with the .app at its root.
@@ -177,6 +179,7 @@ jobs:
           if [ -z "$app" ]; then
             echo "No app in $products"; ls -la "$products"; exit 1
           fi
+          codesign --verify --deep --strict "$app"
           ditto -c -k --keepParent "$app" Ecosia-simulator.zip
           ls -la Ecosia-simulator.zip
           # trigger lets a MobileBoost schedule start on the weekly build only ("On build upload",
