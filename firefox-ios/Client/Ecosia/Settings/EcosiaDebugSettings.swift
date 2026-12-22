@@ -277,22 +277,29 @@ final class UnleashBrazeIntegrationSetting: UnleashVariantResetSetting {
     }
 }
 
-final class UnleashNTPKeyboardUpSetting: HiddenSetting {
+final class UnleashExperimentOverrideSetting<Experiment: UnleashExperiment>: HiddenSetting {
+    private let name: String
+
+    init(settings: SettingsTableViewController, name: String) {
+        self.name = name
+        super.init(settings: settings)
+    }
+
     override var title: NSAttributedString? {
-        NSAttributedString(string: "Debug: Unleash NTP Keyboard Up variant", attributes: [:])
+        NSAttributedString(string: "Debug: Unleash \(name) variant", attributes: [:])
     }
 
     override var status: NSAttributedString? {
-        let assigned = Unleash.isEnabled(.ntpKeyboardUp) ? Unleash.getVariant(.ntpKeyboardUp).name : "toggle off"
-        let override = NTPKeyboardUpExperiment.debugVariantOverride?.rawValue ?? "none"
+        let assigned = Unleash.isEnabled(Experiment.toggle) ? Unleash.getVariant(Experiment.toggle).name : "toggle off"
+        let override = Experiment.debugVariantOverride?.rawValue ?? "none"
         return NSAttributedString(string: "Unleash: \(assigned), override: \(override) (Click to cycle override)",
                                   attributes: [:])
     }
 
     override func onClick(_ navigationController: UINavigationController?) {
-        let overrides: [NTPKeyboardUpVariant?] = [nil] + NTPKeyboardUpVariant.allCases
-        let currentIndex = overrides.firstIndex(of: NTPKeyboardUpExperiment.debugVariantOverride) ?? 0
-        NTPKeyboardUpExperiment.debugVariantOverride = overrides[(currentIndex + 1) % overrides.count]
+        let overrides: [Experiment.Variant?] = [nil] + Experiment.Variant.allCases.map { $0 }
+        let currentIndex = overrides.firstIndex(of: Experiment.debugVariantOverride) ?? 0
+        Experiment.debugVariantOverride = overrides[(currentIndex + 1) % overrides.count]
         settings.tableView.reloadData()
     }
 }

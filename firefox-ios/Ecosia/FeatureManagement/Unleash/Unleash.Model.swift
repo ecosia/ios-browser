@@ -32,6 +32,7 @@ extension Unleash {
             case aiFreeSearching = "mob_ios_ai_free_searching"
             case sentryReporting = "mob_ios_sentry_reporting"
             case ntpKeyboardUp = "mob_ios_ntp_keyboard_up"
+            case defaultBrowserPromptTiming = "mob_ios_default_browser_prompt_timing"
         }
 
         public let name: String

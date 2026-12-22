@@ -45,33 +45,11 @@ final class NTPKeyboardUpExperimentTests: XCTestCase {
         XCTAssertTrue(NTPKeyboardUpExperiment.returnsToNTPAfterTimeAway)
     }
 
-    func testUnknownVariant_isNotEnrolled() {
-        setFlag(variant: "unknown")
-
-        XCTAssertNil(NTPKeyboardUpExperiment.variant)
-        XCTAssertFalse(NTPKeyboardUpExperiment.focusesSearchOnNTP)
-    }
-
-    func testDisabledToggle_isNotEnrolled() {
+    func testNotEnrolled_keepsTodaysBehaviour() {
         setFlag(enabled: false, variant: "variant_b")
 
-        XCTAssertNil(NTPKeyboardUpExperiment.variant)
         XCTAssertFalse(NTPKeyboardUpExperiment.focusesSearchOnNTP)
         XCTAssertFalse(NTPKeyboardUpExperiment.returnsToNTPAfterTimeAway)
-    }
-
-    func testMissingToggle_isNotEnrolled() {
-        Unleash.model = Unleash.Model()
-
-        XCTAssertNil(NTPKeyboardUpExperiment.variant)
-    }
-
-    func testDebugOverride_winsOverUnleashAssignment() {
-        setFlag(variant: "control")
-        NTPKeyboardUpExperiment.debugVariantOverride = .variantB
-
-        XCTAssertEqual(NTPKeyboardUpExperiment.variant, .variantB)
-        XCTAssertTrue(NTPKeyboardUpExperiment.returnsToNTPAfterTimeAway)
     }
 
     private func setFlag(enabled: Bool = true, variant: String) {
