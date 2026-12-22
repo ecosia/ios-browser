@@ -180,9 +180,34 @@ final class EcosiaStartAtHomeMiddlewareTests: XCTestCase, StoreTestUtility, @unc
         XCTAssertEqual(actionCalled.shouldStartAtHome, false)
     }
 
+    @MainActor
+    func test_didBrowserBecomeActiveAction_inVariantBAfterFourHours_startsAtHome() throws {
+        let subject = createSubject(with: mockProfile)
+        subject.ntpReturnHandler.isEnabled = { true }
+        subject.ntpReturnHandler.tabManager = { [mockTabManager] _ in mockTabManager! }
+        subject.ntpReturnHandler.prefs = { [mockProfile] in mockProfile!.prefs }
+        mockTabManager.selectedTab = MockTab(profile: mockProfile, windowUUID: .XCTestDefaultUUID)
+        let action = StartAtHomeAction(
+            windowUUID: .XCTestDefaultUUID,
+            actionType: StartAtHomeActionType.didBrowserBecomeActive
+        )
+
+        let expectation = XCTestExpectation(description: "Start At Home action should be dispatched")
+        mockStore.dispatchCalled = {
+            expectation.fulfill()
+        }
+
+        subject.startAtHomeProvider(appState, action)
+
+        wait(for: [expectation])
+
+        let actionCalled = try XCTUnwrap(mockStore.dispatchedActions.first as? StartAtHomeAction)
+        XCTAssertEqual(actionCalled.shouldStartAtHome, true)
+        XCTAssertEqual(mockTabManager.lastSelectedTabs.count, 1)
+    }
+
     // MARK: - Helpers
-    // Ecosia: profile parameter removed from EcosiaStartAtHomeMiddleware because prefs are unused
-    // (the middleware always returns shouldStartAtHome: false regardless of any setting).
+    // Ecosia: EcosiaStartAtHomeMiddleware takes no profile; Firefox's start at home setting never applies.
     private func createSubject(with mockProfile: Profile = MockProfile()) -> EcosiaStartAtHomeMiddleware {
         let testDate = Date(timeIntervalSince1970: 1_000_065_600)
         let lastSessionDate = Calendar.current.date(
@@ -192,9 +217,11 @@ final class EcosiaStartAtHomeMiddlewareTests: XCTestCase, StoreTestUtility, @unc
         )!
         UserDefaults.standard.setValue(lastSessionDate, forKey: "LastActiveTimestamp")
         return MainActor.assumeIsolated {
-            EcosiaStartAtHomeMiddleware(
+            let middleware = EcosiaStartAtHomeMiddleware(
                 windowManager: mockWindowManager,
                 dateProvider: MockDateProvider(fixedDate: testDate))
+            middleware.ntpReturnHandler.isEnabled = { false }
+            return middleware
         }
     }
 
