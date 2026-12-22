@@ -18,6 +18,7 @@ struct NTPReturnAfterTimeAwayHandler {
     var tabManager: (WindowUUID) -> TabManager = { (AppContainer.shared.resolve() as WindowManager).tabManager(for: $0) }
     var prefs: () -> Prefs = { (AppContainer.shared.resolve() as Profile).prefs }
     var userDefaults: UserDefaults = .standard
+    var trackReturn: () -> Void = { Analytics.shared.ntpReturnedAfterTimeAway() }
     var whenTabsRestored: (WindowUUID, @escaping @MainActor () -> Void) -> Void = { windowUUID, action in
         AppEventQueue.wait(for: .tabRestoration(windowUUID)) { ensureMainThread { action() } }
     }
@@ -45,6 +46,7 @@ struct NTPReturnAfterTimeAwayHandler {
         else { return false }
 
         tabManager.selectTab(tabManager.normalTabs.last(where: \.isFxHomeTab) ?? addNTPTab(to: tabManager))
+        trackReturn()
         return true
     }
 

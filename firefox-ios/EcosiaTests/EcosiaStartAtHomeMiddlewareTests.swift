@@ -186,6 +186,7 @@ final class EcosiaStartAtHomeMiddlewareTests: XCTestCase, StoreTestUtility, @unc
         subject.ntpReturnHandler.isEnabled = { true }
         subject.ntpReturnHandler.tabManager = { [mockTabManager] _ in mockTabManager! }
         subject.ntpReturnHandler.prefs = { [mockProfile] in mockProfile!.prefs }
+        subject.ntpReturnHandler.trackReturn = {}
         mockTabManager.selectedTab = MockTab(profile: mockProfile, windowUUID: .XCTestDefaultUUID)
         let action = StartAtHomeAction(
             windowUUID: .XCTestDefaultUUID,

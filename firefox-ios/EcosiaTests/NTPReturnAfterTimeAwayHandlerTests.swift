@@ -15,6 +15,7 @@ final class NTPReturnAfterTimeAwayHandlerTests: XCTestCase {
     private var profile: MockProfile!
     private var userDefaults: UserDefaults!
     // swiftlint:enable implicitly_unwrapped_optional
+    private var trackedReturns = 0
     private let suiteName = "NTPReturnAfterTimeAwayHandlerTests"
     private let now = Date(timeIntervalSince1970: 1_000_000_000)
 
@@ -24,6 +25,7 @@ final class NTPReturnAfterTimeAwayHandlerTests: XCTestCase {
         profile = MockProfile()
         tabManager = MockTabManager()
         tabManager.tabRestoreHasFinished = true
+        trackedReturns = 0
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
     }
@@ -45,6 +47,7 @@ final class NTPReturnAfterTimeAwayHandlerTests: XCTestCase {
         XCTAssertTrue(makeSubject().returnToNTPIfNeeded(windowUUID: .XCTestDefaultUUID, now: now))
         XCTAssertTrue(tabManager.lastSelectedTabs.last === ntpTab)
         XCTAssertTrue(tabManager.normalTabs.contains { $0 === leftTab })
+        XCTAssertEqual(trackedReturns, 1)
     }
 
     func test_afterFourHours_withoutNTPTab_selectsANewNTPTab() {
@@ -65,6 +68,7 @@ final class NTPReturnAfterTimeAwayHandlerTests: XCTestCase {
 
         XCTAssertFalse(makeSubject().returnToNTPIfNeeded(windowUUID: .XCTestDefaultUUID, now: now))
         XCTAssertTrue(tabManager.lastSelectedTabs.isEmpty)
+        XCTAssertEqual(trackedReturns, 0)
     }
 
     func test_notInVariantB_doesNothing() {
@@ -73,6 +77,7 @@ final class NTPReturnAfterTimeAwayHandlerTests: XCTestCase {
 
         XCTAssertFalse(makeSubject(isEnabled: false).returnToNTPIfNeeded(windowUUID: .XCTestDefaultUUID, now: now))
         XCTAssertTrue(tabManager.lastSelectedTabs.isEmpty)
+        XCTAssertEqual(trackedReturns, 0)
     }
 
     func test_withoutLastActiveTimestamp_doesNothing() {
@@ -99,12 +104,14 @@ final class NTPReturnAfterTimeAwayHandlerTests: XCTestCase {
 
         XCTAssertFalse(subject.returnToNTPIfNeeded(windowUUID: .XCTestDefaultUUID, now: now))
         XCTAssertTrue(tabManager.lastSelectedTabs.isEmpty)
+        XCTAssertEqual(trackedReturns, 0)
 
         tabManager.normalTabs = [givenSelectedTab(isHomePage: false)]
         tabManager.tabRestoreHasFinished = true
         afterRestore?()
 
         XCTAssertEqual(tabManager.lastSelectedTabs.last?.url?.absoluteString, "internal://local/about/home")
+        XCTAssertEqual(trackedReturns, 1)
     }
 
     func test_whileTabsAreRestoring_andOpenedFromAnotherApp_keepsTheLink() {
@@ -123,6 +130,7 @@ final class NTPReturnAfterTimeAwayHandlerTests: XCTestCase {
         afterRestore?()
 
         XCTAssertTrue(tabManager.lastSelectedTabs.isEmpty)
+        XCTAssertEqual(trackedReturns, 0)
     }
 
     func test_whenOpenedFromAnotherApp_doesNothing() {
@@ -143,6 +151,7 @@ final class NTPReturnAfterTimeAwayHandlerTests: XCTestCase {
         subject.tabManager = { [tabManager] _ in tabManager! }
         subject.prefs = { [profile] in profile!.prefs }
         subject.userDefaults = userDefaults
+        subject.trackReturn = { [weak self] in self?.trackedReturns += 1 }
         return subject
     }
 
