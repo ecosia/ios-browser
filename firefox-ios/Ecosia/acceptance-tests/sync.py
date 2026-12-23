@@ -245,6 +245,11 @@ def _params_key(params):
     return sorted((p["name"], p["value"], tuple(sorted(p["platforms"]))) for p in params)
 
 
+def _limit(platforms):
+    """The platforms a test is restricted to. None and all of them both mean no restriction."""
+    return [] if set(platforms) >= PLATFORMS else sorted(platforms)
+
+
 def changes(local, remote, folder_id):
     """The PATCH fields that would make the remote test match the file."""
     patch = {}
@@ -258,8 +263,8 @@ def changes(local, remote, folder_id):
         patch["priority"] = local["priority"] or None
     if folder_id != remote["folderId"]:
         patch["folderId"] = folder_id
-    if local["platforms"] and sorted(local["platforms"]) != remote["platforms"]:
-        patch["onlyPlatforms"] = local["platforms"]
+    if _limit(local["platforms"]) != _limit(remote["platforms"]):
+        patch["onlyPlatforms"] = sorted(local["platforms"] or PLATFORMS)
     if _params_key(launch_params(local)) != _params_key(remote.get("launchParams") or []):
         patch["launchParams"] = launch_params(local)
     if older_version(local) != bool(remote.get("startOnOlderVersion")):
@@ -359,23 +364,35 @@ def cmd_pull(args):
     for path in TESTS_DIR.glob("*/*.md"):
         t = parse(path)
         local[t["id"]] = path
-    count = 0
+    pulled = {}
     for r in api.tests():
         folder = names.get(r["folderId"], "")
         if folder.split(" / ")[0] != args.root:
             continue
         area = folder.split(" / ")[-1].lower().replace(" ", "-")
-        path = local.get(r["id"]) or TESTS_DIR / area / f"{r['title']}.md"
+        # The file is named after the title, so a test renamed on MobileBoost moves to a new file.
+        path = (local[r["id"]].parent if r["id"] in local else TESTS_DIR / area) / f"{r['title']}.md"
         languages = [p["value"] for p in r["launchParams"] if p["name"] == "AppleLanguages"]
         test = {"id": r["id"], "title": r["title"], "folder": folder, "tags": r["tags"],
-                "priority": r["priority"], "platforms": r["platforms"],
+                "priority": r["priority"], "platforms": _limit(r["platforms"]),
                 "locale": languages[0].strip("()") if languages else "",
                 "start-on-older-version": "yes" if r["startOnOlderVersion"] else "",
                 "spec": r["spec"]}
+        if path in pulled:
+            raise SystemExit(f"two tests are titled {r['title']}: {pulled[path]['id']} and {r['id']}")
+        pulled[path] = test
+    ids = {test["id"] for test in pulled.values()}
+    for path, test in pulled.items():
+        owner = parse(path)["id"] if path.exists() else ""
+        if owner and owner not in ids:
+            raise SystemExit(f"{path.relative_to(TESTS_DIR)} belongs to {owner}, but {test['id']} now has that title")
+    for test_id in ids & set(local):
+        if local[test_id] not in pulled:
+            local[test_id].unlink()
+    for path, test in pulled.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render(test), encoding="utf-8")
-        count += 1
-    print(f"wrote {count} spec files from '{args.root}'")
+    print(f"wrote {len(pulled)} spec files from '{args.root}'")
 
 
 def select(tests, tags, build, generated=None):

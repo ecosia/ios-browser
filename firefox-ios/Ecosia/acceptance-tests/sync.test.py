@@ -154,6 +154,12 @@ class Changes(unittest.TestCase):
         self.local["start-on-older-version"] = "yes"
         self.assertEqual(sync.changes(self.local, remote(), "F1"), {"startOnOlderVersion": True})
 
+    def test_no_platforms_means_every_platform(self):
+        self.local["platforms"] = []
+        self.assertEqual(sync.changes(self.local, remote(), "F1"), {"onlyPlatforms": ["android", "ios"]})
+        for everywhere in ([], ["android", "ios"]):
+            self.assertEqual(sync.changes(self.local, remote(platforms=everywhere), "F1"), {})
+
     def test_normalise_reads_excluded_platforms(self):
         api_test = {"id": "abc", "platforms": {"ios": {"excluded": False}, "android": {"excluded": True}}}
         self.assertEqual(sync.normalise(api_test)["platforms"], ["ios"])
@@ -207,6 +213,46 @@ class Push(unittest.TestCase):
         text = SPEC.replace("iOS / Search", "iOS / Find")
         calls = self.run_push({"s/search.from-address-bar.md": text}, [remote()], {"iOS": "R"})
         self.assertEqual(calls[0], ("POST", "/tests/folders", {"name": "Find", "parentId": "R"}))
+
+
+class Pull(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        patcher = mock.patch.object(sync, "TESTS_DIR", self.dir)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        (self.dir / "search").mkdir()
+        self.write("search.from-address-bar", "abc")
+
+    def write(self, title, test_id):
+        text = SPEC.replace("search.from-address-bar", title).replace("id: abc", f"id: {test_id}")
+        (self.dir / "search" / f"{title}.md").write_text(text, encoding="utf-8")
+
+    def pull(self, *tests):
+        tests = [{"launchParams": [], "startOnOlderVersion": False, **t} for t in tests]
+        api = FakeApi(tests, {"iOS": "F0", "iOS / Search": "F1"})
+        with mock.patch.object(sync, "api_from_env", lambda: api), redirect_stdout(io.StringIO()):
+            sync.cmd_pull(SimpleNamespace(root="iOS"))
+        return {p.name: sync.parse(p)["id"] for p in self.dir.glob("*/*.md")}
+
+    def test_a_renamed_test_moves_its_file(self):
+        self.assertEqual(self.pull(remote(title="search.renamed")), {"search.renamed.md": "abc"})
+
+    def test_two_tests_can_swap_titles(self):
+        self.write("search.other", "def")
+        files = self.pull(remote(title="search.other"), remote(id="def"))
+        self.assertEqual(files, {"search.other.md": "abc", "search.from-address-bar.md": "def"})
+
+    def test_a_taken_name_changes_nothing(self):
+        self.write("search.other", "def")
+        for tests in ([remote(title="search.other")], [remote(title="search.new"), remote(id="x", title="search.new")]):
+            with self.assertRaises(SystemExit):
+                self.pull(*tests)
+            self.assertEqual({p.name for p in self.dir.glob("*/*.md")}, {"search.from-address-bar.md", "search.other.md"})
+
+    def test_all_platforms_are_written_as_no_restriction(self):
+        self.pull(remote(platforms=["android", "ios"]))
+        self.assertEqual(sync.parse(self.dir / "search" / "search.from-address-bar.md")["platforms"], [])
 
 
 class Select(unittest.TestCase):
