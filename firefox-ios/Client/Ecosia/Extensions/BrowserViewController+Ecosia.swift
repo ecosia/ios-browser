@@ -22,6 +22,7 @@ extension BrowserViewController: DefaultBrowserDelegate {
     @available(iOS 14, *)
     func defaultBrowserDidShow(_ defaultBrowser: DefaultBrowserViewController) {
         User.shared.markDefaultBrowserSearchPromoAsShown()
+        DefaultBrowserStatusChecker.shared.requestCheckAfterPrompt()
     }
 
     func defaultBrowserDidDismiss(_ defaultBrowser: DefaultBrowserViewController) {

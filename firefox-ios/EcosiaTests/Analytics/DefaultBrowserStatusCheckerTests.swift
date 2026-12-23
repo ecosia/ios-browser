@@ -97,6 +97,70 @@ final class DefaultBrowserStatusCheckerTests: XCTestCase {
         XCTAssertEqual(sut.checkIfDue(), true)
     }
 
+    // MARK: - Check after the prompt
+
+    func testCheckAfterPrompt_runsAtTheNextCheckEvenOnTheFirstLaunchDay() {
+        let sut = makeSUT(isFreshInstall: true)
+        _ = sut.checkIfDue()
+
+        sut.requestCheckAfterPrompt()
+
+        XCTAssertEqual(sut.checkIfDue(), true)
+        XCTAssertEqual(queryCount, 1)
+    }
+
+    func testCheckAfterPrompt_runsOnlyOnce() {
+        let sut = makeSUT(isFreshInstall: false)
+        _ = sut.checkIfDue()
+        sut.requestCheckAfterPrompt()
+        _ = sut.checkIfDue()
+
+        XCTAssertNil(sut.checkIfDue())
+        XCTAssertEqual(queryCount, 2)
+    }
+
+    func testCheckAfterPrompt_keepsTheRegularSchedule() {
+        let sut = makeSUT(isFreshInstall: true)
+        _ = sut.checkIfDue()
+        sut.requestCheckAfterPrompt()
+        _ = sut.checkIfDue()
+
+        advance(hours: 14)
+
+        XCTAssertEqual(sut.checkIfDue(), true)
+        XCTAssertEqual(queryCount, 2)
+    }
+
+    func testCheckAfterPrompt_rateLimitedError_isDroppedAndKeepsTheRegularSchedule() {
+        let sut = makeSUT(isFreshInstall: true)
+        _ = sut.checkIfDue()
+        sut.requestCheckAfterPrompt()
+        let retryDate = calendar.date(byAdding: .day, value: 30, to: now)!
+        queryResult = .failure(NSError(domain: "UIApplicationCategoryDefaultErrorDomain",
+                                       code: 1,
+                                       userInfo: [DefaultBrowserStatusChecker.retryAvailabilityDateKey: retryDate]))
+
+        XCTAssertNil(sut.checkIfDue())
+        queryResult = .success(false)
+        XCTAssertNil(sut.checkIfDue())
+        advance(hours: 14)
+
+        XCTAssertEqual(sut.checkIfDue(), false)
+        XCTAssertEqual(queryCount, 2)
+    }
+
+    func testCheckAfterPrompt_unavailableAPIKeepsItDue() {
+        let sut = makeSUT(isFreshInstall: true)
+        _ = sut.checkIfDue()
+        sut.requestCheckAfterPrompt()
+        queryResult = .success(nil)
+
+        XCTAssertNil(sut.checkIfDue())
+        queryResult = .success(true)
+
+        XCTAssertEqual(sut.checkIfDue(), true)
+    }
+
     private func makeSUT(isFreshInstall: Bool) -> DefaultBrowserStatusChecker {
         DefaultBrowserStatusChecker(defaults: defaults,
                                     calendar: calendar,
