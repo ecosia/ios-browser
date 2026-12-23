@@ -19,4 +19,5 @@ Before any change: determine if the file is Firefox core or Ecosia-owned, and fo
 | XCTest, snapshots, mocks | [firefox-ios/Ecosia/Ecosia.docc/agents/TESTING.md](firefox-ios/Ecosia/Ecosia.docc/agents/TESTING.md) |
 | Tuist project generation, new files | [firefox-ios/Ecosia/Ecosia.docc/agents/TUIST.md](firefox-ios/Ecosia/Ecosia.docc/agents/TUIST.md) |
 | Dependencies, Aikido findings, CI supply chain | [firefox-ios/Ecosia/Ecosia.docc/agents/SECURITY.md](firefox-ios/Ecosia/Ecosia.docc/agents/SECURITY.md) |
+| Agentic delivery pipeline (Agent Ticket → agent PR → Human Gate) | [firefox-ios/EcosiaAgents/README.md](firefox-ios/EcosiaAgents/README.md) |
 | Swift Concurrency guide | [.cursor/skills/swift-concurrency/SKILL.md](.cursor/skills/swift-concurrency/SKILL.md) |

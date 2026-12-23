@@ -1,0 +1,71 @@
+name: Acceptance Tests
+
+# Checks the specs on pull requests; on main, pushes them to MobileBoost (firefox-ios/Ecosia/acceptance-tests/README.md).
+
+on:
+  pull_request:
+    paths:
+      - 'firefox-ios/Ecosia/acceptance-tests/**'
+      - 'firefox-ios/EcosiaUpgrade/test-plan/areas/**'
+      - '.github/workflows/acceptance_tests.yml'
+  push:
+    branches: ['main']
+    paths:
+      - 'firefox-ios/Ecosia/acceptance-tests/**'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    name: Check acceptance test specs
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # Standard library only, so the runner's python3 is enough.
+      - name: Spec files
+        run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py check
+
+      - name: Sync tests
+        if: ${{ !cancelled() }}
+        run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.test.py
+
+  push:
+    if: github.event_name != 'pull_request' && github.repository == 'ecosia/ios-browser' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    name: Push specs to MobileBoost
+    # One push at a time. A newer run may replace a waiting one: every push sends all specs.
+    concurrency:
+      group: ${{ github.workflow }}-push
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      # The newest main, not the commit that started the run: re-running an old run must not bring old specs back.
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      # The specs name these; tests read them from MobileBoost's variables of the same name.
+      - name: Copy test credentials
+        env:
+          MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
+          ECOSIA_TEST_EMAIL: ${{ vars.ECOSIA_TEST_EMAIL }}
+          ECOSIA_TEST_PASSWORD: ${{ secrets.ECOSIA_TEST_PASSWORD }}
+        run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py env ECOSIA_TEST_EMAIL ECOSIA_TEST_PASSWORD
+
+      # push validates the files first and changes nothing when one is invalid.
+      - name: Push
+        env:
+          MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
+        run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push

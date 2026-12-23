@@ -1,0 +1,32 @@
+---
+id: yNn572um14yZQ1D4WwUN
+title: passwords.save-from-login
+folder: iOS / Passwords
+tags: passwords, upgrade
+priority: P2
+platforms: ios
+---
+Source: Ecosia's Firefox upgrade test plan, flow `passwords.save-from-login` in `firefox-ios/EcosiaUpgrade/test-plan/areas/passwords.md` (ecosia/ios-browser), origin 147 board "Passwords → via tooltip". Submitting a login form offers to save the password.
+
+App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the backend: the production build (`com.ecosia.ecosiaapp`) searches on `www.ecosia.org`, the beta build (`com.ecosia.ecosiaapp.firefox`) on `www.ecosia-staging.xyz`. Wherever a step says "Ecosia's search domain", expect the one of the build under test.
+
+## Start state
+Fresh install, signed out.
+{{onboarding}}
+   Expected: The welcome screen shows on first launch. Afterwards the Ecosia homepage shows with its search field and nothing covering it.
+{{dismiss-dialogs}}
+
+## Steps
+1. Open a public test login form (for example `https://the-internet.herokuapp.com/login`), fill it with the form's published demo values, submit.
+2. Screenshot the save prompt; save.
+
+## Expected
+The app offers to save; the login appears in Passwords.
+
+## Notes for automation
+- "Screenshot" in a step marks what to check there; take one where the step says so.
+- Websites and Ecosia's results pages are web content: read them from the web view. Results and suggestions come from the live backend, so never expect exact texts.
+
+## Guardrails
+{{cookies}}
+- Never tap ads and never create an account. The only sign-in allowed is the demo login on the test form, with the values the form publishes. Never sign in to Ecosia or anywhere else.

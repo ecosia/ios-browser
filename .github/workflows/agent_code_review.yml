@@ -1,0 +1,228 @@
+name: Agent code review
+
+# The Code Reviewer of the agentic delivery pipeline (firefox-ios/EcosiaAgents/README.md). Reviews
+# every push to an agent PR against its Spec and this repo's standards, keeps one comment up to date,
+# and publishes its Verdict as the agent/code-review commit status. It never approves.
+# Claude runs in its own job with read access and only the Anthropic key; the publish job writes.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'Number of the agent PR to review'
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: agent-code-review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+env:
+  AGENTS: firefox-ios/EcosiaAgents
+
+jobs:
+  start:
+    name: Agent · start code review
+    if: >-
+      github.repository == 'ecosia/ios-browser' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (startsWith(github.event.pull_request.head.ref, 'agent/') &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      statuses: write
+    outputs:
+      pr: ${{ steps.pr.outputs.number }}
+      sha: ${{ steps.pr.outputs.sha }}
+      key: ${{ steps.pr.outputs.key }}
+    steps:
+      - name: Checkout the default branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER")
+          ref=$(jq -r .head.ref <<<"$pr"); sha=$(jq -r .head.sha <<<"$pr")
+          if [[ "$ref" != agent/* ]] || [ "$(jq -r .head.repo.full_name <<<"$pr")" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::#$NUMBER is not an agent PR"; exit 1
+          fi
+          key=$(grep -oiE 'mob-[0-9]+' <<<"$ref" | head -1 | tr '[:lower:]' '[:upper:]')
+          { echo "number=$NUMBER"; echo "sha=$sha"; echo "key=$key"; } >> "$GITHUB_OUTPUT"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state=pending -f context=agent/code-review \
+            -f description="Reviewing" -f target_url="$RUN_URL" >/dev/null
+          mkdir -p "$RUNNER_TEMP/agent"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" \
+            --jq '.[] | select(.body | startswith("<!-- agent:code-review -->")) | .body' > "$RUNNER_TEMP/agent/previous-review.md"
+          jq -r .body <<<"$pr" > "$RUNNER_TEMP/agent/pr-body.md"
+          # The Spec is the Agent Ticket the PR closes.
+          if ! python3 firefox-ios/EcosiaAgents/scripts/issue.py for-pr "$NUMBER" --out "$RUNNER_TEMP/agent/spec.md" >/dev/null; then
+            echo "No Spec: this PR closes no Agent Ticket." > "$RUNNER_TEMP/agent/spec.md"
+          fi
+
+      - name: Keep the inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-input
+          path: ${{ runner.temp }}/agent
+          retention-days: 1
+
+  review:
+    name: Agent · code review
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      SHA: ${{ needs.start.outputs.sha }}
+    steps:
+      - name: Checkout the default branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Checkout the pull request
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.start.outputs.sha }}
+          path: work
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the inputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: review-input
+          path: ${{ runner.temp }}/agent
+
+      - name: Write the prompt
+        working-directory: work
+        run: |
+          base=$(git merge-base origin/main "$SHA")
+          previous="There is no previous review."
+          if [ -s "$RUNNER_TEMP/agent/previous-review.md" ]; then
+            previous="Your previous review is $RUNNER_TEMP/agent/previous-review.md."
+          fi
+          cat > "$RUNNER_TEMP/agent/prompt.md" <<EOF
+          You are the Code Reviewer agent. Read $GITHUB_WORKSPACE/$AGENTS/skills/review-agent-pr/SKILL.md and follow it exactly.
+
+          Base: $base. Head: $SHA (checked out in your working directory).
+          The Spec is $RUNNER_TEMP/agent/spec.md. The PR description is $RUNNER_TEMP/agent/pr-body.md.
+          $previous
+
+          Change no files. End with the JSON result the skill describes.
+          EOF
+
+      - name: Run the Code Reviewer
+        uses: ./.github/actions/run-claude
+        with:
+          prompt-file: ${{ runner.temp }}/agent/prompt.md
+          working-directory: work
+          add-dirs: ${{ runner.temp }}/agent ${{ github.workspace }}/firefox-ios/EcosiaAgents
+          transcript: ${{ runner.temp }}/agent/transcript.jsonl
+          max-turns: '80'
+          model: ${{ vars.AGENTS_REVIEWER_MODEL || 'claude-opus-5-6' }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          tools: Read,Glob,Grep,Bash,Task
+          allowed-tools: >-
+            Task,
+            Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git merge-base:*),
+            Bash(git rev-parse:*),Bash(git ls-files:*),Bash(git grep:*),Bash(git status:*)
+
+      - name: Read the result
+        run: |
+          python3 "$AGENTS/scripts/claude_result.py" "$RUNNER_TEMP/agent/transcript.jsonl" \
+            --schema review --out "$RUNNER_TEMP/agent/result.json"
+
+      # The last line of defence; the agent's tools are limited in .github/actions/run-claude.
+      - name: Check the result for the API key
+        id: key-check
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 -I "$AGENTS/scripts/key_check.py" "$RUNNER_TEMP/agent/result.json"
+
+      # Without the transcript: anyone can download the artifacts of a public repository, and GitHub
+      # doesn't mask secrets in them.
+      - name: Keep the result
+        if: always() && steps.key-check.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-output
+          path: ${{ runner.temp }}/agent/result.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+  publish:
+    name: Agent · publish code review
+    needs: [start, review]
+    if: always() && needs.start.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: write
+      actions: write
+    env:
+      PR: ${{ needs.start.outputs.pr }}
+      SHA: ${{ needs.start.outputs.sha }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Checkout the default branch
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Download the result
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: review-output
+          path: ${{ runner.temp }}/agent
+
+      - name: Publish the Verdict
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          result="$RUNNER_TEMP/agent/result.json"
+          status() {
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f context=agent/code-review \
+              -f state="$1" -f description="$2" -f target_url="$3" >/dev/null
+          }
+          if [ ! -f "$result" ]; then
+            status error "The Code Reviewer could not reach a Verdict" "$RUN_URL"
+          else
+            python3 "$AGENTS/scripts/render.py" review "$result" --sha "$SHA" --run-url "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+            id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+              --jq '.[] | select(.body | startswith("<!-- agent:code-review -->")) | .id' | tail -1)
+            if [ -n "$id" ]; then
+              url=$(gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" --jq .html_url)
+            else
+              url=$(gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" --jq .html_url)
+            fi
+            blocking=$(jq '.blocking | length' "$result"); other=$(jq '.non_blocking | length' "$result")
+            if [ "$(jq -r .verdict "$result")" = pass ]; then state=success; else state=failure; fi
+            status "$state" "$blocking blocking, $other non-blocking" "$url"
+          fi
+          gh workflow run agent_loop.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f pr="$PR"

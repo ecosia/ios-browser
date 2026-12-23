@@ -1,0 +1,201 @@
+name: Agent snapshot record
+
+# The Implementer runs on Linux and cannot record snapshot references. When it labels an agent PR
+# needs-snapshot-record (a UI change the Spec intends), this workflow re-records the failing
+# references on macOS, pushes them to a branch of the SnapshotArtifacts repository named after the
+# PR's branch, commits the new submodule pointer to the PR, and lists the images for the human
+# reviewer. See firefox-ios/EcosiaAgents/README.md.
+#
+# Recording runs agent-written code, so that job holds only read access, like the Snapshot Tests
+# workflow. The app token that can push is minted in a later job that runs nothing from the PR.
+
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: agent-snapshot-record-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  ARTIFACTS: firefox-ios/EcosiaTests/SnapshotTests/SnapshotArtifacts
+
+jobs:
+  record:
+    name: Agent · record snapshots
+    if: >-
+      github.event.label.name == 'needs-snapshot-record' &&
+      startsWith(github.event.pull_request.head.ref, 'agent/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          lfs: true
+          persist-credentials: false
+
+      # Read-only deploy key, as in snapshot_tests.yml.
+      - name: Checkout snapshot artifacts
+        env:
+          DEPLOY_KEY: ${{ secrets.SNAPSHOT_ARTIFACTS_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ssh_dir="$RUNNER_TEMP/snapshot-artifacts-ssh"
+          mkdir -p "$ssh_dir"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
+          chmod 600 "$ssh_dir/key"
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$ssh_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $ssh_dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes"
+          git submodule update --init --depth=1 "$ARTIFACTS"
+          git -C "$ARTIFACTS" lfs pull
+
+      - uses: ./.github/actions/setup-safe-chain
+
+      - name: Prepare environment
+        uses: ./.github/actions/prepare_environment
+        with:
+          core-token: ${{ secrets.IOS_CORE_TOKEN }}
+
+      - name: Xcode compilation cache
+        uses: ./.github/actions/xcode_compilation_cache
+        with:
+          cache-name: snapshot-tests
+
+      # Recording makes the run fail by design; what matters is which references changed.
+      - name: Record the failing references
+        run: |
+          brew install jq bash >/dev/null
+          export PATH="$(brew --prefix)/bin:$PATH"
+          SNAPSHOT_TESTING_RECORD=failed ./perform_snapshot_tests.sh \
+            "EcosiaTests/SnapshotTests/snapshot_configuration.json" \
+            "EcosiaTests/SnapshotTests/environment.json" \
+            "EcosiaTests/Results" "EcosiaSnapshotTests" || true
+
+      - name: Collect the changed references
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/recorded"
+          mkdir -p "$out/files"
+          git -C "$ARTIFACTS" status --porcelain --untracked-files=all | cut -c4- > "$out/changed.txt"
+          while IFS= read -r f; do
+            if [ -f "$ARTIFACTS/$f" ]; then
+              mkdir -p "$out/files/$(dirname "$f")"; cp "$ARTIFACTS/$f" "$out/files/$f"
+            fi
+          done < "$out/changed.txt"
+          echo "$(wc -l < "$out/changed.txt" | tr -d ' ') reference(s) changed" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the references
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorded-snapshots
+          path: ${{ runner.temp }}/recorded
+          retention-days: 7
+
+  publish:
+    name: Agent · publish snapshots
+    needs: record
+    if: always() && needs.record.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    env:
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      PR: ${{ github.event.pull_request.number }}
+      RECORDED: ${{ needs.record.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # Needs contents write on ios-browser and ios-snapshot-tests-files; the app is installed on both.
+      - name: Create the Ecosia Agents app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.AGENTS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTS_APP_PRIVATE_KEY }}
+          repositories: ios-browser,ios-snapshot-tests-files
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      # Only git runs on this checkout: no build, no scripts from the PR.
+      - name: Checkout
+        if: needs.record.result == 'success'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ steps.app-token.outputs.token }}
+          # The push step pushes with this token, so keep it in the git config on purpose.
+          persist-credentials: true
+
+      - name: Download the references
+        if: needs.record.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: recorded-snapshots
+          path: ${{ runner.temp }}/recorded
+
+      - name: Commit and push the references
+        if: needs.record.result == 'success'
+        env:
+          TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GIT_NAME: ${{ vars.AGENTS_GIT_NAME || 'ecosia-agents[bot]' }}
+          GIT_EMAIL: ${{ vars.AGENTS_GIT_EMAIL || 'ecosia-agents[bot]@users.noreply.github.com' }}
+        run: |
+          set -euo pipefail
+          rec="$RUNNER_TEMP/recorded"
+          if [ ! -s "$rec/changed.txt" ]; then
+            # Recording changed nothing, so the failures are not an intended UI change; looping again would not help.
+            echo "outcome=none" >> "$RUNNER_TEMP/outcome"; exit 0
+          fi
+          git config --global user.name "$GIT_NAME"
+          git config --global user.email "$GIT_EMAIL"
+          # Pin the submodule's source rather than trust .gitmodules from the PR with the token.
+          git submodule init "$ARTIFACTS"
+          git config "submodule.$ARTIFACTS.url" "https://x-access-token:${TOKEN}@github.com/ecosia/ios-snapshot-tests-files.git"
+          git submodule update --depth=1 "$ARTIFACTS"
+          git -C "$ARTIFACTS" lfs install --local
+          git -C "$ARTIFACTS" switch -c "$BRANCH"
+          cp -R "$rec/files/." "$ARTIFACTS/"
+          git -C "$ARTIFACTS" add -A
+          git -C "$ARTIFACTS" commit -m "Re-record references for ecosia/ios-browser#$PR"
+          git -C "$ARTIFACTS" push --force origin "$BRANCH"
+          round=$(git log -1 --format='%(trailers:key=Agent-Round,valueonly)' | tr -d '[:space:]')
+          key=$(grep -oiE 'mob-[0-9]+' <<<"$BRANCH" | head -1 | tr '[:lower:]' '[:upper:]')
+          git add "$ARTIFACTS"
+          git commit -m "[$key] Re-record snapshot references" -m "Agent-Round: ${round:-0}"
+          git push origin "HEAD:$BRANCH"
+          echo "outcome=pushed" >> "$RUNNER_TEMP/outcome"
+
+      - name: Report
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+        run: |
+          outcome=$(sed -n 's/^outcome=//p' "$RUNNER_TEMP/outcome" 2>/dev/null | tail -1)
+          rec="$RUNNER_TEMP/recorded"
+          case "$outcome" in
+            pushed)
+              body=$(printf 'Re-recorded snapshot references on branch `%s` of ios-snapshot-tests-files (keep it until this PR merges). **Non-blocking Finding for the human reviewer:** check these images match the Spec.\n\n%s' \
+                "$BRANCH" "$(sed 's/^/- `/; s/$/`/' "$rec/changed.txt")") ;;
+            none)
+              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label agent-stuck
+              body="Re-recording found no snapshot references to update, so the snapshot failures are not an intended UI change. Stopping for a human." ;;
+            *)
+              # Without this the loop would wait on needs-snapshot-record for ever.
+              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label agent-stuck
+              body="Re-recording the snapshot references failed: $RUN_URL. Stopping for a human." ;;
+          esac
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$body"
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label needs-snapshot-record

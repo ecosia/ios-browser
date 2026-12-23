@@ -1,0 +1,93 @@
+name: 'Build for MobileBoost'
+description: 'Builds the checked-out app for the iOS Simulator and uploads it to MobileBoost. Run prepare_environment first'
+
+inputs:
+  build:
+    description: 'beta (Testing configuration, staging) or production (Release configuration)'
+    required: true
+  version:
+    description: 'Version to give the build. Empty keeps its own'
+    required: false
+    default: ''
+  branch:
+    description: 'The branch, tag or PR to name in the upload metadata'
+    required: true
+  api-key:
+    description: 'The MobileBoost API key'
+    required: true
+  organisation-id:
+    description: 'The MobileBoost organisation id'
+    required: true
+
+outputs:
+  build-id:
+    description: 'The id of the uploaded build'
+    value: ${{ steps.upload.outputs.build-id }}
+
+runs:
+  using: "composite"
+  steps:
+
+    # Restore only: saving from here would make the nightly merge tests think main's cache is already fresh.
+    - name: Restore Xcode compilation cache
+      uses: actions/cache/restore@v4
+      with:
+        path: DerivedData/CompilationCache.noindex
+        key: xcode-compilation-unit-tests-${{ runner.os }}-${{ runner.arch }}-none
+        restore-keys: |
+          xcode-compilation-unit-tests-${{ runner.os }}-${{ runner.arch }}-
+
+    # Never turn signing off: iOS won't launch an unsigned app, and MobileBoost then reports only "no device".
+    - name: Build for the simulator
+      id: build
+      shell: bash
+      env:
+        BUILD: ${{ inputs.build }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        configuration=$([ "$BUILD" = production ] && echo Release || echo Testing)
+        echo "products=DerivedData/Build/Products/$configuration-iphonesimulator" >> "$GITHUB_OUTPUT"
+        xcodebuild -quiet -scheme Ecosia \
+          -project firefox-ios/Client.xcodeproj \
+          -configuration "$configuration" \
+          -destination 'platform=iOS Simulator,name=iPhone 17' \
+          -clonedSourcePackagesDirPath firefox-ios/SourcePackages \
+          -derivedDataPath DerivedData \
+          -skipMacroValidation \
+          COMPILATION_CACHE_ENABLE_CACHING=YES \
+          CODE_SIGN_IDENTITY=- \
+          ${VERSION:+"MARKETING_VERSION=$VERSION"} \
+          build
+
+    # MobileBoost takes a simulator build as a zip with the .app at its root.
+    - name: Package the app
+      id: package
+      shell: bash
+      env:
+        PRODUCTS: ${{ steps.build.outputs.products }}
+        BUILD: ${{ inputs.build }}
+        VERSION: ${{ inputs.version }}
+        BRANCH: ${{ inputs.branch }}
+      run: |
+        app=$(find "$PRODUCTS" -maxdepth 1 -name '*.app' ! -name '*Tests*' | head -1)
+        if [ -z "$app" ]; then
+          echo "No app in $PRODUCTS"; ls -la "$PRODUCTS"; exit 1
+        fi
+        codesign --verify --deep --strict "$app"
+        ditto -c -k --keepParent "$app" Ecosia-simulator.zip
+        ls -la Ecosia-simulator.zip
+        metadata=$(jq -cn --arg branch "$BRANCH" --arg commit "$(git rev-parse HEAD)" \
+          --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+          --arg trigger "$GITHUB_EVENT_NAME" --arg build "$BUILD" --arg version "$VERSION" \
+          '{branch: $branch, commit: $commit, workflowRun: $run, trigger: $trigger, build: $build}
+            + (if $version == "" then {} else {versionLabel: $version} end)')
+        echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
+
+    - name: Upload build to MobileBoost
+      id: upload
+      uses: MobileBoostHQ/actions/upload-build@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
+      with:
+        api-key: ${{ inputs.api-key }}
+        organisation-id: ${{ inputs.organisation-id }}
+        build-path: Ecosia-simulator.zip
+        metadata: ${{ steps.package.outputs.metadata }}
