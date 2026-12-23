@@ -202,6 +202,17 @@ final class LoggerTests: XCTestCase {
         XCTAssertEqual(crashManager.extraEvents, ["errorDescription": logDescription, logExtraKey: logExtraValue])
     }
 
+    // Ecosia: Tagged Sentry events
+    func testLogToSentry_sendsTagsAndExtraApartFromTheMessage() {
+        let subject = DefaultLogger(swiftyBeaverBuilder: beaverBuilder, crashManager: crashManager)
+        subject.logToSentry("Fixed message", category: .ecosia, tags: ["tag_key": "tag"], extra: ["extra_key": "extra"])
+
+        XCTAssertEqual(crashManager.message, "Fixed message")
+        XCTAssertEqual(crashManager.level, .fatal)
+        XCTAssertEqual(crashManager.tags, ["tag_key": "tag"])
+        XCTAssertEqual(crashManager.extraEvents, ["extra_key": "extra"])
+    }
+
     func testCrashManagerLog_sendCrashReportsNotCalled_onInit() {
         _ = DefaultLogger(swiftyBeaverBuilder: beaverBuilder, crashManager: crashManager)
         XCTAssertEqual(crashManager.savedSendCrashReportsCalled, 0)
@@ -279,14 +290,22 @@ final class MockCrashManager: CrashManager, @unchecked Sendable {
     var category: LoggerCategory?
     var level: LoggerLevel?
     var extraEvents: [String: String]?
+    // Ecosia: Capture tags
+    var tags: [String: String]?
     func send(message: String,
               category: LoggerCategory,
               level: LoggerLevel,
+              /* Ecosia: added tags param below
               extraEvents: [String: String]?) {
+              */
+              extraEvents: [String: String]?,
+              tags: [String: String]?) {
         self.message = message
         self.category = category
         self.level = level
         self.extraEvents = extraEvents
+        // Ecosia: Capture tags
+        self.tags = tags
     }
 
     var error: Error?

@@ -230,9 +230,9 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
             // Stale SSO credentials would otherwise let getSessionTokenCookie() hand out
             // the previous user's session transfer token before the next login refreshes it.
             ssoCredentials = nil
-            // A stale EASC cookie left in the native cookie jar (copied there for file
+            // A stale web session cookie left in the native cookie jar (copied there for file
             // uploads) would get attached to native requests for whichever user logs in next.
-            AuthSessionCookieHandler.clearFromSharedStorage()
+            WebSessionCookieHandler.clearFromSharedStorage()
 
             // Clear user profile on logout
             try await ImageCacheLoader.clearCache(for: userProfile?.pictureURL)
@@ -292,7 +292,7 @@ public final class EcosiaAuthenticationService: @unchecked Sendable {
                 if !auth0Provider.clearCredentials() {
                     EcosiaLogger.auth.sentry("Failed to clear credentials after a rejected refresh token")
                 }
-                AuthSessionCookieHandler.clearFromSharedStorage()
+                WebSessionCookieHandler.clearFromSharedStorage()
             } else {
                 EcosiaLogger.auth.error("Failed to retrieve credentials: \(error)")
             }

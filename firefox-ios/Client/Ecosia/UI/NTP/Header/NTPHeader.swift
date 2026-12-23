@@ -217,6 +217,9 @@ struct NTPHeaderView: View {
                             onLogin: {
                                 viewModel.performLogin()
                             },
+                            onLogout: {
+                                viewModel.performLogout()
+                            },
                             onDismiss: {
                                 viewModel.dismissAccountImpact()
                             }

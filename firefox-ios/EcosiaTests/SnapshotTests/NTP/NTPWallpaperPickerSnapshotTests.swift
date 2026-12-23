@@ -96,6 +96,7 @@ private extension NTPWallpaperPickerSnapshotTests {
                                                  manifestFileURL: manifestFileURL)
         let manager = EcosiaWallpaperManager(remoteSource: remoteSource, store: store, device: .phone)
         return WallpaperPickerViewModel(windowUUID: .snapshotTestDefaultUUID,
+                                        analyticsLabel: .settings,
                                         manager: manager,
                                         dispatchStore: NoopDispatchStore())
     }

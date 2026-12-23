@@ -7,11 +7,6 @@ import UIKit
 import Shared
 import Ecosia
 
-// Ecosia: Optional default so NTP customization and other Ecosia settings can call reloadHomepage().
-extension SettingsDelegate {
-    func reloadHomepage() {}
-}
-
 func ecosiaDisclosureIndicator(theme: Theme) -> UIImageView {
     let config = UIImage.SymbolConfiguration(pointSize: 16)
     let disclosureIndicator = UIImageView(image: .init(systemName: "chevron.right", withConfiguration: config))
@@ -320,6 +315,8 @@ final class HomepageSettings: Setting {
 
 final class WallpaperSetting: Setting {
     private weak var settings: SettingsTableViewController?
+    private let showsIcon: Bool
+    let analyticsLabel: Analytics.Label.WallpaperPicker
 
     override var accessoryView: UIImageView? {
         guard let theme else { return nil }
@@ -328,14 +325,29 @@ final class WallpaperSetting: Setting {
 
     override var accessibilityIdentifier: String? { return "WallpaperSetting" }
 
-    init(settings: SettingsTableViewController) {
+    override var status: NSAttributedString? {
+        NSAttributedString(string: .localized(.wallpaperSettingSubtitle))
+    }
+
+    init(settings: SettingsTableViewController,
+         analyticsLabel: Analytics.Label.WallpaperPicker,
+         showsIcon: Bool = false) {
         self.settings = settings
+        self.analyticsLabel = analyticsLabel
+        self.showsIcon = showsIcon
         super.init(title: NSAttributedString(string: .localized(.wallpaper)))
+    }
+
+    override func onConfigureCell(_ cell: UITableViewCell, theme: Theme) {
+        super.onConfigureCell(cell, theme: theme)
+        // The base Setting has no public way to set its image, so the icon is applied to the cell directly.
+        guard showsIcon else { return }
+        cell.imageView?.image = UIImage(named: "wallpaperSetting")
     }
 
     override func onClick(_ navigationController: UINavigationController?) {
         guard let settings else { return }
-        WallpaperPickerSheet.present(from: settings, windowUUID: settings.windowUUID)
+        WallpaperPickerSheet.present(from: settings, windowUUID: settings.windowUUID, analyticsLabel: analyticsLabel)
     }
 }
 

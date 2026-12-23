@@ -15,7 +15,6 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             title: .localized(.done),
             primaryAction: UIAction { [weak self] _ in
-                self?.settingsDelegate?.reloadHomepage()
                 self?.settingsDelegate?.didFinish()
             }
         )
@@ -26,8 +25,9 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
     }
 
     override func generateSettings() -> [SettingSection] {
+        let wallpaperSection = SettingSection(children: [WallpaperSetting(settings: self, analyticsLabel: .customisationPanel, showsIcon: true)])
         guard let profile else {
-            return [SettingSection(title: .init(string: .localized(.showOnHomepage)), children: [])]
+            return [wallpaperSection, SettingSection(title: .init(string: .localized(.showOnHomepage)), children: [])]
         }
         let customizableSectionConfigs = HomepageSectionType.allCases.compactMap({ $0.customizableConfig })
         let theme = themeManager.getCurrentTheme(for: windowUUID)
@@ -37,7 +37,7 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
             }
             return NTPCustomizationSetting(prefs: profile.prefs, theme: theme, config: config)
         }
-        return [SettingSection(title: .init(string: .localized(.showOnHomepage)), children: settings)]
+        return [wallpaperSection, SettingSection(title: .init(string: .localized(.showOnHomepage)), children: settings)]
     }
 
     override func viewDidLoad() {
@@ -47,7 +47,8 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        settingsDelegate?.reloadHomepage()
+        // The homepage can stay on screen beneath the settings sheet, so `viewWillAppear` may not refresh it.
+        NotificationCenter.default.post(name: .HomePanelPrefsChanged, object: nil)
     }
 }
 
@@ -57,6 +58,7 @@ final class NTPCustomizationSetting: BoolSetting {
     convenience init(prefs: Prefs, theme: Theme, config: CustomizableNTPSettingConfig) {
         self.init(prefs: prefs,
                   theme: theme,
+                  prefKey: config.settingKey,
                   defaultValue: true,
                   titleText: .localized(config.localizedTitleKey))
         self.config = config
