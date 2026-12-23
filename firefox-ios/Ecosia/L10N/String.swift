@@ -318,6 +318,10 @@ extension String {
         case back = "Back"
         case createAccount = "Create account"
 
+        // AI Chat answer experience prototype
+        case closeAIChat = "Close AI Chat"
+        case newAIChat = "New AI chat"
+
         // App Icon Names
         case appIconEcosiaLight = "Light"
         case appIconEcosiaDark = "Dark"

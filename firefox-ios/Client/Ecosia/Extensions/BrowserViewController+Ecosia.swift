@@ -435,6 +435,8 @@ extension BrowserViewController {
     /// The omnibox suggestions cover the wallpaper, so they keep the theme's style.
     /// With top tabs (iPad) the wallpaper starts below the tab strip, so the theme's style applies.
     var ecosiaHomepageStatusBarStyle: UIStatusBarStyle? {
+        // Focused chat paints the status bar area in the page's colour (answer experience prototype)
+        if let ecosiaFocusedChatStatusBarStyle { return ecosiaFocusedChatStatusBarStyle }
         guard !isShowingOmniboxSuggestions,
               !toolbarHelper.shouldShowTabStrip(for: traitCollection),
               let homepage = contentContainer.contentController as? HomepageViewController,
@@ -456,13 +458,17 @@ extension BrowserViewController {
     /// search bar takes the input there.
     /// - Parameter isShowingCenterSearchBar: Firefox's condition; read from the current lens when `nil`.
     func ecosiaUpdateAddressToolbarVisibility(isShowingCenterSearchBar: Bool? = nil) {
+        // An AI Chat load from the NTP swaps in the web view before the page commits (answer experience prototype)
+        if !ecosiaIsFocusedChatApplied, tabManager.selectedTab?.ecosiaIsFocusedChat == true {
+            ecosiaUpdateFocusedChat()
+        }
         let isShowingCenterSearchBar = isShowingCenterSearchBar
             ?? browserViewControllerLens?.homepageSearchBarState.isShowingCenterSearchBar
             ?? false
         let hasEcosiaNTPSearchBar = contentContainer.hasHomepage &&
             (contentContainer.contentController as? HomepageViewController)?.ntpSearchBar != nil &&
             ecosiaNTPSearchBarReplacesAddressToolbar
-        let shouldHide = isShowingCenterSearchBar || hasEcosiaNTPSearchBar
+        let shouldHide = isShowingCenterSearchBar || hasEcosiaNTPSearchBar || ecosiaIsFocusedChatApplied
         guard addressToolbarContainer.isHidden != shouldHide else { return }
         addressToolbarContainer.isHidden = shouldHide
     }

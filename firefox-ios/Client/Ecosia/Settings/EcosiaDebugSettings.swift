@@ -382,6 +382,70 @@ final class AnalyticsStagingUrlSetting: HiddenSetting {
     }
 }
 
+/// Picks the answer experience variant (AI Chat prototype).
+final class AnswerExperienceVariantSetting: HiddenSetting {
+
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Answer experience variant", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        return NSAttributedString(string: AnswerExperienceVariant.current.title, attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        let sheet = UIAlertController(title: "Answer experience variant",
+                                      message: "Open AI Chat pages reload when the page patch is switched on or off.",
+                                      preferredStyle: .actionSheet)
+        AnswerExperienceVariant.allCases.forEach { variant in
+            let title = variant == AnswerExperienceVariant.current ? "✓ \(variant.title)" : variant.title
+            sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                AnswerExperienceVariant.current = variant
+                self?.settings.tableView.reloadData()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        sheet.popoverPresentationController?.sourceView = navigationController?.topViewController?.view
+        navigationController?.topViewController?.present(sheet, animated: true)
+    }
+}
+
+/// Shows the focused chat readout: the web view's share of the screen and how fast AI Chat draws (prototype).
+final class FocusedChatReadoutSetting: HiddenSetting {
+
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Focused chat readout", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        let status = FocusedChatReadout.isOn ? "ON" : "OFF"
+        return NSAttributedString(string: "\(status) (Click to toggle)", attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        FocusedChatReadout.isOn.toggle()
+        settings.tableView.reloadData()
+    }
+}
+
+/// Turns the focused chat warm-up off, to time openings without it in the readout (prototype).
+final class FocusedChatWarmUpSetting: HiddenSetting {
+
+    override var title: NSAttributedString? {
+        return NSAttributedString(string: "Debug: Focused chat warm-up", attributes: [:])
+    }
+
+    override var status: NSAttributedString? {
+        let status = FocusedChatWarmUp.isOn ? "ON" : "OFF"
+        return NSAttributedString(string: "\(status) (Click to toggle)", attributes: [:])
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        FocusedChatWarmUp.isOn.toggle()
+        settings.tableView.reloadData()
+    }
+}
+
 final class SimulateAuthErrorSetting: HiddenSetting {
     /// UserDefaults key for storing auth error simulation state
     /// Note: Persists across app restarts - toggle again to disable

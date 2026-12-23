@@ -890,7 +890,10 @@ class BrowserViewController: UIViewController,
         let showNavToolbar = toolbarHelper.shouldShowNavigationToolbar(for: newCollection)
         let showTopTabs = toolbarHelper.shouldShowTabStrip(for: newCollection)
 
+        /* Ecosia: Focused chat keeps the navigation toolbar hidden (answer experience prototype)
         if showNavToolbar {
+         */
+        if showNavToolbar && !ecosiaIsFocusedChatApplied {
             navigationToolbarContainer.isHidden = false
             navigationToolbarContainer.applyTheme(theme: currentTheme())
             updateTabCountUsingTabManager(self.tabManager)
@@ -1969,6 +1972,12 @@ class BrowserViewController: UIViewController,
             return
         }
 
+        // Ecosia: Focused chat has no toolbar over the keyboard, so WebKit places the chat input (prototype)
+        if ecosiaIsFocusedChatApplied {
+            overKeyboardContainer.removeKeyboardSpacer()
+            return
+        }
+
         guard shouldPushAboveKeyboardContainer, isKeyboardVisible else {
             overKeyboardContainer.removeKeyboardSpacer()
             return
@@ -2103,6 +2112,8 @@ class BrowserViewController: UIViewController,
         // and the native address toolbar should hide.
         ecosiaUpdateAddressToolbarVisibility()
         ecosiaPrepareNTPOmniboxForDisplay()
+        // Ecosia: Prototype, lets a push to home start once home is up
+        ecosiaHomeDidShow()
     }
 
     func showEmbeddedWebview() {
@@ -2907,6 +2918,8 @@ class BrowserViewController: UIViewController,
     /// Updates the URL bar text and button states.
     /// Call this whenever the page URL changes.
     fileprivate func updateURLBarDisplayURL(_ tab: Tab) {
+        // Ecosia: Focused chat follows the selected tab's URL (answer experience prototype)
+        ecosiaUpdateFocusedChat()
         var safeListedURLImageName: String? {
             return (tab.contentBlocker?.status == .safelisted) ?
             StandardImageIdentifiers.Small.notificationDotFill : nil
@@ -3292,6 +3305,8 @@ class BrowserViewController: UIViewController,
     func didTapOnHome() {
         guard browserViewControllerLens?.browserViewControllerState.navigateTo == .home else { return }
 
+        // Ecosia: Prototype, home slides in from an Ecosia results page
+        ecosiaCarryHomeFromSearch()
         let page = NewTabAccessors.getHomePage(self.profile.prefs)
         if page == .homePage, let homePageURL = HomeButtonHomePageAccessors.getHomePage(self.profile.prefs) {
             tabManager.selectedTab?.loadRequest(PrivilegedRequest(url: homePageURL) as URLRequest)

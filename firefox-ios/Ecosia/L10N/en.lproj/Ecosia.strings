@@ -312,6 +312,10 @@
 "Back" = "Back";
 "Create account" = "Create account";
 
+// AI Chat answer experience prototype
+"Close AI Chat" = "Close AI Chat";
+"New AI chat" = "New AI chat";
+
 // Product Tour
 "Go back" = "Go back";
 "Welcome to" = "Welcome to";

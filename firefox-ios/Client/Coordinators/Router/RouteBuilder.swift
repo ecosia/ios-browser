@@ -275,6 +275,9 @@ final class RouteBuilder {
             return .settings(section: .appIcon)
         case .mergeWindows:
             return .action(action: .mergeWindows)
+        // Ecosia: Opens AI Chat in a new tab (answer experience prototype)
+        case .newAIChat:
+            return AIChatQuickAction.route
         }
     }
 
