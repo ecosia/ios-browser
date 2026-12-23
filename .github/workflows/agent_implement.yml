@@ -266,24 +266,32 @@ jobs:
           # Writes stay inside the work tree and out of its .git directory, so the agent cannot
           # plant a git hook, git config or script that a later git call or step would run.
           disallowed-tools: >-
-            Edit(./.git/**),Write(./.git/**),MultiEdit(./.git/**),NotebookEdit,WebFetch,WebSearch
+            Edit(./.git/**),Write(./.git/**)
+          tools: Read,Glob,Grep,Edit,Write,Bash,Task
           allowed-tools: >-
-            Read,Edit(./**),Write(./**),MultiEdit(./**),Glob,Grep,Task,TodoWrite,
+            Edit(./**),Write(./**),Task,
             Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),
             Bash(git add:*),Bash(git rm:*),Bash(git mv:*),Bash(git commit:*),Bash(git restore:*),
-            Bash(git ls-files:*),Bash(git grep:*),Bash(ls:*),Bash(wc:*)
+            Bash(git ls-files:*),Bash(git grep:*)
 
       - name: Read the result
         run: |
           schema=implement; [ "$MODE" = fix ] && schema=fix
           python3 "$AGENTS/scripts/claude_result.py" "$RUNNER_TEMP/agent/transcript.jsonl" \
             --schema "$schema" --out "$RUNNER_TEMP/agent/result.json"
-          jq . "$RUNNER_TEMP/agent/result.json" >> "$GITHUB_STEP_SUMMARY"
+
+      # The last line of defence; the agent's tools are limited in .github/actions/run-claude.
+      - name: Check the result for the API key
+        id: key-check
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 -I "$AGENTS/scripts/key_check.py" "$RUNNER_TEMP/agent/result.json" --commits work "$BASE..HEAD"
 
       - name: Bundle the commits
         working-directory: work
         run: |
           set -euo pipefail
+          jq . "$RUNNER_TEMP/agent/result.json" >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$(git status --porcelain)" ]; then
             echo "::error::The Implementer left uncommitted changes"; git status --short; exit 1
           fi
@@ -300,7 +308,7 @@ jobs:
       # Without the transcript: anyone can download the artifacts of a public repository, and GitHub
       # doesn't mask secrets in them.
       - name: Keep the result
-        if: always()
+        if: always() && steps.key-check.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: agent-output

@@ -5,8 +5,11 @@ inputs:
   prompt-file:
     description: 'Path to the prompt'
     required: true
+  tools:
+    description: 'Comma-separated --tools list: the only tools that exist for the agent'
+    required: true
   allowed-tools:
-    description: 'Comma-separated --allowedTools list; every other tool is denied'
+    description: 'Comma-separated --allowedTools list for the tools that need permission. Never list a bare Read, Grep or Glob: that would allow them everywhere on the runner'
     required: true
   disallowed-tools:
     description: 'Comma-separated --disallowedTools list; it wins over allowed-tools'
@@ -44,13 +47,18 @@ runs:
       shell: bash
       run: npm install -g @anthropic-ai/claude-code@2.1.346
 
+    # Claude reads text written by others while its process holds the Anthropic key. So it gets only the
+    # named tools, ignores the settings, hooks and MCP servers in the checkout (--setting-sources "",
+    # --strict-mcp-config), and tool_guard.py checks every call: files only in the working directory and
+    # add-dirs, and no shell beyond a few git commands. key_check.py then checks what leaves the job.
     - name: Run Claude Code
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
         PROMPT_FILE: ${{ inputs.prompt-file }}
-        TOOLS: ${{ inputs.allowed-tools }}
+        TOOLS: ${{ inputs.tools }}
+        ALLOWED: ${{ inputs.allowed-tools }}
         DENIED: ${{ inputs.disallowed-tools }}
         MODEL: ${{ inputs.model }}
         MAX_TURNS: ${{ inputs.max-turns }}
@@ -58,14 +66,22 @@ runs:
         TRANSCRIPT: ${{ inputs.transcript }}
       run: |
         dirs=()
-        for d in $ADD_DIRS; do dirs+=(--add-dir "$d"); done
+        TOOL_GUARD_DIRS="$PWD"
+        for d in $ADD_DIRS; do dirs+=(--add-dir "$d"); TOOL_GUARD_DIRS+=$'\n'"$d"; done
+        export TOOL_GUARD_DIRS
+        # Only exit code 2 blocks a call, so a guard that can't start must return it too.
+        guard="python3 -I '$GITHUB_WORKSPACE/firefox-ios/EcosiaAgents/scripts/tool_guard.py' || exit 2"
+        settings=$(jq -cn --arg guard "$guard" \
+          '{hooks: {PreToolUse: [{matcher: "*", hooks: [{type: "command", command: $guard}]}]}}')
         if [ -n "$DENIED" ]; then dirs+=(--disallowedTools "$DENIED"); fi
         # A failed or capped run still leaves a transcript; claude_result.py decides what it means.
         claude -p "$(cat "$PROMPT_FILE")" \
           --model "$MODEL" \
-          --allowedTools "$TOOLS" \
+          --setting-sources "" --settings "$settings" --strict-mcp-config \
+          --tools "$TOOLS" \
+          --allowedTools "$ALLOWED" \
           --max-turns "$MAX_TURNS" \
           "${dirs[@]}" \
-          --output-format stream-json --verbose > "$TRANSCRIPT" || true
+          --output-format stream-json --verbose < /dev/null > "$TRANSCRIPT" || true
         jq -r 'select(.type == "result") | "Claude (\(.modelUsage // {} | keys | join(", "))): \(.subtype), \(.num_turns) turns, $\(.total_cost_usd), \(.duration_ms / 60000 | floor) min"' \
           "$TRANSCRIPT" | tee -a "$GITHUB_STEP_SUMMARY"

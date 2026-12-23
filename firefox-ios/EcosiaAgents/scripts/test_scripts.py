@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """Unit tests for the agent scripts. Run: python3 firefox-ios/EcosiaAgents/scripts/test_scripts.py"""
 
+import base64
+import contextlib
+import io
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import claude_result  # noqa: E402
 import guardrails  # noqa: E402
 import issue  # noqa: E402
+import key_check  # noqa: E402
 import loop  # noqa: E402
 import render  # noqa: E402
+import tool_guard  # noqa: E402
 
 
 def pr(labels=(), draft=True, ref="agent/mob-1-x", state="open"):
@@ -166,6 +174,108 @@ class RenderTests(unittest.TestCase):
         ticket = {"number": 7, "key": "MOB-12", "summary": "Add a toggle"}
         body = render.pr_body({"summary": "Done."}, ticket, "https://ecosia.atlassian.net")
         self.assertTrue(body.startswith("Closes #7: Add a toggle (Jira: [MOB-12](https://ecosia.atlassian.net/browse/MOB-12))"))
+
+
+class ToolGuardTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = os.path.realpath(temp.name) + "/work"
+        os.mkdir(self.root)
+        os.symlink("/etc", self.root + "/link")
+
+    def allowed(self, tool, **data):
+        try:
+            tool_guard.check({"tool_name": tool, "tool_input": data, "cwd": self.root}, [self.root])
+        except tool_guard.Refused:
+            return False
+        return True
+
+    def test_allows_the_git_commands_the_skills_need(self):
+        for command in (
+                "git status --porcelain", "git diff origin/main...HEAD", "git diff --stat abc123...def456 -- firefox-ios",
+                "git log --oneline -5 abc..def", "git log -n 3 --format='%h %s'", "git show HEAD:firefox-ios/A.swift",
+                "git grep -n 'prefKey|foo$' -- '*.swift'", "git grep -nE -A 3 'a|/b'", "git add -A && git commit -q -m 'Fix `it`'",
+                "git commit -m 'One' -m 'Two; $x & more\n\nlines'", 'git commit -m "Don\'t \\"quote\\""', "git rm --cached a.swift",
+                "git restore --staged a.swift", "git merge-base origin/main HEAD", "git ls-files 'firefox-ios/*.swift'",
+                f"git diff -- {self.root}/a.swift", "git --no-pager log -1", "git diff -U10 HEAD~1"):
+            self.assertTrue(self.allowed("Bash", command=command), command)
+
+    def test_refuses_commands_that_could_read_or_write_elsewhere(self):
+        for command in (
+                "cat /proc/self/environ", "env", "git diff --no-index /dev/null /proc/self/environ",
+                "git diff --no-ind /dev/null x", "git diff /dev/null /proc/self/environ", "git diff ../../x y",
+                "git grep -f /proc/self/environ", "git grep --no-index KEY", "git grep -Ocat x", "git grep -nf x",
+                "git commit -F /proc/self/environ", "git commit --file=/proc/self/environ", "git commit -aF x",
+                "git commit -t /proc/self/environ", "git commit --no-verify -m x", "git commit -n -m x", "git commit --amend -m x",
+                "git log --output=/tmp/x", "git log --out=x", "git diff -O/proc/self/environ", "git -c core.pager=env log",
+                "git -C / status", "git config alias.x '!env'", "git push", "git add --pathspec-from-file=/proc/self/environ",
+                "git ls-files -X /proc/self/environ", "git status; env", "git status | cat", "git status && env",
+                "git status & env", "git status\nenv", "git log > x", "git log < /proc/self/environ", "git commit -m $ANTHROPIC_API_KEY",
+                'git commit -m "$ANTHROPIC_API_KEY"', 'git commit -m "`env`"', "git commit -m $(env)", "git diff .?/x",
+                "git diff ~/x", "git diff -- ~root/x", "~/x", "git diff .{.,}/x", "git diff \\../x", 'git diff "..\\\n/x"', "GIT_PAGER=env git log",
+                "git status '", "git show link/../../x", ""):
+            self.assertFalse(self.allowed("Bash", command=command), command)
+
+    def test_file_tools_stay_in_the_folders(self):
+        self.assertTrue(self.allowed("Read", file_path=self.root + "/a.swift"))
+        self.assertTrue(self.allowed("Grep", pattern="/proc", path="firefox-ios"))
+        self.assertTrue(self.allowed("Glob", pattern="**/*.swift"))
+        for path in ("/proc/self/environ", self.root + "/../x", self.root + "-other/x", "link/passwd", "~/.claude.json"):
+            self.assertFalse(self.allowed("Read", file_path=path), path)
+            self.assertFalse(self.allowed("Grep", pattern="x", path=path), path)
+            self.assertFalse(self.allowed("Glob", pattern="*", path=path), path)
+            self.assertFalse(self.allowed("Write", file_path=path, content="x"), path)
+        for pattern in ("/proc/*/environ", "../*", "a/{..,b}/x", "~/*"):
+            self.assertFalse(self.allowed("Glob", pattern=pattern), pattern)
+
+    def test_unknown_tools_and_crashes_are_refused(self):
+        self.assertFalse(self.allowed("WebFetch", url="https://example.com"))
+        self.assertTrue(self.allowed("Task", prompt="x"))
+        with mock.patch.dict(os.environ, {"TOOL_GUARD_DIRS": self.root}), contextlib.redirect_stderr(io.StringIO()):
+            for event in ("not json", "[]", '{"tool_name": "Bash", "tool_input": {}}'):
+                with mock.patch("sys.stdin", io.StringIO(event)):
+                    self.assertEqual(tool_guard.main(), 2, event)
+
+
+class KeyCheckTests(unittest.TestCase):
+    KEY = "sk-ant-api03-" + "".join(chr(97 + i * 7 % 26) + str(i % 10) for i in range(47))
+
+    def run_check(self, text, commit=None):
+        with tempfile.TemporaryDirectory() as temp:
+            path, args = temp + "/result.json", []
+            with open(path, "w") as fh:
+                fh.write(text)
+            if commit is not None:
+                def git(*words):
+                    subprocess.run(["git", "-C", temp, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                                    "-c", "core.hooksPath=/dev/null", *words], check=True, capture_output=True)
+                git("init", "-q")
+                git("commit", "-q", "--allow-empty", "-m", "base")
+                git("tag", "base")
+                with open(temp + "/a.swift", "w") as fh:
+                    fh.write(commit[0])
+                git("add", "a.swift")
+                git("commit", "-q", "-m", commit[1])
+                args = ["--commits", temp, "base..HEAD"]
+            with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": self.KEY}), contextlib.redirect_stdout(io.StringIO()) as out:
+                code = key_check.main([path, *args])
+            self.assertNotIn(self.KEY[13:33], out.getvalue())
+            self.assertEqual(os.path.exists(path), code == 0)
+            return code
+
+    def test_clean_output_passes(self):
+        self.assertEqual(self.run_check("The key sk-ant-api03- prefix is fine", ("let a = 1", "Add a")), 0)
+
+    def test_finds_the_key_in_several_forms(self):
+        for text in (self.KEY, self.KEY[30:60], self.KEY[::-1], self.KEY.encode().hex(),
+                     base64.b64encode(self.KEY.encode()).decode(), base64.b64encode(b"x" + self.KEY.encode()).decode(),
+                     base64.b64encode(b"KEY=" + self.KEY.encode()).decode()):
+            self.assertEqual(self.run_check("a " + text + " b"), 1, text[:8])
+
+    def test_finds_the_key_in_commits(self):
+        self.assertEqual(self.run_check("ok", (self.KEY, "Add a")), 1)
+        self.assertEqual(self.run_check("ok", ("let a = 1", "Add " + self.KEY)), 1)
 
 
 if __name__ == "__main__":

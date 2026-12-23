@@ -59,7 +59,8 @@ Agents never approve or merge. Their checks are not required in branch protectio
 ## Safety
 
 - Ticket text, PR text and code are untrusted input. Each Claude run happens in its own job with read-only GitHub access and only the Anthropic key. The app token that can push is minted afterwards, in a separate job, and never shared with an agent.
-- The Implementer may write only inside its work tree, never into `.git`, and runs no shell beyond a few git commands.
+- The Implementer and the Code Reviewer read only the work tree, their inputs and this folder, and run no shell beyond a few git commands. [scripts/tool_guard.py](scripts/tool_guard.py) checks every call, and the checkout's own Claude settings, hooks and MCP servers are ignored. The Implementer writes only inside its work tree, never into `.git`.
+- [scripts/key_check.py](scripts/key_check.py) checks each result and every commit for the Anthropic key before it leaves the job. If it finds the key, nothing is published: rotate the key.
 - [scripts/guardrails.py](scripts/guardrails.py) rejects changes to CI, build scripts (`*.sh`), the Tuist manifests, dependencies, `BrowserKit/`, `.xcodeproj`, `.gitmodules` and this folder, both before pushing and as the *Guardrails* check ([agent_guardrails.yml](../../.github/workflows/agent_guardrails.yml)). The Ecosia Agents app has no `workflows` permission.
 - No app token is in reach of a job that builds or runs agent-written code. Those jobs still hold CI secrets: CI and snapshot recording what ordinary PR CI has, the QA build also the staging xcconfig and the MobileBoost upload key. A build phase or test could read them, so keep those credentials scoped to staging, and rotate them if an agent PR ever looks tampered with.
 - Only issues written by a repository member start a run, and only people with triage access can add the label; only members' comments trigger fixes.

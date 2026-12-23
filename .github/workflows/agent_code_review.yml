@@ -141,8 +141,9 @@ jobs:
           max-turns: '80'
           model: ${{ vars.AGENTS_REVIEWER_MODEL || 'claude-opus-5-6' }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          tools: Read,Glob,Grep,Bash,Task
           allowed-tools: >-
-            Read,Glob,Grep,Task,TodoWrite,
+            Task,
             Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git merge-base:*),
             Bash(git rev-parse:*),Bash(git ls-files:*),Bash(git grep:*),Bash(git status:*)
 
@@ -151,10 +152,17 @@ jobs:
           python3 "$AGENTS/scripts/claude_result.py" "$RUNNER_TEMP/agent/transcript.jsonl" \
             --schema review --out "$RUNNER_TEMP/agent/result.json"
 
+      # The last line of defence; the agent's tools are limited in .github/actions/run-claude.
+      - name: Check the result for the API key
+        id: key-check
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 -I "$AGENTS/scripts/key_check.py" "$RUNNER_TEMP/agent/result.json"
+
       # Without the transcript: anyone can download the artifacts of a public repository, and GitHub
       # doesn't mask secrets in them.
       - name: Keep the result
-        if: always()
+        if: always() && steps.key-check.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: review-output
