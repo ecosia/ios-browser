@@ -43,15 +43,17 @@ jobs:
     if: github.event_name != 'pull_request' && github.repository == 'ecosia/ios-browser' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     name: Push specs to MobileBoost
-    # One push at a time, in merge order; a queued push is never cancelled.
+    # One push at a time. A newer run may replace a waiting one: every push sends all specs.
     concurrency:
       group: ${{ github.workflow }}-push
       cancel-in-progress: false
     permissions:
       contents: read
     steps:
+      # The newest main, not the commit that started the run: re-running an old run must not bring old specs back.
       - uses: actions/checkout@v5
         with:
+          ref: main
           persist-credentials: false
 
       # The specs name these; tests read them from MobileBoost's variables of the same name.
