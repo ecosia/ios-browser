@@ -17,7 +17,7 @@ A category is a tag, so one test can be in several. Every test has at least one.
 Two more tags change what a run selects:
 
 - **`beta-only`:** needs the staging backend, because it signs in with a test account and those exist on staging only. A production build leaves it out, so a `chc` test is never `beta-only`.
-- **`manual`:** MobileBoost can't run it yet (network inspection, third-party payment pages, Apple Intelligence). The spec stays here; no run selects it.
+- **`manual`:** MobileBoost can't run it yet (network inspection, a local analytics collector, third-party payment pages, Apple Intelligence). The spec stays here; no run selects it.
 
 Every test also has its area as a tag (`search`, `tabs`, …), which a run can select too.
 

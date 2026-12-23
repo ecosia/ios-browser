@@ -2,7 +2,7 @@
 id: KHIzPB57ukqpPI29YZmq
 title: target.summaries-restyle
 folder: iOS / Target 162.0
-tags: target, upgrade
+tags: target, upgrade, manual
 priority: P2
 platforms: ios
 ---

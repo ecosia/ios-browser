@@ -18,8 +18,11 @@ Fresh install, signed out.
 0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
 
 ## Steps
-1. Return to the login form from the previous flow; tap the username field. Screenshot the suggestion.
-2. Choose the saved login.
+1. Goal: Save the demo login of a public test form.
+   Hint: Open `https://the-internet.herokuapp.com/login`, fill the form with the demo values it publishes, submit, and accept the app's offer to save the password.
+2. Open the login form again, with both fields empty, and tap the username field. Screenshot the suggestion.
+3. Choose the saved login. Screenshot.
+   Hint: If a passcode or Face ID prompt shows, approve it.
 
 ## Expected
 The saved login is offered and fills both fields.
@@ -30,4 +33,4 @@ The saved login is offered and fills both fields.
 
 ## Guardrails
 - Cookie notices: "Reject non-essential", never "Accept all".
-- Never tap ads, never sign in and never create an account.
+- Never tap ads and never create an account. The only sign-in allowed is the demo login on the test form, with the values the form publishes. Never sign in to Ecosia or anywhere else.

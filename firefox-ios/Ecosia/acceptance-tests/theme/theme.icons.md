@@ -19,10 +19,13 @@ Fresh install, signed out.
 0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
 
 ## Steps
-1. While running the other flows, compare every toolbar, menu and settings icon with main.
+1. Screenshot the homepage and its toolbar, then open a website and screenshot the address bar and the toolbar.
+2. Open the main menu on the homepage and on the website, and expand it if it has more entries. Screenshot each.
+3. Open Settings, scroll to its end and screenshot every part. Open each settings screen one level deep that shows icons and screenshot it.
+4. Open the tab tray, bookmarks, history, downloads and the reading list. Screenshot each.
 
 ## Expected
-No empty space where main has an icon. Upstream's refreshed icons are fine where Ecosia doesn't replace them.
+Every button and row that should have an icon shows one: no empty space, placeholder or cut-off icon. No empty space where main has an icon. Upstream's refreshed icons are fine where Ecosia doesn't replace them.
 
 ## Notes for automation
 - The plan compares this flow with a main build ("as main", "matches main"). A run here has one build: judge the steps against what they describe, and don't fail a step only because you can't compare it with main. Differences from main are found by MobileBoost's visual check against a main build's run.

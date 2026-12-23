@@ -18,12 +18,14 @@ Fresh install, signed out.
 0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
 
 ## Steps
-1. With the offline page showing, turn the network on and reload.
+1. Turn the network off (MobileBoost's offline mode) and open `https://www.ecosia.org`. The app's error page shows instead of the website. Screenshot.
+2. Turn the network on again and reload from the error page or the address bar. Screenshot.
 
 ## Expected
-The page loads.
+After step 1 an error page shows, whether Ecosia's own or the browser's (MOB-5476). After step 2 the website loads and the error page is gone.
 
 ## Notes for automation
+- "Network off" is MobileBoost's offline mode, for step 1 only. On iOS every request of the app fails while the system still reports a connection.
 - "Network off" is MobileBoost's offline mode from that step on. On iOS every request of the app fails while the system still reports a connection.
 - "Screenshot" in a step marks what to check there; take one where the step says so.
 - Websites and Ecosia's results pages are web content: read them from the web view. Results and suggestions come from the live backend, so never expect exact texts.

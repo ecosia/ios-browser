@@ -30,4 +30,4 @@ The app offers to save; the login appears in Passwords.
 
 ## Guardrails
 - Cookie notices: "Reject non-essential", never "Accept all".
-- Never tap ads, never sign in and never create an account.
+- Never tap ads and never create an account. The only sign-in allowed is the demo login on the test form, with the values the form publishes. Never sign in to Ecosia or anywhere else.

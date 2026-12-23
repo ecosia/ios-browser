@@ -2,7 +2,7 @@
 id: 1YqY8OPtC0jxDqhxf31R
 title: search.events
 folder: iOS / Search
-tags: search, upgrade
+tags: search, upgrade, manual
 priority: P2
 platforms: ios
 ---

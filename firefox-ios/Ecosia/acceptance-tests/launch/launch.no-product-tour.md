@@ -13,15 +13,18 @@ App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the ba
 ## Start state
 Fresh install, signed out.
 0.1. Goal: Get past the first-run onboarding.
-   Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"); skip any further tour screens.
-   Expected: The welcome screen shows on first launch. Afterwards the Ecosia homepage shows with its search field and nothing covering it.
-0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
+   Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"). Don't close anything the app shows after that: the steps check it.
+   Expected: The welcome screen shows on first launch. Afterwards the Ecosia homepage shows with its search field.
+0.2. Goal: Dismiss iOS system dialogs with their negative option ("Not now", "Don't Allow"). Don't dismiss anything the app itself shows, such as a tour screen, tooltip, spotlight or promotion, before taking a screenshot of it.
 
 ## Steps
-1. Complete onboarding, then search once and open a new tab.
+1. After "Maybe later" on the welcome screen, look at what shows first. Screenshot.
+2. Search once from the homepage and wait for the results. Screenshot.
+3. Open a new tab. Screenshot.
+   Hint: If something covers the app at any step, take a screenshot, note its text, and only then close it to go on.
 
 ## Expected
-No tooltips or spotlight overlays beyond what main shows.
+The homepage shows right after the welcome screen. No product tour screen, no special homepage for the first search and no spotlight overlay shows at any step; one of these fails the test, even if it can be closed. List any other tooltip with its text and screenshot: whether main shows it too is left to MobileBoost's visual check.
 
 ## Notes for automation
 - "Screenshot" in a step marks what to check there; take one where the step says so.
