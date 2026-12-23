@@ -19,11 +19,11 @@ Fresh install, signed out.
 
 ## Steps
 1. Turn on AI-free searching in Settings (`Settings.aiFreeSearching.switch`).
-2. Open an English page on a German device or any article: check translate and summarize entry points.
+2. Open an English page on a German device or any article: check the translate entry points. (Summarize is only offered on physical devices with Apple Intelligence, never in the simulator, so the test does not check it.)
 3. Turn it off on ecosia.org's settings page instead, return to the app's settings.
 
 ## Expected
-With AI-free searching on, translate and summarize are gone and the AI overviews switch is off; the web setting and the app switch agree.
+With AI-free searching on, translate is gone and the AI overviews switch is greyed out so it cannot be changed; the web setting and the app switch agree.
 
 ## Notes for automation
 - "Screenshot" in a step marks what to check there; take one where the step says so.

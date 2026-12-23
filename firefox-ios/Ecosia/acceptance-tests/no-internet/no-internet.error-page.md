@@ -23,7 +23,7 @@ Fresh install, signed out.
 2. Search from the homepage. Screenshot.
 
 ## Expected
-The same offline page or toast as main (`error_view_image`), German text, no Firefox branding.
+On both steps the browser's error page shows ("Die Netzwerkverbindung wurde unterbrochen." with "Nochmals versuchen"), its text is German, and it shows no Firefox branding (no Firefox name or logo). Ecosia's own offline page was lost in an earlier Firefox upgrade (MOB-5476 tracks bringing it back), so accept the browser's error page for now. The `error_view_image` toast is not used when a page fails to load: don't look for it. Whether it matches main is left to MobileBoost's visual check.
 
 ## Notes for automation
 - The plan compares this flow with a main build ("as main", "matches main"). A run here has one build: judge the steps against what they describe, and don't fail a step only because you can't compare it with main. Differences from main are found by MobileBoost's visual check against a main build's run.

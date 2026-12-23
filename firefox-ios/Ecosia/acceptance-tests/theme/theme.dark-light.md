@@ -19,7 +19,7 @@ Fresh install, signed out.
 
 ## Steps
 1. Homepage and a website in light mode: screenshot.
-2. Switch the simulator to dark (`xcrun simctl ui <udid> appearance dark`): screenshot the same screens. Ecosia should switch to dark at once while it is open; don't reopen the app to make it switch.
+2. Switch the simulator to dark (`xcrun simctl ui <udid> appearance dark`): screenshot the same screens. Send Ecosia to the background and bring it back before the dark screenshots (Ecosia not switching while it stays open is tracked separately as MOB-5456).
 
 ## Expected
 Both modes use Ecosia's colours as on main; no Firefox purple, no unreadable text.

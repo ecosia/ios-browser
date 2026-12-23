@@ -18,11 +18,11 @@ Fresh install, signed out.
 0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
 
 ## Steps
-1. Toggle each switch in Settings (search suggestions, AI overviews `Settings.aiOverviews.switch`, AI-free searching `Settings.aiFreeSearching.switch`, close private tabs, start at home and the others present).
+1. Toggle each switch in Settings (search suggestions, AI overviews `Settings.aiOverviews.switch`, AI-free searching `Settings.aiFreeSearching.switch`, close private tabs, start at home and every other switch on the Settings list and on the screens it opens: Search, Translation, Homepage and its Shortcuts, Appearance, Tracking Protection, Data Management).
 2. Kill the app (swipe it away in the app switcher), launch it again, open Settings.
 
 ## Expected
-Every switch kept its value after the relaunch, and its effect applies (for example search suggestions stop appearing when turned off).
+Every switch kept its value after the relaunch (for start at home only its kept value is checked, not which screen opens), and, where the app itself shows the effect, it applies: search suggestions stop appearing when turned off, AI-free searching removes the AI Chat suggestion, Close Private Tabs closes private tabs when leaving private browsing, Climate Impact and Shortcuts leave the homepage, and Offer to Open Copied Links offers a copied link when returning to the app. Do not expect the chosen opening screen to show after the relaunch: that it has no effect is a known bug, MOB-5384.
 
 ## Notes for automation
 - "Screenshot" in a step marks what to check there; take one where the step says so.

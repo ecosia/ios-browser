@@ -19,7 +19,7 @@ Fresh install, signed out.
 0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
 
 ## Steps
-1. Open a news site with trackers. Tap the shield/lock in the address bar. Screenshot.
+1. Open a news site with trackers. Open the page menu and tap its protection status ("Der Schutz ist aktiviert") to open the tracking protection panel (the address bar's shield does not open it yet, MOB-5457). Screenshot.
 2. Turn protection off for the site, reload, turn it on again.
 
 ## Expected

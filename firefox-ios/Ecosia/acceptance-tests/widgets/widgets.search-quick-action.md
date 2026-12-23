@@ -19,11 +19,11 @@ Fresh install, signed out.
 0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
 
 ## Steps
-1. Go to the home screen (swipe up from the bottom edge). Long-press an empty area → Edit → Add Widget → search "Ecosia" → "Schnellaktionen" (quick actions) → Add Widget.
+1. Go to the home screen (swipe up from the bottom edge). Long-press an empty area → Edit → Add Widget → search "Ecosia" → "Schnellaktionen" ("Quick Actions" on an English device) → Add Widget.
 2. Tap Done, then tap the widget. Screenshot the app.
 
 ## Expected
-The widget shows "In Ecosia suchen" with Ecosia's logo; tapping it opens a new tab ready to search, as on main.
+The widget (gallery name "Schnellaktionen", or "Quick Actions" on an English device) shows "In Ecosia suchen" (or "Search in Ecosia" on an English device) with Ecosia's logo; tapping it opens a new tab ready to search, as on main.
 
 ## Notes for automation
 - The plan compares this flow with a main build ("as main", "matches main"). A run here has one build: judge the steps against what they describe, and don't fail a step only because you can't compare it with main. Differences from main are found by MobileBoost's visual check against a main build's run.
