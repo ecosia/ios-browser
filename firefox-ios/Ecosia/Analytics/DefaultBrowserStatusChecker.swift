@@ -11,6 +11,7 @@ public final class DefaultBrowserStatusChecker {
     static let checkAfterPromptKey = "ecosiaDefaultBrowserStatusCheckAfterPromptKey"
     static let retryAvailabilityDateKey = "UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey"
     static let checkInterval = DateComponents(month: 6)
+    static let checkAfterPromptSkipWindow = DateComponents(day: 7)
     /// iOS 18.2 betas on which Firefox skips the API too (see `DefaultBrowserUtility.isRunningOnBlockListBetaOS`).
     static let blockedBetaBuilds = ["22C5109p", "22C5125e", "22C5131e", "22C5142a"]
 
@@ -62,6 +63,10 @@ public final class DefaultBrowserStatusChecker {
     /// Adds one check at the next launch or resume, so a default set from the prompt is seen before the next
     /// regular check; the regular schedule is unchanged.
     public func requestCheckAfterPrompt() {
+        let currentDate = now()
+        // A regular check coming up soon already measures after the prompt, and two close queries risk a refusal.
+        guard let soon = calendar.date(byAdding: Self.checkAfterPromptSkipWindow, to: currentDate),
+              nextCheckDate(relativeTo: currentDate) > soon else { return }
         defaults.set(true, forKey: Self.checkAfterPromptKey)
     }
 
