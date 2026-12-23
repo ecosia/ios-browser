@@ -22,6 +22,11 @@ extension BrowserViewController: DefaultBrowserDelegate {
     @available(iOS 14, *)
     func defaultBrowserDidShow(_ defaultBrowser: DefaultBrowserViewController) {
         User.shared.markDefaultBrowserSearchPromoAsShown()
+        DefaultBrowserStatusChecker.shared.requestCheckAfterPrompt()
+    }
+
+    func defaultBrowserDidDismiss(_ defaultBrowser: DefaultBrowserViewController) {
+        ecosiaEmbeddedHomepage?.focusNTPSearchIfNeeded()
     }
 }
 
@@ -69,12 +74,22 @@ extension BrowserViewController {
     static func isEligibleForEcosiaDefaultBrowserSearchPromo(
         searchCount: Int,
         isDefaultBrowser: Bool,
-        promoAlreadyShown: Bool
+        promoAlreadyShown: Bool,
+        requiredSearchCount: Int
     ) -> Bool {
         guard !isDefaultBrowser else { return false }
-        guard searchCount > DefaultBrowserViewController.minSearchCountToTrigger else { return false }
+        guard searchCount >= requiredSearchCount else { return false }
         guard !promoAlreadyShown else { return false }
         return true
+    }
+
+    static var isEcosiaDefaultBrowserPromoDue: Bool {
+        isEligibleForEcosiaDefaultBrowserSearchPromo(
+            searchCount: User.shared.searchCount,
+            isDefaultBrowser: DefaultBrowserUtility().isDefaultBrowser,
+            promoAlreadyShown: User.shared.defaultBrowserSearchPromoShown,
+            requiredSearchCount: DefaultBrowserPromptTimingExperiment.requiredSearchCount
+        )
     }
 
     /// Presents the default-browser promo once the search-count threshold is crossed.
@@ -82,17 +97,22 @@ extension BrowserViewController {
     func ecosiaMaybePresentDefaultBrowserPromoForSearchThreshold() {
         guard #available(iOS 14, *) else { return }
 
-        guard Self.isEligibleForEcosiaDefaultBrowserSearchPromo(
-            searchCount: User.shared.searchCount,
-            isDefaultBrowser: DefaultBrowserUtility().isDefaultBrowser,
-            promoAlreadyShown: User.shared.defaultBrowserSearchPromoShown
-        ) else { return }
+        guard Self.isEcosiaDefaultBrowserPromoDue else { return }
 
         guard presentedViewController == nil else { return }
         guard viewIfLoaded?.window != nil else { return }
+        guard !Self.isWelcomeTransitionInProgress, !EcosiaAuth.isWelcomeSignInInProgress else { return }
 
         let controller = DefaultBrowserViewController(windowUUID: windowUUID, delegate: self)
         present(controller, animated: true, completion: nil)
+    }
+
+    /// For moments outside the NTP hook in `embedContent`, e.g. once the welcome screen has closed.
+    func ecosiaPresentDefaultBrowserPromoIfOnNTP() {
+        // A first launch from a link in another app opens on that page, not the NTP.
+        guard contentContainer.contentController is HomepageViewController,
+              tabManager.selectedTab?.isPrivate == false else { return }
+        ecosiaMaybePresentDefaultBrowserPromoForSearchThreshold()
     }
 }
 

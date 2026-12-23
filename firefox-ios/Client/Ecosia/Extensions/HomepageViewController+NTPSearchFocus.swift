@@ -17,6 +17,11 @@ extension HomepageViewController {
               ecosiaAdapter?.isSelectedTabNormalHomepage == true,
               !isCoveredByPresentedScreen
         else { return }
+        // The default browser prompt goes first; closing it calls this again.
+        guard !BrowserViewController.isEcosiaDefaultBrowserPromoDue else {
+            (parent as? BrowserViewController)?.ecosiaPresentDefaultBrowserPromoIfOnNTP()
+            return
+        }
         _ = searchBar.becomeFirstResponder()
     }
 

@@ -114,7 +114,11 @@ extension AppSettingsTableViewController {
             UnleashCustomSearchProviderSetting(settings: self),
             UnleashAIChatSetting(settings: self),
             UnleashAIFreeSearchingSetting(settings: self),
-            UnleashNTPKeyboardUpSetting(settings: self),
+            UnleashExperimentOverrideSetting<NTPKeyboardUpExperiment>(settings: self, name: "NTP Keyboard Up"),
+            UnleashExperimentOverrideSetting<DefaultBrowserPromptTimingExperiment>(
+                settings: self,
+                name: "Default Browser Prompt Timing"
+            ),
             UnleashIdentifierSetting(settings: self),
             UnleashRefreshSetting(settings: self)
         ]

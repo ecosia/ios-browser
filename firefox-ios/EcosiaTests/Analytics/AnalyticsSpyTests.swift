@@ -700,10 +700,17 @@ final class AnalyticsSpyTests: XCTestCase, @unchecked Sendable {
         seedFreshUnleashModelToAvoidNetworkFetch(toggles: [
             Unleash.Toggle(name: Unleash.Toggle.Name.ntpKeyboardUp.rawValue,
                            enabled: true,
-                           variant: .init(name: "variant_b", enabled: true, payload: nil))
+                           variant: .init(name: "variant_b", enabled: true, payload: nil)),
+            Unleash.Toggle(name: Unleash.Toggle.Name.defaultBrowserPromptTiming.rawValue,
+                           enabled: true,
+                           variant: .init(name: "control", enabled: true, payload: nil))
         ])
         NTPKeyboardUpExperiment.debugVariantOverride = .control
-        addTeardownBlock { NTPKeyboardUpExperiment.debugVariantOverride = nil }
+        DefaultBrowserPromptTimingExperiment.debugVariantOverride = .variantA
+        addTeardownBlock {
+            NTPKeyboardUpExperiment.debugVariantOverride = nil
+            DefaultBrowserPromptTimingExperiment.debugVariantOverride = nil
+        }
 
         await MainActor.run { AppDelegate().ecosiaTrackBecomeActiveLifecycle() }
 
@@ -715,7 +722,22 @@ final class AnalyticsSpyTests: XCTestCase, @unchecked Sendable {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
         let abTests = resumeEvent?.entities.compactMap { $0.data["ab_tests"] as? [String: String] }
-        XCTAssertEqual(abTests, [["mob_ios_ntp_keyboard_up": "variant_b"]])
+        XCTAssertEqual(abTests, [["mob_ios_ntp_keyboard_up": "variant_b"],
+                                 ["mob_ios_default_browser_prompt_timing": "control"]])
+    }
+
+    @MainActor
+    func testDefaultBrowserPromptSwipedAwayTracksClose() throws {
+        let delegate = DefaultBrowserDelegateStub()
+        let prompt = DefaultBrowserViewController(windowUUID: .XCTestDefaultUUID, delegate: delegate)
+        prompt.loadViewIfNeeded()
+        let presentationController = try XCTUnwrap(prompt.presentationController)
+
+        presentationController.delegate?.presentationControllerDidDismiss?(presentationController)
+
+        let event = analyticsSpy.trackedEvents.first as? Structured
+        XCTAssertEqual(event?.action, "close")
+        XCTAssertEqual(event?.label, "default_browser_promo")
     }
 
     func testAddUserSeedCountContextToAllEvents() {
@@ -1197,6 +1219,41 @@ final class AnalyticsContextTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(event?.property, "kenya1")
     }
 
+    // MARK: - Default browser prompt
+
+    func testDefaultBrowserPromptEventsCarryTheTimingGroup() {
+        let previousModel = Unleash.model
+        Unleash.model.toggles = [Unleash.Toggle(name: Unleash.Toggle.Name.defaultBrowserPromptTiming.rawValue,
+                                                enabled: true,
+                                                variant: .init(name: "variant_b", enabled: true, payload: nil))]
+        defer { Unleash.model = previousModel }
+
+        [Analytics.Action.Promo.view, .click, .close].forEach { analyticsSpy.defaultBrowser($0) }
+
+        let events = analyticsSpy.trackedEvents.compactMap { $0 as? Structured }
+        XCTAssertEqual(events.map(\.action), ["view", "click", "close"])
+        events.forEach { event in
+            XCTAssertEqual(event.category, "browser")
+            XCTAssertEqual(event.label, "default_browser_promo")
+            XCTAssertEqual(event.property, "home")
+            XCTAssertEqual(event.entities.compactMap { $0.data["ab_tests"] as? [String: String] },
+                           [["mob_ios_default_browser_prompt_timing": "variant_b"]])
+        }
+    }
+
+    func testDefaultBrowserPromptEventWithDisabledTimingToggleHasNoTimingGroup() {
+        let previousModel = Unleash.model
+        Unleash.model.toggles = [Unleash.Toggle(name: Unleash.Toggle.Name.defaultBrowserPromptTiming.rawValue,
+                                                enabled: false,
+                                                variant: .init(name: "variant_b", enabled: true, payload: nil))]
+        defer { Unleash.model = previousModel }
+
+        analyticsSpy.defaultBrowser(.view)
+
+        let event = analyticsSpy.trackedEvents.first as? Structured
+        XCTAssertEqual(event?.entities.compactMap { $0.data["ab_tests"] }.count, 0)
+    }
+
     // MARK: - Default browser status
 
     func testActivityWhenDefaultBrowserTracksDefaultBrowserSetProperty() {
@@ -1246,3 +1303,8 @@ final class AnalyticsContextTests: XCTestCase, @unchecked Sendable {
     }
 }
 // swiftlint:enable implicitly_unwrapped_optional
+
+private final class DefaultBrowserDelegateStub: DefaultBrowserDelegate {
+    func defaultBrowserDidShow(_ defaultBrowser: DefaultBrowserViewController) {}
+    func defaultBrowserDidDismiss(_ defaultBrowser: DefaultBrowserViewController) {}
+}

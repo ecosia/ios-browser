@@ -8,8 +8,10 @@ import UIKit
 @MainActor
 public final class DefaultBrowserStatusChecker {
     static let nextCheckDateKey = "ecosiaDefaultBrowserStatusNextCheckDateKey"
+    static let checkAfterPromptKey = "ecosiaDefaultBrowserStatusCheckAfterPromptKey"
     static let retryAvailabilityDateKey = "UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey"
     static let checkInterval = DateComponents(month: 6)
+    static let checkAfterPromptSkipWindow = DateComponents(day: 7)
     /// iOS 18.2 betas on which Firefox skips the API too (see `DefaultBrowserUtility.isRunningOnBlockListBetaOS`).
     static let blockedBetaBuilds = ["22C5109p", "22C5125e", "22C5131e", "22C5142a"]
 
@@ -37,17 +39,35 @@ public final class DefaultBrowserStatusChecker {
     /// Returns whether Ecosia is the default browser when a check is due and the system answers, `nil` otherwise.
     public func checkIfDue() -> Bool? {
         let currentDate = now()
-        guard currentDate >= nextCheckDate(relativeTo: currentDate) else { return nil }
+        let isScheduledCheckDue = currentDate >= nextCheckDate(relativeTo: currentDate)
+        let isCheckAfterPromptDue = defaults.bool(forKey: Self.checkAfterPromptKey)
+        guard isScheduledCheckDue || isCheckAfterPromptDue else { return nil }
 
         do {
             guard let isDefault = try queryIsDefault() else { return nil }
-            schedule(calendar.date(byAdding: Self.checkInterval, to: currentDate))
+            defaults.removeObject(forKey: Self.checkAfterPromptKey)
+            if isScheduledCheckDue {
+                schedule(calendar.date(byAdding: Self.checkInterval, to: currentDate))
+            }
             return isDefault
         } catch {
+            defaults.removeObject(forKey: Self.checkAfterPromptKey)
+            // The extra check is a one-off; only the regular schedule waits for Apple's retry date.
+            guard isScheduledCheckDue else { return nil }
             let retryDate = (error as NSError).userInfo[Self.retryAvailabilityDateKey] as? Date
             schedule(retryDate ?? calendar.date(byAdding: .day, value: 1, to: currentDate))
             return nil
         }
+    }
+
+    /// Adds one check at the next launch or resume, so a default set from the prompt is seen before the next
+    /// regular check; the regular schedule is unchanged.
+    public func requestCheckAfterPrompt() {
+        let currentDate = now()
+        // A regular check coming up soon already measures after the prompt, and two close queries risk a refusal.
+        guard let soon = calendar.date(byAdding: Self.checkAfterPromptSkipWindow, to: currentDate),
+              nextCheckDate(relativeTo: currentDate) > soon else { return }
+        defaults.set(true, forKey: Self.checkAfterPromptKey)
     }
 
     private func nextCheckDate(relativeTo currentDate: Date) -> Date {

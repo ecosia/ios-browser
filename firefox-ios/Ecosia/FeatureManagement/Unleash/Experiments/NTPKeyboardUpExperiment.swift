@@ -10,20 +10,11 @@ public enum NTPKeyboardUpVariant: String, CaseIterable {
     case variantB = "variant_b"
 }
 
-public struct NTPKeyboardUpExperiment {
+public struct NTPKeyboardUpExperiment: UnleashExperiment {
+    public typealias Variant = NTPKeyboardUpVariant
+    public static var toggle: Unleash.Toggle.Name { .ntpKeyboardUp }
 
     private init() {}
-
-    static let debugVariantOverrideKey = "NTPKeyboardUpExperimentDebugVariantOverride"
-
-    /// `nil` when the user is not enrolled, which behaves like control.
-    public static var variant: NTPKeyboardUpVariant? {
-        if let debugVariantOverride {
-            return debugVariantOverride
-        }
-        guard Unleash.isEnabled(.ntpKeyboardUp) else { return nil }
-        return NTPKeyboardUpVariant(rawValue: Unleash.getVariant(.ntpKeyboardUp).name)
-    }
 
     public static var focusesSearchOnNTP: Bool {
         variant == .variantA || variant == .variantB
@@ -31,15 +22,5 @@ public struct NTPKeyboardUpExperiment {
 
     public static var returnsToNTPAfterTimeAway: Bool {
         variant == .variantB
-    }
-
-    /// Forces a variant locally for QA; analytics keep reporting the Unleash assignment.
-    public static var debugVariantOverride: NTPKeyboardUpVariant? {
-        get {
-            UserDefaults.standard.string(forKey: debugVariantOverrideKey).flatMap(NTPKeyboardUpVariant.init(rawValue:))
-        }
-        set {
-            UserDefaults.standard.set(newValue?.rawValue, forKey: debugVariantOverrideKey)
-        }
     }
 }

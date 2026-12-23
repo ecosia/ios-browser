@@ -23,33 +23,18 @@ final class DefaultBrowserSearchPromoTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: - Threshold constant
-
-    func testMinSearchCountToTriggerIs50() {
-        XCTAssertEqual(
-            DefaultBrowserViewController.minSearchCountToTrigger,
-            50,
-            "Threshold changed — re-verify analytics and QA guidance for MOB-4323."
-        )
-    }
-
     // MARK: - isEligibleForEcosiaDefaultBrowserSearchPromo
 
     func testEligible_whenCountAboveThreshold_notDefault_notShown() {
         XCTAssertTrue(eligible(searchCount: 51, isDefaultBrowser: false, promoAlreadyShown: false))
     }
 
-    func testEligible_exactlyAtThresholdPlusOne() {
-        XCTAssertTrue(eligible(searchCount: DefaultBrowserViewController.minSearchCountToTrigger + 1,
-                               isDefaultBrowser: false,
-                               promoAlreadyShown: false))
+    func testEligible_exactlyAtRequiredSearchCount() {
+        XCTAssertTrue(eligible(searchCount: 51, isDefaultBrowser: false, promoAlreadyShown: false))
     }
 
-    func testNotEligible_exactlyAtThreshold() {
-        XCTAssertFalse(eligible(searchCount: DefaultBrowserViewController.minSearchCountToTrigger,
-                                isDefaultBrowser: false,
-                                promoAlreadyShown: false),
-                       "Promo requires count *greater than* the threshold, not equal.")
+    func testNotEligible_oneBelowRequiredSearchCount() {
+        XCTAssertFalse(eligible(searchCount: 50, isDefaultBrowser: false, promoAlreadyShown: false))
     }
 
     func testNotEligible_countBelowThreshold() {
@@ -78,7 +63,8 @@ final class DefaultBrowserSearchPromoTests: XCTestCase {
         BrowserViewController.isEligibleForEcosiaDefaultBrowserSearchPromo(
             searchCount: searchCount,
             isDefaultBrowser: isDefaultBrowser,
-            promoAlreadyShown: promoAlreadyShown
+            promoAlreadyShown: promoAlreadyShown,
+            requiredSearchCount: 51
         )
     }
 }
