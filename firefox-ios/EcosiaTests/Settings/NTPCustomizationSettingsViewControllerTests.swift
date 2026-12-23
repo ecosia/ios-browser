@@ -89,13 +89,9 @@ final class NTPCustomizationSettingsViewControllerTests: XCTestCase {
     @MainActor
     func testClosingTheScreen_notifiesTheHomepageToRefresh() {
         let subject = createSubject()
-        let settingsDelegate = MockSettingsDelegate()
-        subject.settingsDelegate = settingsDelegate
         let homepageNotified = expectation(forNotification: .HomePanelPrefsChanged, object: nil)
 
-        withExtendedLifetime(settingsDelegate) {
-            subject.viewWillDisappear(false)
-        }
+        subject.viewWillDisappear(false)
 
         wait(for: [homepageNotified], timeout: 1)
     }

@@ -7,13 +7,6 @@ import UIKit
 import Shared
 import Ecosia
 
-// Ecosia: The homepage can stay on screen beneath the settings sheet, so `viewWillAppear` may not refresh it.
-extension SettingsDelegate {
-    func reloadHomepage() {
-        NotificationCenter.default.post(name: .HomePanelPrefsChanged, object: nil)
-    }
-}
-
 func ecosiaDisclosureIndicator(theme: Theme) -> UIImageView {
     let config = UIImage.SymbolConfiguration(pointSize: 16)
     let disclosureIndicator = UIImageView(image: .init(systemName: "chevron.right", withConfiguration: config))

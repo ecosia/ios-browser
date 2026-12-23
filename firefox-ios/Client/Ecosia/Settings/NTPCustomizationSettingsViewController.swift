@@ -15,7 +15,6 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             title: .localized(.done),
             primaryAction: UIAction { [weak self] _ in
-                self?.settingsDelegate?.reloadHomepage()
                 self?.settingsDelegate?.didFinish()
             }
         )
@@ -48,7 +47,8 @@ final class NTPCustomizationSettingsViewController: SettingsTableViewController 
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        settingsDelegate?.reloadHomepage()
+        // The homepage can stay on screen beneath the settings sheet, so `viewWillAppear` may not refresh it.
+        NotificationCenter.default.post(name: .HomePanelPrefsChanged, object: nil)
     }
 }
 
