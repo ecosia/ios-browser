@@ -37,7 +37,6 @@ extension BrowserViewController {
     /// Animates the top and bottom toolbars sliding in from the edges
     /// This is called after the welcome screen fades out
     func animateToolbarsIn(completion: (() -> Void)? = nil) {
-        Self.isWelcomeTransitionInProgress = false
         let margin: CGFloat = 20 // Additional margin to ensure views are fully hidden
         let topOffset = -(header.frame.height + view.safeAreaInsets.top + margin)
         let bottomOffset = bottomContainer.frame.height + view.safeAreaInsets.bottom + margin
@@ -58,7 +57,10 @@ extension BrowserViewController {
                 self?.bottomContainer.transform = .identity
                 self?.contentContainer.alpha = 1
             },
-            completion: { _ in completion?() }
+            completion: { _ in
+                Self.isWelcomeTransitionInProgress = false
+                completion?()
+            }
         )
     }
 }
