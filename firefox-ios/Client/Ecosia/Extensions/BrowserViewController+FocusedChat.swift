@@ -71,6 +71,8 @@ final class FocusedChatChrome {
     weak var lastSelectedTab: Tab?
     /// The still picture carrying focused chat in or out, while one is up.
     var transition: FocusedChatTransition?
+    /// Set right before a load of the native home page, which the next transition then carries.
+    var isGoingHome = false
     /// The debug readout; see `FocusedChatReadout`.
     let readoutView: UIView = .build()
     let readoutLabel: UILabel = .build()
@@ -148,8 +150,21 @@ final class FocusedChatTransition {
         case leaving
     }
 
+    /// How the two screens trade places.
+    enum Style {
+        /// The chat rises over the old screen, or slides down off the new one.
+        case sheet
+        /// The old screen fades into the new one.
+        case crossfade
+        /// The new screen comes in from the right as the old one leaves to the left.
+        case push
+    }
+
     enum UX {
         static let duration: TimeInterval = 0.3
+        static let crossfadeDuration: TimeInterval = 0.2
+        /// The native home page needs no page load, only a moment to lay out.
+        static let holdBeforePush: TimeInterval = 0.15
         /// How long the picture may wait for AI Chat to draw before the chat comes in anyway.
         static let maximumHoldWhenEntering: TimeInterval = 2
         /// Shorter, since the way out follows a tap on the ×.
@@ -159,21 +174,34 @@ final class FocusedChatTransition {
     }
 
     let direction: Direction
+    let style: Style
     let container: UIView
     let still: UIView
     weak var webView: WKWebView?
     var loadingObservation: NSKeyValueObservation?
     var isRunning = false
 
-    init(direction: Direction, container: UIView, still: UIView, webView: WKWebView?) {
+    init(direction: Direction, style: Style, container: UIView, still: UIView, webView: WKWebView?) {
         self.direction = direction
+        self.style = style
         self.container = container
         self.still = still
         self.webView = webView
     }
 
-    static func maximumHold(for direction: Direction) -> TimeInterval {
-        direction == .entering ? UX.maximumHoldWhenEntering : UX.maximumHoldWhenLeaving
+    static func maximumHold(for direction: Direction, style: Style = .sheet) -> TimeInterval {
+        if style == .push { return UX.holdBeforePush }
+        return direction == .entering ? UX.maximumHoldWhenEntering : UX.maximumHoldWhenLeaving
+    }
+
+    /// With AI Chat's own header the screens fade into each other and home comes in from the side.
+    static func style(variant: AnswerExperienceVariant, goesHome: Bool) -> Style {
+        guard variant.hasWebHeader else { return .sheet }
+        return goesHome ? .push : .crossfade
+    }
+
+    static func duration(for style: Style) -> TimeInterval {
+        style == .crossfade ? UX.crossfadeDuration : UX.duration
     }
 
     /// Only a page load in the same tab is carried; a tab switch or a variant change starts at once.
@@ -502,10 +530,14 @@ extension BrowserViewController {
             if shouldApply { observePageBackground(of: selectedWebView, chrome: chrome) }
             return
         }
+        let goesHome = chrome.isGoingHome && !shouldApply
+        chrome.isGoingHome = false
+        let style = FocusedChatTransition.style(variant: chrome.variant, goesHome: goesHome)
+        // The native home page is no page load, so it's carried without one
         let isCarried = FocusedChatTransition.carries(animated: animated,
                                                       isSameTab: isSameTab,
-                                                      isPageLoading: selectedWebView?.isLoading == true)
-            && beginFocusedChatTransition(shouldApply ? .entering : .leaving, chrome: chrome)
+                                                      isPageLoading: goesHome || selectedWebView?.isLoading == true)
+            && beginFocusedChatTransition(shouldApply ? .entering : .leaving, style: style, chrome: chrome)
         if !isCarried {
             // Whatever was carrying focused chat no longer matches the screen
             finishFocusedChatTransition(chrome.transition, chrome: chrome)
@@ -665,8 +697,19 @@ extension BrowserViewController {
     /// New chat in AI Chat's own header: the next chat starts from the native home page.
     func ecosiaLeaveFocusedChatToHome() {
         guard ecosiaIsFocusedChatApplied, let tab = tabManager.selectedTab else { return }
+        ecosiaFocusedChat.isGoingHome = true
         tab.loadRequest(PrivilegedRequest(url: HomePanelType.topSites.internalUrl) as URLRequest)
         ecosiaUpdateFocusedChat()
+    }
+
+    /// Home comes in from the side from an Ecosia results page too, as it does from AI Chat. Call before the load.
+    func ecosiaCarryHomeFromSearch() {
+        let chrome = ecosiaFocusedChat
+        guard isViewLoaded,
+              chrome.variant.hasWebHeader,
+              !chrome.isApplied,
+              tabManager.selectedTab?.url?.isEcosiaSearchVertical() == true else { return }
+        _ = beginFocusedChatTransition(.leaving, style: .push, chrome: chrome)
     }
 
     // MARK: - More menu
@@ -696,6 +739,7 @@ extension BrowserViewController {
     /// Puts a still picture of the current screen over the window, so the change to or from focused chat happens
     /// out of sight. Returns false when there's nothing to picture.
     private func beginFocusedChatTransition(_ direction: FocusedChatTransition.Direction,
+                                            style: FocusedChatTransition.Style,
                                             chrome: FocusedChatChrome) -> Bool {
         finishFocusedChatTransition(chrome.transition, chrome: chrome)
         guard let window = view.window, let still = view.snapshotView(afterScreenUpdates: false) else { return false }
@@ -706,7 +750,11 @@ extension BrowserViewController {
         window.addSubview(container)
 
         let webView = tabManager.selectedTab?.webView
-        let transition = FocusedChatTransition(direction: direction, container: container, still: still, webView: webView)
+        let transition = FocusedChatTransition(direction: direction,
+                                               style: style,
+                                               container: container,
+                                               still: still,
+                                               webView: webView)
         chrome.transition = transition
         FocusedChatFirstDraw.observe(webView)
         // Without WebKit's first draw, the end of the load lets the chat move
@@ -716,7 +764,7 @@ extension BrowserViewController {
                 self?.focusedChatPageDidDraw(webView)
             }
         }
-        let hold = FocusedChatTransition.maximumHold(for: direction)
+        let hold = FocusedChatTransition.maximumHold(for: direction, style: style)
         DispatchQueue.main.asyncAfter(deadline: .now() + hold) { [weak self, weak transition] in
             guard let self, let transition else { return }
             self.runFocusedChatTransition(transition)
@@ -736,8 +784,7 @@ extension BrowserViewController {
         }
     }
 
-    /// One continuous motion: entering, a picture of the drawn chat rises over the old screen; leaving, the
-    /// picture of the chat slides down off the new one. With Reduce Motion it's a crossfade.
+    /// One continuous motion, in the transition's style. With Reduce Motion it's always a crossfade.
     private func runFocusedChatTransition(_ transition: FocusedChatTransition) {
         let chrome = ecosiaFocusedChat
         guard chrome.transition === transition, !transition.isRunning else { return }
@@ -745,36 +792,38 @@ extension BrowserViewController {
         transition.loadingObservation = nil
 
         let container = transition.container
-        let crossfades = UIAccessibility.isReduceMotionEnabled
-        let offscreen = CGAffineTransform(translationX: 0, y: container.bounds.height)
-        let moving: UIView
-        switch transition.direction {
-        case .entering:
+        let still = transition.still
+        let isEntering = transition.direction == .entering
+        let style: FocusedChatTransition.Style = UIAccessibility.isReduceMotionEnabled ? .crossfade : transition.style
+        let changes: () -> Void
+        switch style {
+        case .crossfade:
+            // The new screen is already drawn under the picture
+            changes = { still.alpha = 0 }
+        case .sheet where !isEntering:
+            changes = { still.transform = CGAffineTransform(translationX: 0, y: container.bounds.height) }
+        case .sheet, .push:
             // The window's picture doesn't include the container, which sits on the window, not on this view
-            guard let chat = view.snapshotView(afterScreenUpdates: false) else {
+            guard let next = view.snapshotView(afterScreenUpdates: false) else {
                 finishFocusedChatTransition(transition, chrome: chrome)
                 return
             }
-            chat.frame = container.bounds
-            container.addSubview(chat)
-            if crossfades { chat.alpha = 0 } else { chat.transform = offscreen }
-            moving = chat
-        case .leaving:
-            moving = transition.still
-        }
-
-        let isEntering = transition.direction == .entering
-        let changes = {
-            if crossfades {
-                moving.alpha = isEntering ? 1 : 0
-            } else {
-                moving.transform = isEntering ? .identity : offscreen
+            let pushes = style == .push
+            let width = container.bounds.width
+            next.frame = container.bounds
+            container.addSubview(next)
+            next.transform = pushes
+                ? CGAffineTransform(translationX: width, y: 0)
+                : CGAffineTransform(translationX: 0, y: container.bounds.height)
+            changes = {
+                next.transform = .identity
+                if pushes { still.transform = CGAffineTransform(translationX: -width, y: 0) }
             }
         }
         let completion: (Bool) -> Void = { [weak self] _ in
             self?.finishFocusedChatTransition(transition, chrome: chrome)
         }
-        UIView.animate(withDuration: FocusedChatTransition.UX.duration,
+        UIView.animate(withDuration: FocusedChatTransition.duration(for: style),
                        delay: 0,
                        options: [.curveEaseInOut],
                        animations: changes,

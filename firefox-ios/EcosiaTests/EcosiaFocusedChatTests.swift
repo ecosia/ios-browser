@@ -241,6 +241,22 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertLessThanOrEqual(FocusedChatTransition.UX.duration, 0.3)
     }
 
+    func testOnlyTheWebHeaderVariantChangesTheMotion() {
+        XCTAssertEqual(FocusedChatTransition.style(variant: .hideBars, goesHome: false), .sheet)
+        XCTAssertEqual(FocusedChatTransition.style(variant: .hideBars, goesHome: true), .sheet)
+        XCTAssertEqual(FocusedChatTransition.style(variant: .hideBarsWithWebHeader, goesHome: false), .crossfade)
+        XCTAssertEqual(FocusedChatTransition.style(variant: .hideBarsWithWebHeader, goesHome: true), .push)
+    }
+
+    func testHomeIsPushedAlmostAtOnce() {
+        XCTAssertLessThan(FocusedChatTransition.maximumHold(for: .leaving, style: .push),
+                          FocusedChatTransition.maximumHold(for: .leaving))
+    }
+
+    func testACrossfadeIsQuickerThanASlide() {
+        XCTAssertLessThan(FocusedChatTransition.duration(for: .crossfade), FocusedChatTransition.duration(for: .sheet))
+    }
+
     // MARK: - Quick action
 
     private var otherShortcut: UIApplicationShortcutItem {

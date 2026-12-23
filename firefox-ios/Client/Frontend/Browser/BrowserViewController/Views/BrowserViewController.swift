@@ -3303,6 +3303,8 @@ class BrowserViewController: UIViewController,
     func didTapOnHome() {
         guard browserViewControllerLens?.browserViewControllerState.navigateTo == .home else { return }
 
+        // Ecosia: Prototype, home slides in from an Ecosia results page
+        ecosiaCarryHomeFromSearch()
         let page = NewTabAccessors.getHomePage(self.profile.prefs)
         if page == .homePage, let homePageURL = HomeButtonHomePageAccessors.getHomePage(self.profile.prefs) {
             tabManager.selectedTab?.loadRequest(PrivilegedRequest(url: homePageURL) as URLRequest)
