@@ -180,6 +180,7 @@ jobs:
         with:
           name: agent-input
           path: ${{ runner.temp }}/agent
+          retention-days: 1
 
   implement:
     name: Agent · implement
@@ -296,6 +297,8 @@ jobs:
           done
           git bundle create "$RUNNER_TEMP/agent/changes.bundle" "$BASE..$BRANCH"
 
+      # Without the transcript: anyone can download the artifacts of a public repository, and GitHub
+      # doesn't mask secrets in them.
       - name: Keep the result
         if: always()
         uses: actions/upload-artifact@v4
@@ -304,8 +307,8 @@ jobs:
           path: |
             ${{ runner.temp }}/agent/result.json
             ${{ runner.temp }}/agent/changes.bundle
-            ${{ runner.temp }}/agent/transcript.jsonl
           if-no-files-found: ignore
+          retention-days: 1
 
   publish:
     name: Agent · publish

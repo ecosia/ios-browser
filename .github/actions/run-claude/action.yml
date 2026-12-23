@@ -1,5 +1,5 @@
 name: 'Run Claude Code headless'
-description: 'Run the Claude Code CLI on a prompt file with an allow-list of tools and keep the transcript (firefox-ios/EcosiaAgents)'
+description: 'Run the Claude Code CLI on a prompt file with an allow-list of tools and write the transcript to a file (firefox-ios/EcosiaAgents)'
 
 inputs:
   prompt-file:
@@ -28,7 +28,7 @@ inputs:
     required: false
     default: ''
   transcript:
-    description: 'Where to write the stream-json transcript'
+    description: 'Where to write the stream-json transcript. Never upload it: artifacts are public and unmasked'
     required: true
   anthropic-api-key:
     description: 'The ANTHROPIC_API_KEY secret'

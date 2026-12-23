@@ -63,6 +63,7 @@ Agents never approve or merge. Their checks are not required in branch protectio
 - [scripts/guardrails.py](scripts/guardrails.py) rejects changes to CI, build scripts (`*.sh`), the Tuist manifests, dependencies, `BrowserKit/`, `.xcodeproj`, `.gitmodules` and this folder, both before pushing and as the *Guardrails* check ([agent_guardrails.yml](../../.github/workflows/agent_guardrails.yml)). The Ecosia Agents app has no `workflows` permission.
 - No app token is in reach of a job that builds or runs agent-written code. Those jobs still hold CI secrets: CI and snapshot recording what ordinary PR CI has, the QA build also the staging xcconfig and the MobileBoost upload key. A build phase or test could read them, so keep those credentials scoped to staging, and rotate them if an agent PR ever looks tampered with.
 - Only issues written by a repository member start a run, and only people with triage access can add the label; only members' comments trigger fixes.
+- Claude's transcripts are never uploaded: the repository is public, so anyone could download them, and GitHub masks secrets in logs but not in artifacts. Jobs hand over only the agent's final result, the inputs (ticket and PR text) and the commits, kept for one day. To debug a run, use its job log and summary.
 - Each run has a turn cap; the Anthropic workspace has a monthly spend limit.
 
 The rules agents follow are in [BOUNDARIES.md, Unattended agent mode](../Ecosia/Ecosia.docc/agents/BOUNDARIES.md#unattended-agent-mode).
