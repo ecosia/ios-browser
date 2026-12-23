@@ -38,6 +38,14 @@ enum CustomizableNTPSettingConfig: CaseIterable {
         }
     }
 
+    /// Identifies the setting in settings telemetry; the value itself is stored in `User`.
+    var settingKey: String {
+        switch self {
+        case .topSites: "ecosia.showTopSites"
+        case .climateImpact: "ecosia.showClimateImpact"
+        }
+    }
+
     var accessibilityIdentifierPrefix: String {
         switch self {
         case .topSites: "top_sites"

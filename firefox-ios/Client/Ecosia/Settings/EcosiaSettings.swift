@@ -7,11 +7,6 @@ import UIKit
 import Shared
 import Ecosia
 
-// Ecosia: Optional default so NTP customization and other Ecosia settings can call reloadHomepage().
-extension SettingsDelegate {
-    func reloadHomepage() {}
-}
-
 func ecosiaDisclosureIndicator(theme: Theme) -> UIImageView {
     let config = UIImage.SymbolConfiguration(pointSize: 16)
     let disclosureIndicator = UIImageView(image: .init(systemName: "chevron.right", withConfiguration: config))
