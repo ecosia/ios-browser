@@ -21,7 +21,7 @@ Fresh install, signed out.
 1. Screenshot every settings screen that has switches and every screen with values on the right.
 
 ## Expected
-Rows look like main except the intended changes above; no row with bold text that main shows regular; no clipped borders.
+Rows look like main except for two intended changes: switch rows use caption-size detail text (rows with a value on the right keep body size), and row borders on iOS 18 and padding on iOS 26 are upstream's new ones. No row has bold text that main shows regular; no borders are clipped.
 
 ## Notes for automation
 - The plan compares this flow with a main build ("as main", "matches main"). A run here has one build: judge the steps against what they describe, and don't fail a step only because you can't compare it with main. Differences from main are found by MobileBoost's visual check against a main build's run.

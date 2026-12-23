@@ -21,7 +21,7 @@ Fresh install, signed out.
 2. Settings → Toolbar → top, then repeat.
 
 ## Expected
-The bar backgrounds look like main's, apart from the intended blur row above; no bar without a background, no double background.
+The bar backgrounds look like main's, apart from one intended change: the top bar's blur looks the same on the homepage and on web pages. No bar is without a background or has a double one.
 
 ## Notes for automation
 - The plan compares this flow with a main build ("as main", "matches main"). A run here has one build: judge the steps against what they describe, and don't fail a step only because you can't compare it with main. Differences from main are found by MobileBoost's visual check against a main build's run.

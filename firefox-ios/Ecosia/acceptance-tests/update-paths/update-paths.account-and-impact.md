@@ -23,8 +23,8 @@ The run starts on the previous build of the app (a build of main), freshly insta
    Expected: The account profile button (`account_profile_button`) shows on the homepage.
 
 ## Steps
-1. On the main beta build: sign in, search five times. Screenshot the header.
-2. Install the upgrade beta build over it, launch.
+1. On the previous build (main), signed in: search five times. Screenshot the header.
+2. Update the app (the build under test is installed over it, data kept) and launch it. Screenshot the header.
 
 ## Expected
 Still signed in, same avatar and seed count (or higher), no sign-in prompt, no extra tab.

@@ -25,7 +25,6 @@ After step 1 an error page shows, whether Ecosia's own or the browser's (MOB-547
 
 ## Notes for automation
 - "Network off" is MobileBoost's offline mode, for step 1 only. On iOS every request of the app fails while the system still reports a connection.
-- "Network off" is MobileBoost's offline mode from that step on. On iOS every request of the app fails while the system still reports a connection.
 - "Screenshot" in a step marks what to check there; take one where the step says so.
 - Websites and Ecosia's results pages are web content: read them from the web view. Results and suggestions come from the live backend, so never expect exact texts.
 

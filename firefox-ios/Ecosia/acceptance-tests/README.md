@@ -158,7 +158,7 @@ Each Java class maps to these specs; a spec named twice covers both:
 | `SearchTest` | `search.from-address-bar` |
 | `TabsTest` | `tabs.tray`, `tabs.close-and-undo` |
 | `NTPTest` | `homepage.layout`, `homepage.shortcuts`, `menu.homepage-options` |
-| `OmniboxTest` | `search.ai-chat`, signed out |
+| `OmniboxTest` | `search.ai-tools-signed-in`; `search.ai-chat` repeats it signed out |
 | `AccountsLoginTest` (not a CHC) | `accounts.sign-in`, `accounts.web-session`, `accounts.sign-out`, `beta-only` |
 
 The Java suites chain their test methods, so one failed method skips the rest of its class. Compare a class's result with all of its specs' results.
