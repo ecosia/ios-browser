@@ -62,6 +62,8 @@ jobs:
     needs: request
     runs-on: macos-26-xlarge
     timeout-minutes: 90
+    # The built code may not be main's, so it must not save to main's caches.
+    cache-mode: read
     concurrency:
       group: ${{ github.workflow }}-build-${{ needs.request.outputs.pr }}
       cancel-in-progress: true
@@ -85,52 +87,22 @@ jobs:
         with:
           core-token: ${{ secrets.IOS_CORE_TOKEN }}
 
-      - name: Restore Xcode compilation cache
-        uses: actions/cache/restore@v4
+      # From the default branch, so a PR branch without the action can be tested too.
+      - name: Checkout the build action
+        uses: actions/checkout@v5
         with:
-          path: DerivedData/CompilationCache.noindex
-          key: xcode-compilation-unit-tests-${{ runner.os }}-${{ runner.arch }}-none
-          restore-keys: |
-            xcode-compilation-unit-tests-${{ runner.os }}-${{ runner.arch }}-
+          persist-credentials: false
+          path: .workflow-ref
+          sparse-checkout: .github/actions/build_for_mobileboost
 
-      # The same build as acceptance_test_run.yml: Testing configuration, staging backend.
-      - name: Build for the simulator
-        run: |
-          xcodebuild -quiet -scheme Ecosia \
-            -project firefox-ios/Client.xcodeproj \
-            -configuration Testing \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
-            -clonedSourcePackagesDirPath firefox-ios/SourcePackages \
-            -derivedDataPath DerivedData \
-            -skipMacroValidation \
-            COMPILATION_CACHE_ENABLE_CACHING=YES \
-            build
-
-      - name: Package the app
-        id: package
-        env:
-          PR: ${{ needs.request.outputs.pr }}
-          SHA: ${{ needs.request.outputs.sha }}
-        run: |
-          products=DerivedData/Build/Products/Testing-iphonesimulator
-          app=$(find "$products" -maxdepth 1 -name '*.app' ! -name '*Tests*' | head -1)
-          if [ -z "$app" ]; then
-            echo "No app in $products"; ls -la "$products"; exit 1
-          fi
-          ditto -c -k --keepParent "$app" Ecosia-simulator.zip
-          metadata=$(jq -cn --arg pr "$PR" --arg commit "$SHA" \
-            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            '{branch: ("pr-" + $pr), commit: $commit, workflowRun: $run}')
-          echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
-
-      - name: Upload build to MobileBoost
+      - name: Build and upload to MobileBoost
         id: upload
-        uses: MobileBoostHQ/actions/upload-build@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
+        uses: ./.workflow-ref/.github/actions/build_for_mobileboost
         with:
+          build: beta
+          branch: pr-${{ needs.request.outputs.pr }}
           api-key: ${{ secrets.MOBILEBOOST_API_KEY }}
           organisation-id: ${{ vars.MOBILEBOOST_ORG_ID }}
-          build-path: Ecosia-simulator.zip
-          metadata: ${{ steps.package.outputs.metadata }}
 
   test:
     name: Test on MobileBoost
@@ -154,8 +126,6 @@ jobs:
 
       - uses: ./.github/actions/setup-safe-chain
 
-      # The Claude Code CLI rather than claude-code-action: this job needs nothing from the action but
-      # a headless run, and the CLI is what the pilot tested (MOB-5044).
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code@2.1.346
 
@@ -226,12 +196,17 @@ jobs:
              - one line on what the test covered.
              Keep it short; the report has the details. Don't include recording or screenshot URLs: they expire.
           EOF
+          # The prompt's limit of two tests isn't binding, so this hook refuses a third start; mkdir is atomic.
+          cat > "$RUNNER_TEMP/settings.json" <<'EOF'
+          {"hooks": {"PreToolUse": [{"matcher": "mcp__mobileboost-platform__platform_start_feature_test", "hooks": [{"type": "command",
+            "command": "mkdir \"$RUNNER_TEMP/feature-test-1\" 2>/dev/null || mkdir \"$RUNNER_TEMP/feature-test-2\" 2>/dev/null || { echo 'Refused: a PR gets at most two feature tests.' >&2; exit 2; }"}]}]}}
+          EOF
           tools=""
           for t in start_feature_test wait_for_feature_test answer_feature_test_question get_launch_params list_feature_tests; do
             tools="$tools,mcp__mobileboost-platform__platform_$t"
           done
           claude -p "$(cat "$RUNNER_TEMP/prompt.md")" \
-            --setting-sources "" \
+            --setting-sources "" --settings "$RUNNER_TEMP/settings.json" \
             --strict-mcp-config --mcp-config "$RUNNER_TEMP/mcp.json" \
             --tools "Read,Grep,Glob" \
             --allowedTools "${tools#,}" \
