@@ -248,9 +248,9 @@ final class EcosiaFocusedChatTests: XCTestCase {
         XCTAssertEqual(FocusedChatTransition.style(variant: .hideBarsWithWebHeader, goesHome: true), .push)
     }
 
-    func testHomeIsPushedAlmostAtOnce() {
-        XCTAssertLessThan(FocusedChatTransition.maximumHold(for: .leaving, style: .push),
-                          FocusedChatTransition.maximumHold(for: .leaving))
+    func testHomeIsNotHeldLongerThanTheWayOut() {
+        XCTAssertLessThanOrEqual(FocusedChatTransition.maximumHold(for: .leaving, style: .push),
+                                 FocusedChatTransition.maximumHold(for: .leaving))
     }
 
     func testACrossfadeIsQuickerThanASlide() {

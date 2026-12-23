@@ -163,8 +163,8 @@ final class FocusedChatTransition {
     enum UX {
         static let duration: TimeInterval = 0.3
         static let crossfadeDuration: TimeInterval = 0.2
-        /// The native home page needs no page load, only a moment to lay out.
-        static let holdBeforePush: TimeInterval = 0.15
+        /// How long the picture may wait for the native home page to show before the push starts anyway.
+        static let maximumHoldBeforePush: TimeInterval = 0.6
         /// How long the picture may wait for AI Chat to draw before the chat comes in anyway.
         static let maximumHoldWhenEntering: TimeInterval = 2
         /// Shorter, since the way out follows a tap on the ×.
@@ -190,7 +190,7 @@ final class FocusedChatTransition {
     }
 
     static func maximumHold(for direction: Direction, style: Style = .sheet) -> TimeInterval {
-        if style == .push { return UX.holdBeforePush }
+        if style == .push { return UX.maximumHoldBeforePush }
         return direction == .entering ? UX.maximumHoldWhenEntering : UX.maximumHoldWhenLeaving
     }
 
@@ -757,11 +757,14 @@ extension BrowserViewController {
                                                webView: webView)
         chrome.transition = transition
         FocusedChatFirstDraw.observe(webView)
-        // Without WebKit's first draw, the end of the load lets the chat move
-        transition.loadingObservation = webView?.observe(\.isLoading, options: [.new]) { [weak self] webView, change in
-            guard change.newValue == false else { return }
-            ensureMainThread {
-                self?.focusedChatPageDidDraw(webView)
+        // A push waits for the home page instead, which is no page load; see `ecosiaHomeDidShow`
+        if style != .push {
+            // Without WebKit's first draw, the end of the load lets the chat move
+            transition.loadingObservation = webView?.observe(\.isLoading, options: [.new]) { [weak self] webView, change in
+                guard change.newValue == false else { return }
+                ensureMainThread {
+                    self?.focusedChatPageDidDraw(webView)
+                }
             }
         }
         let hold = FocusedChatTransition.maximumHold(for: direction, style: style)
@@ -772,10 +775,24 @@ extension BrowserViewController {
         return true
     }
 
+    /// The native home page is up under the picture, so a push waiting for it can start.
+    func ecosiaHomeDidShow() {
+        guard isViewLoaded,
+              let transition = ecosiaFocusedChat.transition,
+              transition.style == .push,
+              !transition.isRunning else { return }
+        let delay = FocusedChatTransition.UX.drawSettleDelay
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak transition] in
+            guard let self, let transition else { return }
+            self.runFocusedChatTransition(transition)
+        }
+    }
+
     /// The page under the picture has drawn, so the chat can move.
     private func focusedChatPageDidDraw(_ webView: WKWebView) {
         guard let transition = ecosiaFocusedChat.transition,
               transition.webView === webView,
+              transition.style != .push,
               !transition.isRunning else { return }
         let delay = FocusedChatTransition.UX.drawSettleDelay
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak transition] in
@@ -804,11 +821,12 @@ extension BrowserViewController {
             changes = { still.transform = CGAffineTransform(translationX: 0, y: container.bounds.height) }
         case .sheet, .push:
             // The window's picture doesn't include the container, which sits on the window, not on this view
-            guard let next = view.snapshotView(afterScreenUpdates: false) else {
+            let pushes = style == .push
+            // The home page has only just been put on screen, so it's drawn before it's pictured
+            guard let next = view.snapshotView(afterScreenUpdates: pushes) else {
                 finishFocusedChatTransition(transition, chrome: chrome)
                 return
             }
-            let pushes = style == .push
             let width = container.bounds.width
             next.frame = container.bounds
             container.addSubview(next)

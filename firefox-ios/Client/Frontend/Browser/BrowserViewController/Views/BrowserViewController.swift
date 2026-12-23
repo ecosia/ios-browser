@@ -2112,6 +2112,8 @@ class BrowserViewController: UIViewController,
         // and the native address toolbar should hide.
         ecosiaUpdateAddressToolbarVisibility()
         ecosiaPrepareNTPOmniboxForDisplay()
+        // Ecosia: Prototype, lets a push to home start once home is up
+        ecosiaHomeDidShow()
     }
 
     func showEmbeddedWebview() {
