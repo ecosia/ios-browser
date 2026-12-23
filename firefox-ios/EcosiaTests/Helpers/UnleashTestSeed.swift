@@ -21,8 +21,9 @@ extension XCTestCase {
     /// LATER, unrelated test is running — the cross-test contamination that flaked CI (different victim
     /// tests + a crash across runs). Seeding here removes the network call, so the Task completes
     /// instantly and leaks nothing. Call in `setUp` before driving the AppDelegate lifecycle. (MOB-4384)
-    func seedFreshUnleashModelToAvoidNetworkFetch() {
+    func seedFreshUnleashModelToAvoidNetworkFetch(toggles: Set<Unleash.Toggle> = []) {
         var model = Unleash.Model()
+        model.toggles = toggles
         model.appVersion = AppInfo.ecosiaAppVersion
         model.deviceRegion = Locale.current.regionIdentifierLowercasedWithFallbackValue
         model.updated = Date()

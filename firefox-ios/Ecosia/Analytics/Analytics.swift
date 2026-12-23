@@ -12,6 +12,8 @@ open class Analytics {
     private static let feedbackSchema = "iglu:org.ecosia/ios_feedback_event/jsonschema/1-0-0"
     static let impactBalanceSchema = "iglu:org.ecosia/impact_balance/jsonschema/1-0-0"
     private static let abTestRoot = "ab_tests"
+    /// Experiments whose Unleash assignment, control included, goes on launch and resume events.
+    private static var abTestToggles: [Unleash.Toggle.Name] { [.ntpKeyboardUp] }
     private static let namespace = "ios_sp"
     private static let privateNamespace = "ios_sp_anonymous"
     static let installSchema = "iglu:org.ecosia/ios_install_event/jsonschema/1-0-0"
@@ -61,13 +63,20 @@ open class Analytics {
         Analytics.shared.privateTracker = makePrivateTracker()
     }
 
-    private static func getTestContext(from toggle: Unleash.Toggle.Name, named contextName: String) -> SelfDescribingJson? {
+    /// Reads Unleash directly, so local debug overrides never reach the data.
+    private static func getTestContext(from toggle: Unleash.Toggle.Name, named contextName: String? = nil) -> SelfDescribingJson? {
         let variant = Unleash.getVariant(toggle)
         guard variant.name != "disabled" else { return nil }
 
-        let variantContext: [String: String] = [contextName: variant.name]
+        let variantContext: [String: String] = [contextName ?? toggle.rawValue: variant.name]
         let abTestContext: [String: AnyHashable] = [abTestRoot: variantContext]
         return SelfDescribingJson(schema: abTestSchema, andDictionary: abTestContext)
+    }
+
+    /// Like the experiments themselves, a disabled toggle counts as not enrolled.
+    private static func getExperimentContext(from toggle: Unleash.Toggle.Name) -> SelfDescribingJson? {
+        guard Unleash.isEnabled(toggle) else { return nil }
+        return getTestContext(from: toggle)
     }
 
     public func reset() {
@@ -236,6 +245,17 @@ open class Analytics {
     public func ntpViewed() {
         track(Structured(category: Category.ntp.rawValue,
                          action: Action.view.rawValue))
+    }
+
+    /// Variant B of the NTP keyboard up experiment opened the app on an NTP after time away.
+    public func ntpReturnedAfterTimeAway() {
+        let event = Structured(category: Category.ntp.rawValue,
+                               action: Action.view.rawValue)
+            .label(Label.NTP.returnAfterTimeAway.rawValue)
+        if let context = Self.getExperimentContext(from: .ntpKeyboardUp) {
+            event.entities.append(context)
+        }
+        track(event)
     }
 
     public func ntpCustomisation(_ action: Action.NTPCustomization, label: Label.NTP) {
@@ -660,6 +680,11 @@ extension Analytics {
         if BrazeIntegration.isReportedToAnalytics,
             let brazeContext = Self.getTestContext(from: .brazeCoreMarkets, named: "braze_features_holdout_group") {
             event.entities.append(brazeContext)
+        }
+        Self.abTestToggles.forEach { toggle in
+            if let context = Self.getExperimentContext(from: toggle) {
+                event.entities.append(context)
+            }
         }
     }
 

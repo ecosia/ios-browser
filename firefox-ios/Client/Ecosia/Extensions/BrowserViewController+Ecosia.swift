@@ -435,6 +435,14 @@ extension BrowserViewController {
         setNeedsStatusBarAppearanceUpdate()
         updateNavigationToolbarBackground()
         updateBlurViews()
+        focusNTPSearchIfShowing()
+    }
+
+    /// The NTP's view stays in the hierarchy behind web pages, so switching back to it doesn't run its appearance callbacks.
+    private func focusNTPSearchIfShowing() {
+        guard let homepage = contentContainer.contentController as? HomepageViewController else { return }
+        // Waits for the tab switch to finish; the NTP rechecks that it's still showing.
+        DispatchQueue.main.async { homepage.focusNTPSearchIfNeeded() }
     }
 
     // The NTP toolbar is white, as in the design, so the history button's circle shows against it.

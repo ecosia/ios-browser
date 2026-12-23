@@ -31,6 +31,7 @@ extension Unleash {
             case customSearchProvider = "mob_ios_custom_search_provider"
             case aiFreeSearching = "mob_ios_ai_free_searching"
             case sentryReporting = "mob_ios_sentry_reporting"
+            case ntpKeyboardUp = "mob_ios_ntp_keyboard_up"
         }
 
         public let name: String

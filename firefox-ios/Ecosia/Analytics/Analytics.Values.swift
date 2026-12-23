@@ -112,6 +112,7 @@ extension Analytics {
             impact,
             news,
             quickActions = "quick_actions",
+            returnAfterTimeAway = "return_after_time_away",
             topSites = "top_sites",
             history
         }

@@ -114,6 +114,7 @@ extension AppSettingsTableViewController {
             UnleashCustomSearchProviderSetting(settings: self),
             UnleashAIChatSetting(settings: self),
             UnleashAIFreeSearchingSetting(settings: self),
+            UnleashNTPKeyboardUpSetting(settings: self),
             UnleashIdentifierSetting(settings: self),
             UnleashRefreshSetting(settings: self)
         ]

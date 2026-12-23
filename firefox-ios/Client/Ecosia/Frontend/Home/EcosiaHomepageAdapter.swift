@@ -49,6 +49,12 @@ final class EcosiaHomepageAdapter {
         setupViewModels()
     }
 
+    /// The NTP's appearance callbacks can run while a tab switch is still moving away from it.
+    var isSelectedTabNormalHomepage: Bool {
+        guard let tab = tabManager.selectedTab, !tab.isPrivate else { return false }
+        return tab.isFxHomeTab || tab.url == nil
+    }
+
     private func setupViewModels() {
         // Header
         headerViewModel = NTPHeaderViewModel(

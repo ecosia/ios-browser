@@ -696,6 +696,28 @@ final class AnalyticsSpyTests: XCTestCase, @unchecked Sendable {
         XCTAssertNil(resumeEventABTestContext(brazeVariant: nil))
     }
 
+    func testResumeOnDidBecomeActive_reportsTheExperimentGroupFromUnleash() async {
+        seedFreshUnleashModelToAvoidNetworkFetch(toggles: [
+            Unleash.Toggle(name: Unleash.Toggle.Name.ntpKeyboardUp.rawValue,
+                           enabled: true,
+                           variant: .init(name: "variant_b", enabled: true, payload: nil))
+        ])
+        NTPKeyboardUpExperiment.debugVariantOverride = .control
+        addTeardownBlock { NTPKeyboardUpExperiment.debugVariantOverride = nil }
+
+        await MainActor.run { AppDelegate().ecosiaTrackBecomeActiveLifecycle() }
+
+        let deadline = Date().addingTimeInterval(2)
+        var resumeEvent: Structured?
+        while resumeEvent == nil, Date() < deadline {
+            resumeEvent = analyticsSpy.trackedEvents.compactMap { $0 as? Structured }
+                .first { $0.action == Analytics.Action.Activity.resume.rawValue }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let abTests = resumeEvent?.entities.compactMap { $0.data["ab_tests"] as? [String: String] }
+        XCTAssertEqual(abTests, [["mob_ios_ntp_keyboard_up": "variant_b"]])
+    }
+
     func testAddUserSeedCountContextToAllEvents() {
         // Arrange
         let analyticsSpy = makeAnalyticsSpyContextSUT()
@@ -1131,6 +1153,36 @@ final class AnalyticsContextTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(event?.category, Analytics.Category.ntp.rawValue)
         XCTAssertEqual(event?.action, Analytics.Action.view.rawValue)
         XCTAssertNil(event?.label)
+    }
+
+    func testNTPReturnedAfterTimeAwayTracksTheNTPViewWithTheExperimentGroup() {
+        let previousModel = Unleash.model
+        Unleash.model.toggles = [Unleash.Toggle(name: Unleash.Toggle.Name.ntpKeyboardUp.rawValue,
+                                                enabled: true,
+                                                variant: .init(name: "variant_b", enabled: true, payload: nil))]
+        defer { Unleash.model = previousModel }
+
+        analyticsSpy.ntpReturnedAfterTimeAway()
+
+        let event = analyticsSpy.trackedEvents.first as? Structured
+        XCTAssertEqual(event?.category, "ntp")
+        XCTAssertEqual(event?.action, "view")
+        XCTAssertEqual(event?.label, "return_after_time_away")
+        XCTAssertEqual(event?.entities.compactMap { $0.data["ab_tests"] as? [String: String] },
+                       [["mob_ios_ntp_keyboard_up": "variant_b"]])
+    }
+
+    func testNTPReturnedAfterTimeAwayWithDisabledToggleHasNoExperimentGroup() {
+        let previousModel = Unleash.model
+        Unleash.model.toggles = [Unleash.Toggle(name: Unleash.Toggle.Name.ntpKeyboardUp.rawValue,
+                                                enabled: false,
+                                                variant: .init(name: "variant_b", enabled: true, payload: nil))]
+        defer { Unleash.model = previousModel }
+
+        analyticsSpy.ntpReturnedAfterTimeAway()
+
+        let event = analyticsSpy.trackedEvents.first as? Structured
+        XCTAssertEqual(event?.entities.compactMap { $0.data["ab_tests"] }.count, 0)
     }
 
     func testNTPWallpaperChangedTracksTheWallpaperIDUnderThePickersLabel() {

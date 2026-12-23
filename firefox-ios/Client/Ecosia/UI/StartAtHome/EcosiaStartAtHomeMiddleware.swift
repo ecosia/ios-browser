@@ -11,10 +11,10 @@ final class EcosiaStartAtHomeMiddleware {
     private let windowManager: WindowManager
     private let logger: Logger
     private let dateProvider: DateProvider
+    var ntpReturnHandler = NTPReturnAfterTimeAwayHandler()
 
-    // Ecosia: profile and prefs are not used in our overridden startAtHomeProvider (which always
-    // returns shouldStartAtHome: false). Removing them avoids crashes when AppContainer is reset
-    // during unit-test setUp before this middleware is constructed (e.g. from StoreTestUtility).
+    // Ecosia: No profile here: `ntpReturnHandler` resolves it lazily, only for Variant B. Resolving it at init
+    // crashes when AppContainer is reset during unit-test setUp before this middleware is constructed.
     init(windowManager: WindowManager = (AppContainer.shared.resolveOptional() as WindowManager?) ?? WindowManagerImplementation(),
          logger: Logger = DefaultLogger.shared,
          dateProvider: DateProvider = SystemDateProvider()) {
@@ -28,7 +28,8 @@ final class EcosiaStartAtHomeMiddleware {
         case StartAtHomeActionType.didBrowserBecomeActive:
             store.dispatch(
                 StartAtHomeAction(
-                    shouldStartAtHome: false,
+                    shouldStartAtHome: self.ntpReturnHandler.returnToNTPIfNeeded(windowUUID: action.windowUUID,
+                                                                                 now: self.dateProvider.now()),
                     windowUUID: action.windowUUID,
                     actionType: StartAtHomeMiddlewareActionType.startAtHomeCheckCompleted
                 )
