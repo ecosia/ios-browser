@@ -7,7 +7,7 @@ priority: P1
 platforms: ios
 locale: de
 ---
-Source: Ecosia's Firefox upgrade test plan, flow `tracking-protection.panel` in `firefox-ios/EcosiaUpgrade/test-plan/areas/tracking-protection.md` (ecosia/ios-browser). The shield in the address bar opens the tracking protection panel for the site.
+Source: Ecosia's Firefox upgrade test plan, flow `tracking-protection.panel` in `firefox-ios/EcosiaUpgrade/test-plan/areas/tracking-protection.md` (ecosia/ios-browser). The page menu opens the tracking protection panel for the site. The plan opens it with the shield in the address bar, but the shield isn't meant to open it.
 
 App: Ecosia for iOS, iPhone, German, signed out. The run's build decides the backend: the production build (`com.ecosia.ecosiaapp`) searches on `www.ecosia.org`, the beta build (`com.ecosia.ecosiaapp.firefox`) on `www.ecosia-staging.xyz`. Wherever a step says "Ecosia's search domain", expect the one of the build under test. The app runs in German (launch arguments); the device itself stays English, so iOS system screens and the keyboard are English.
 
@@ -18,7 +18,7 @@ Fresh install, signed out.
 {{dismiss-dialogs}}
 
 ## Steps
-1. Open a news site with trackers. Open the page menu and tap its protection status ("Der Schutz ist aktiviert") to open the tracking protection panel (the address bar's shield does not open it yet, MOB-5457). Screenshot.
+1. Open a news site with trackers. Open the page menu and tap its protection status ("Der Schutz ist aktiviert") to open the tracking protection panel (tapping the shield in the address bar doesn't open it, which is intended). Screenshot.
 2. Turn protection off for the site, reload, turn it on again.
 
 ## Expected
