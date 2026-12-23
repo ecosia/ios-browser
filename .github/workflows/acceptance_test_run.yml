@@ -1,15 +1,17 @@
 name: Acceptance Test Run
 
 # Runs MobileBoost Platform tests (the specs in firefox-ios/Ecosia/acceptance-tests) against a
-# simulator build: builds the chosen ref for the iOS Simulator (or takes a build already on
-# MobileBoost), uploads it and waits for the run, so the job fails when a test fails or is blocked.
+# build: builds the chosen ref for the iOS Simulator (or takes a build already on MobileBoost),
+# uploads it and waits for the run, so the job fails when a test fails or is blocked.
 # A run uses MobileBoost devices and takes as long as the tests do. The repository's actions
 # allowlist must include MobileBoostHQ/actions/*@* (the actions live in subfolders).
 #
 # The categories (acceptance-tests/README.md) are tags:
 #   upgrade  the full suite, by hand on a chosen ref, for example upgrade/firefox
-#   chc      the Critical Health Checks, weekly on the latest release with the production build,
-#            next to the BrowserStack run in ecosia/mobile-acceptance-testing (Tuesdays 22:00 UTC)
+#   chc      the Critical Health Checks, weekly on the newest Firebase build of main, like the
+#            BrowserStack run in ecosia/mobile-acceptance-testing (Tuesdays 22:00 UTC). CircleCI
+#            uploads that build on every merge (.circleci/config.yml). It's an .ipa, so the run
+#            uses a real iPhone, one test at a time
 #   smoke    by hand, or from CI
 # The tests to run come from the spec files of the workflow's own ref, whatever ref is built:
 # `sync.py select` turns the tags into test ids and leaves out tests tagged manual, and on a
@@ -55,16 +57,43 @@ on:
 permissions: {}
 
 jobs:
+  # A scheduled run builds nothing: it takes the newest build CircleCI uploaded on a merge into main.
+  merge-build:
+    if: github.repository == 'ecosia/ios-browser' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    name: Find the newest Firebase build of main
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      id: ${{ steps.find.outputs.id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: firefox-ios/Ecosia/acceptance-tests
+      - id: find
+        env:
+          MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
+        run: |
+          id=$(python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py latest-build source=firebase branch=main)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   run:
-    if: github.repository == 'ecosia/ios-browser'
-    runs-on: macos-26-xlarge
+    needs: merge-build
+    # merge-build is skipped unless the run is scheduled, which would skip this job too without !cancelled().
+    if: >-
+      ${{ !cancelled() && github.repository == 'ecosia/ios-browser'
+      && (github.event_name != 'schedule' || needs.merge-build.result == 'success') }}
+    # Only building needs a Mac.
+    runs-on: ${{ (github.event_name == 'schedule' || inputs.build-id != '') && 'ubuntu-latest' || 'macos-26-xlarge' }}
     name: Run acceptance tests on MobileBoost
     timeout-minutes: 180
     env:
-      # A scheduled run has no inputs: the Critical Health Checks on the latest release's production build.
-      BUILD: ${{ github.event_name == 'schedule' && 'production' || inputs.build }}
+      # A scheduled run has no inputs: the Critical Health Checks on the newest Firebase build, a beta build.
+      BUILD: ${{ github.event_name == 'schedule' && 'beta' || inputs.build }}
       TAGS: ${{ github.event_name == 'schedule' && 'chc' || inputs.tags }}
-      BUILD_ID: ${{ inputs.build-id }}
+      BUILD_ID: ${{ needs.merge-build.outputs.id || inputs.build-id }}
       VERSION: ${{ inputs.version }}
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
@@ -76,14 +105,9 @@ jobs:
         id: ref
         if: env.BUILD_ID == ''
         env:
-          GH_TOKEN: ${{ github.token }}
           INPUT_REF: ${{ inputs.ref }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            ref=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          else
-            ref=${INPUT_REF:-$GITHUB_SHA}
-          fi
+          ref=${INPUT_REF:-$GITHUB_SHA}
           echo "Building $ref ($BUILD)"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
@@ -204,8 +228,6 @@ jobs:
           codesign --verify --deep --strict "$app"
           ditto -c -k --keepParent "$app" Ecosia-simulator.zip
           ls -la Ecosia-simulator.zip
-          # trigger lets a MobileBoost schedule start on the weekly build only ("On build upload",
-          # filtered by metadata trigger: schedule).
           metadata=$(jq -cn --arg branch "$REF" --arg commit "$(git rev-parse HEAD)" \
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --arg trigger "$GITHUB_EVENT_NAME" --arg build "$BUILD" --arg version "$VERSION" \

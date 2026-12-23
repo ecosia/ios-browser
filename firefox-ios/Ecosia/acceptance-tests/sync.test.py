@@ -5,7 +5,8 @@ import io
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -244,6 +245,55 @@ class Select(unittest.TestCase):
     def test_a_missing_code_file_field_is_an_error(self):
         with self.assertRaises(SystemExit):
             self.generated_ids([{"id": "a"}])
+
+
+class BuildsApi:
+    def __init__(self, builds):
+        self.builds, self.paths = builds, []
+
+    def call(self, method, path, body=None):
+        self.paths.append(path)
+        limit, offset = (int(part.split("=")[1]) for part in path.split("?")[1].split("&"))
+        return self.builds[offset:offset + limit]
+
+
+class LatestBuild(unittest.TestCase):
+    wanted = {"source": "firebase", "branch": "main"}
+
+    def build(self, id, metadata, platform="ios", days_old=0):
+        # MobileBoost sends the date without a time zone.
+        created = (datetime.now(timezone.utc) - timedelta(days=days_old)).strftime("%Y-%m-%dT%H:%M:%S")
+        return {"id": id, "platform": platform, "metadata": metadata, "appVersionName": "12.8.0",
+                "appVersionCode": "1", "createdAt": created}
+
+    def run_command(self, builds):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(sync, "api_from_env", lambda: BuildsApi(builds)), \
+                redirect_stdout(out), redirect_stderr(err):
+            sync.cmd_latest_build(SimpleNamespace(metadata=["source=firebase", "branch=main"]))
+        return out.getvalue(), err.getvalue()
+
+    def test_takes_the_newest_match(self):
+        builds = [self.build("simulator", {"branch": "main"}), self.build("none", None),
+                  self.build("android", self.wanted, "android"),
+                  self.build("newest", {**self.wanted, "commit": "abc"}), self.build("older", self.wanted)]
+        self.assertEqual(sync.latest_build(BuildsApi(builds), self.wanted)["id"], "newest")
+
+    def test_looks_past_the_first_page(self):
+        builds = [self.build(str(n), {}) for n in range(5)] + [self.build("match", self.wanted)]
+        self.assertEqual(sync.latest_build(BuildsApi(builds), self.wanted, page=2)["id"], "match")
+
+    def test_prints_only_the_id_and_warns_about_an_old_build(self):
+        out, err = self.run_command([self.build("new", self.wanted)])
+        self.assertEqual(out, "new\n")
+        self.assertNotIn("::warning::", err)
+        out, err = self.run_command([self.build("old", self.wanted, days_old=8)])
+        self.assertEqual(out, "old\n")
+        self.assertIn("::warning::", err)
+
+    def test_no_match_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            self.run_command([self.build("other", {})])
 
 
 class EnvApi:

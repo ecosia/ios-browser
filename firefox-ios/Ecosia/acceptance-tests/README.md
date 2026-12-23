@@ -10,8 +10,8 @@ A category is a tag, so one test can be in several. Every test has at least one.
 
 | Tag | What | Runs | Build |
 | --- | --- | --- | --- |
-| `upgrade` | the full suite: every agent flow of the upgrade test plan | by hand, on a chosen ref (for example `upgrade/firefox`) | beta or production |
-| `chc` | the Critical Health Checks | weekly, Tuesdays 22:00 UTC, on the latest release | production |
+| `upgrade` | the full suite: the upgrade test plan's agent flows, except the widget flows (see CI) and three `target.*` flows | by hand, on a chosen ref (for example `upgrade/firefox`) | beta or production |
+| `chc` | the Critical Health Checks | weekly, Tuesdays 22:00 UTC, on the newest Firebase build of `main` | beta, on a real iPhone |
 | `smoke` | a few tests across the app | by hand, or from CI | beta |
 
 Two more tags change what a run selects:
@@ -83,13 +83,19 @@ Writes every test under `iOS` to files, overwriting the local copies. Use it to 
 MOBILEBOOST_API_KEY=mb_live_… ECOSIA_TEST_PASSWORD=… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py env ECOSIA_TEST_PASSWORD
 ```
 
+Copies each named environment variable to the MobileBoost variable of the same name, creating it or replacing its value. A spec names a credential by its variable, for example `ECOSIA_TEST_EMAIL`; the test reads it from MobileBoost. Nothing is copied when one of the names isn't set, and no value is printed.
+
 ```bash
 python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py select --tags chc --build production
 ```
 
 Prints the ids of the tests a run of these tags selects, comma-separated, leaving out `manual` tests and, with `--build production`, `beta-only` ones. `--generated-only` also asks MobileBoost (so it needs `MOBILEBOOST_API_KEY`) and leaves out tests without generated code. The run workflow uses it.
 
-Copies each named environment variable to the MobileBoost variable of the same name, creating it or replacing its value. A spec names a credential by its variable, for example `ECOSIA_TEST_EMAIL`; the test reads it from MobileBoost. Nothing is copied when one of the names isn't set, and no value is printed.
+```bash
+MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py latest-build source=firebase branch=main
+```
+
+Prints the id of the newest iOS build whose upload metadata has all of these values. The scheduled run uses it.
 
 ## CI
 
@@ -110,7 +116,9 @@ gh workflow run acceptance_test_run.yml -f tags=upgrade -f ref=upgrade/firefox -
 - **Builds:** the iOS Simulator, scheme `Ecosia`, arm64. `beta` is configuration `Testing` (bundle id `com.ecosia.ecosiaapp.firefox`, staging backend from the `STAGING_XCCONFIG` secret). `production` is configuration `Release` (bundle id `com.ecosia.ecosiaapp`, production backend), and needs the `PRODUCTION_XCCONFIG` secret: the base64 of `Production.xcconfig`.
 - **Results:** it waits for them, writes them to the job summary and fails when a test fails or is blocked. Tests without generated code are left out, because MobileBoost rejects the whole run otherwise; the summary lists them. A test named in `test-ids` is never left out.
 - It uses the `MOBILEBOOST_API_KEY` secret and the `MOBILEBOOST_ORG_ID` variable. GitHub offers a manual trigger only once the workflow file is on `main`, and runs the schedule only from `main`.
-- The upload's metadata carries `trigger` (`schedule` or `workflow_dispatch`), `build` and the ref, so a MobileBoost schedule can start on the weekly build alone.
+- **The scheduled run** builds nothing. It runs `chc` on the newest build whose metadata says `source: firebase` and `branch: main`, found with `sync.py latest-build`, and warns when that build is more than 7 days old. CircleCI uploads it on every merge into `main` (`.circleci/config.yml`), with `MOBILEBOOST_API_KEY` and `MOBILEBOOST_ORG_ID` from the `napps` context. A failed upload never stops the deployment.
+- **Device or simulator:** the build decides. The Firebase build is an `.ipa` and runs on real iPhones only; the builds this workflow makes run on simulators only. On a real iPhone, tests run one at a time, and launch parameters and network conditions don't work.
+- **No extensions on simulators:** MobileBoost removes app extensions from a simulator build on upload, so the widget and the share extension can't be tested there.
 
 ## Upgrade runs
 
@@ -124,12 +132,12 @@ The plan's `automated:` flows stay in CI and its `human:` flows stay manual: nei
 
 ## Critical Health Checks
 
-The tests tagged `chc` cover the iOS Critical Health Checks of [ecosia/mobile-acceptance-testing](https://github.com/ecosia/mobile-acceptance-testing). They run weekly on the latest GitHub release's production build, next to BrowserStack, Tuesdays 22:00 UTC, so the two setups can be compared over a few weeks:
+The tests tagged `chc` cover the iOS Critical Health Checks of [ecosia/mobile-acceptance-testing](https://github.com/ecosia/mobile-acceptance-testing). They run weekly on the newest Firebase build of `main`, Tuesdays 22:00 UTC. BrowserStack's scheduled run takes the same kind of build at the same time, so the two setups can be compared over a few weeks:
 
 | Setup | BrowserStack | MobileBoost |
 | --- | --- | --- |
-| English, normal network | iPhone 13, iOS 15 (`IOS15-M-EN-EN-4G-P.xml`); the omnibox test on iPhone 14, iOS 16 | The scheduled run of `acceptance_test_run.yml`: iPhone simulator, MobileBoost's default iOS, all `chc` tests |
-| French region, slow network | iPhone 14, iOS 18, 3.5G (`IOS18-M-FR-EN-35G-P.xml`) | A MobileBoost schedule, set up in the web app: tag `chc`, trigger "On build upload" for builds with metadata `trigger: schedule`, locale French (France) with English language, network "Outside the city" |
+| English, normal network | iPhone 13, iOS 15 (`IOS15-M-EN-EN-4G-P.xml`); the omnibox test on iPhone 14, iOS 16 | The scheduled run of `acceptance_test_run.yml`: a real iPhone that MobileBoost assigns, all `chc` tests |
+| French region, slow network | iPhone 14, iOS 18, 3.5G (`IOS18-M-FR-EN-35G-P.xml`) | Not covered: MobileBoost has network conditions on simulators only, and the Firebase build doesn't run there |
 
 Each Java class maps to these specs; a spec named twice covers both:
 
@@ -141,7 +149,7 @@ Each Java class maps to these specs; a spec named twice covers both:
 | `SearchTest` | `search.from-address-bar` |
 | `TabsTest` | `tabs.tray`, `tabs.close-and-undo` |
 | `NTPTest` | `homepage.layout`, `homepage.shortcuts`, `menu.homepage-options` |
-| `OmniboxTest` | `search.ai-chat`, signed out: production has no test accounts |
+| `OmniboxTest` | `search.ai-chat`, signed out |
 | `AccountsLoginTest` (not a CHC) | `accounts.sign-in`, `accounts.web-session`, `accounts.sign-out`, `beta-only` |
 
 The Java suites chain their test methods, so one failed method skips the rest of its class. Compare a class's result with all of its specs' results.

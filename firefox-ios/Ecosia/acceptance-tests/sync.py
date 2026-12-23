@@ -10,9 +10,10 @@ in <area>/<title>.md.
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push    # create and update tests
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py pull    # write MobileBoost's tests to files
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py select --tags smoke --build beta  # test ids to run
+    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py latest-build source=firebase branch=main  # newest iOS build
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py env NAME...  # copy variables to MobileBoost
 
-diff, push, pull, env and select --generated-only read the API key from MOBILEBOOST_API_KEY (mb_live_...).
+diff, push, pull, env, latest-build and select --generated-only read the API key from MOBILEBOOST_API_KEY (mb_live_...).
 See README.md for the file format and what each command changes.
 """
 
@@ -24,6 +25,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -42,6 +44,7 @@ MAX_SPEC = 20000
 CATEGORIES = ("upgrade", "chc", "smoke")
 BETA_ONLY = "beta-only"   # needs the staging backend (test accounts): never runs on a production build
 MANUAL = "manual"         # MobileBoost can't run it yet: kept as a spec, never selected
+STALE_BUILD = timedelta(days=7)
 REGIONS = {"de": "DE", "en": "US", "fr": "FR"}
 
 
@@ -405,6 +408,36 @@ def cmd_select(args):
     print(",".join(chosen))
 
 
+def latest_build(api, wanted, page=100, pages=5):
+    """The newest iOS build whose upload metadata has all of 'wanted', or None. GET /builds is newest first."""
+    for number in range(pages):
+        builds = api.call("GET", f"/builds?limit={page}&offset={number * page}")
+        for build in builds:
+            metadata = build.get("metadata") or {}
+            if build.get("platform") == "ios" and all(metadata.get(k) == v for k, v in wanted.items()):
+                return build
+        if len(builds) < page:
+            break
+    return None
+
+
+def cmd_latest_build(args):
+    if any("=" not in pair for pair in args.metadata):
+        raise SystemExit("metadata must look like key=value")
+    build = latest_build(api_from_env(), dict(pair.split("=", 1) for pair in args.metadata))
+    if not build:
+        raise SystemExit(f"no iOS build on MobileBoost with {' '.join(args.metadata)}")
+    commit = (build.get("metadata") or {}).get("commit", "unknown commit")
+    print(f"{build['appVersionName']} ({build['appVersionCode']}), {commit}, uploaded {build['createdAt']}",
+          file=sys.stderr)
+    # CircleCI's upload never fails a deployment, so an old build is the only sign that it stopped working.
+    uploaded = datetime.fromisoformat(build["createdAt"].replace("Z", "+00:00"))
+    if datetime.now(timezone.utc) - uploaded.replace(tzinfo=uploaded.tzinfo or timezone.utc) > STALE_BUILD:
+        print(f"::warning::The newest build is more than {STALE_BUILD.days} days old; is the upload still working?",
+              file=sys.stderr)
+    print(build["id"])
+
+
 def cmd_env(args):
     """Copy each named environment variable to a MobileBoost variable of the same name."""
     missing = [name for name in args.names if not os.environ.get(name)]
@@ -452,6 +485,9 @@ def main(argv=None):
     pick.add_argument("--generated-only", action="store_true",
                       help="ask MobileBoost, and leave out tests without generated code")
     pick.set_defaults(run=cmd_select)
+    latest = sub.add_parser("latest-build", help="print the id of the newest iOS build with this upload metadata")
+    latest.add_argument("metadata", nargs="+", metavar="KEY=VALUE")
+    latest.set_defaults(run=cmd_latest_build)
     env = sub.add_parser("env", help="copy environment variables to MobileBoost, by name")
     env.add_argument("names", nargs="+", metavar="NAME")
     env.set_defaults(run=cmd_env)
