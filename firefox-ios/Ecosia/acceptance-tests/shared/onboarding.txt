@@ -1,0 +1,2 @@
+0.1. Goal: Get past the first-run onboarding.
+   Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"); skip any further tour screens.

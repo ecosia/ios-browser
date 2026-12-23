@@ -1,0 +1,201 @@
+name: Acceptance Test Run
+
+# Runs the MobileBoost tests on a build. Categories, builds and secrets: firefox-ios/Ecosia/acceptance-tests/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'Comma-separated tags (upgrade, chc, smoke, or an area); a test runs if it has any of them. none: only test-ids, or just upload the build'
+        required: false
+        default: 'smoke'
+      test-ids:
+        description: 'Comma-separated MobileBoost test ids, instead of or as well as tags'
+        required: false
+        default: ''
+      build:
+        description: 'Which app to build'
+        type: choice
+        options: [beta, production]
+        default: beta
+      ref:
+        description: 'Branch, tag or commit to build, for example upgrade/firefox (default: this run''s ref)'
+        required: false
+        default: ''
+      version:
+        description: 'Version to give the build, for example 13.0.0 (default: the ref''s own). An update-path test needs an older version on MobileBoost to start from'
+        required: false
+        default: ''
+      build-id:
+        description: 'A build already on MobileBoost to run instead of building one (ref is then ignored)'
+        required: false
+        default: ''
+  schedule:
+    - cron: '0 22 * * 2'  # Tuesdays 22:00 UTC, when BrowserStack runs the iOS Critical Health Checks
+
+permissions: {}
+
+jobs:
+  # A scheduled run builds nothing: it takes the newest build CircleCI uploaded on a merge into main.
+  merge-build:
+    if: github.repository == 'ecosia/ios-browser' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    name: Find the newest Firebase build of main
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      id: ${{ steps.find.outputs.id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: firefox-ios/Ecosia/acceptance-tests
+      - id: find
+        env:
+          MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
+        run: |
+          id=$(python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py latest-build source=firebase branch=main)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: merge-build
+    # merge-build is skipped unless the run is scheduled, which would skip this job too without !cancelled().
+    if: >-
+      ${{ !cancelled() && github.repository == 'ecosia/ios-browser'
+      && (github.event_name != 'schedule' || needs.merge-build.result == 'success') }}
+    # Only building needs a Mac.
+    runs-on: ${{ (github.event_name == 'schedule' || inputs.build-id != '') && 'ubuntu-latest' || 'macos-26-xlarge' }}
+    name: Run acceptance tests on MobileBoost
+    timeout-minutes: 180
+    # The built code may not be main's, so it must not save to main's caches.
+    cache-mode: read
+    env:
+      # A scheduled run has no inputs: the Critical Health Checks on the newest Firebase build, a beta build.
+      BUILD: ${{ github.event_name == 'schedule' && 'beta' || inputs.build }}
+      TAGS: ${{ github.event_name == 'schedule' && 'chc' || inputs.tags }}
+      BUILD_ID: ${{ needs.merge-build.outputs.id || inputs.build-id }}
+      VERSION: ${{ inputs.version }}
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Choose the ref to build
+        id: ref
+        if: env.BUILD_ID == ''
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          ref=${INPUT_REF:-$GITHUB_SHA}
+          echo "Building $ref ($BUILD)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        if: env.BUILD_ID == ''
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ steps.ref.outputs.ref }}
+
+      # After the app's checkout, which would delete anything already in the workspace.
+      - name: Checkout the specs and the build action from the workflow's own ref
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          path: .workflow-ref
+          sparse-checkout: |
+            firefox-ios/Ecosia/acceptance-tests
+            .github/actions/build_for_mobileboost
+
+      # MobileBoost rejects the whole run when one test has no generated code, so select leaves those
+      # out. The job summary lists every test left out: a green run didn't test them.
+      - name: Select the tests
+        id: select
+        env:
+          MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
+          TEST_IDS: ${{ inputs.test-ids }}
+        run: |
+          if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must look like 13.0.0"; exit 1
+          fi
+          ids=""
+          if [ -n "$TAGS" ] && [ "$TAGS" != none ]; then
+            status=0
+            ids=$(python3 -I .workflow-ref/firefox-ios/Ecosia/acceptance-tests/sync.py select \
+              --tags "$TAGS" --build "$BUILD" --generated-only 2> select.log) || status=$?
+            cat select.log
+            if grep -q '^skipped ' select.log; then
+              echo "::warning::$(grep -c '^skipped ' select.log) selected tests were left out; see the job summary"
+              { echo "Left out of this run:"; echo; sed -n 's/^skipped /- /p' select.log; echo; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            rm select.log
+            if [ "$status" -ne 0 ]; then exit "$status"; fi
+          fi
+          ids=$(printf '%s,%s' "$ids" "$TEST_IDS" | tr -s ',' | sed 's/^,//; s/,$//')
+          if [ -z "$ids" ] && [ "$TAGS" = none ]; then echo "No tests: only uploading the build"; exit 0; fi
+          if [ -z "$ids" ]; then echo "No tests selected"; exit 1; fi
+          echo "Tests: $ids"
+          echo "test-ids=$ids" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup-safe-chain
+        if: env.BUILD_ID == ''
+
+      # The app stops at launch without AUTH0_CLIENT_ID, which comes from the staging config. The
+      # tests' own runs inject a placeholder instead, but MobileBoost launches the app as it is.
+      - name: Prepare environment
+        if: env.BUILD_ID == ''
+        uses: ./.github/actions/prepare_environment
+        env:
+          STAGING_XCCONFIG: ${{ secrets.STAGING_XCCONFIG }}
+        with:
+          core-token: ${{ secrets.IOS_CORE_TOKEN }}
+
+      - name: Add the production config
+        if: env.BUILD_ID == '' && env.BUILD == 'production'
+        env:
+          PRODUCTION_XCCONFIG: ${{ secrets.PRODUCTION_XCCONFIG }}
+        run: |
+          if [ -z "$PRODUCTION_XCCONFIG" ]; then
+            echo "::error::The PRODUCTION_XCCONFIG secret is missing, so there is no production build"; exit 1
+          fi
+          echo "$PRODUCTION_XCCONFIG" | base64 --decode > firefox-ios/Client/Ecosia/BuildSettingsConfigurations/Production.xcconfig
+
+      - name: Build and upload to MobileBoost
+        if: env.BUILD_ID == ''
+        id: upload
+        uses: ./.workflow-ref/.github/actions/build_for_mobileboost
+        with:
+          build: ${{ env.BUILD }}
+          version: ${{ env.VERSION }}
+          branch: ${{ steps.ref.outputs.ref }}
+          api-key: ${{ secrets.MOBILEBOOST_API_KEY }}
+          organisation-id: ${{ vars.MOBILEBOOST_ORG_ID }}
+
+      - name: Report the build
+        id: build
+        env:
+          UPLOADED: ${{ steps.upload.outputs.build-id }}
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          id=${UPLOADED:-$BUILD_ID}
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          if [ -n "$UPLOADED" ]; then
+            echo "MobileBoost build \`$id\` ($BUILD) from \`$REF\` at \`$(git rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "MobileBoost build \`$id\`, uploaded earlier" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # ai-sdet runs the generated test code; the job fails when a test fails or is blocked.
+      - name: Run tests on MobileBoost
+        if: steps.select.outputs.test-ids != ''
+        uses: MobileBoostHQ/actions/run-tests@602c37b06a2fdf08b16240ede39e31ac0ee6d10b # v1.10.1
+        with:
+          api-key: ${{ secrets.MOBILEBOOST_API_KEY }}
+          organisation-id: ${{ vars.MOBILEBOOST_ORG_ID }}
+          build-id: ${{ steps.build.outputs.id }}
+          mode: ai-sdet
+          test-ids: ${{ steps.select.outputs.test-ids }}
+          async: 'false'
+          timeout-minutes: '150'

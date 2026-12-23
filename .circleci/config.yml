@@ -282,6 +282,36 @@ jobs:
               echo "🚀 PRODUCTION: Uploading to BrowserStack"
               bundle exec fastlane upload_to_browserstack
             fi
+      # The weekly Critical Health Checks on MobileBoost run on the newest main build uploaded here
+      # (.github/workflows/acceptance_test_run.yml finds it by this metadata). It's a device build, so it
+      # runs on real iPhones only. A failure here must never stop a deployment: it only prints a warning.
+      - run:
+          name: Upload to MobileBoost (with dry-run support)
+          command: |
+            if [[ "$DEPLOYMENT_DRY_RUN" == "true" ]]; then
+              echo "🧪 DRY RUN: Would upload Client.ipa to MobileBoost"
+              exit 0
+            fi
+            if [[ "$CIRCLE_BRANCH" != "main" ]]; then
+              echo "Not main, so not uploaded to MobileBoost"
+              exit 0
+            fi
+            if [[ -z "$MOBILEBOOST_API_KEY" || -z "$MOBILEBOOST_ORG_ID" ]]; then
+              echo "⚠️ MOBILEBOOST_API_KEY or MOBILEBOOST_ORG_ID is not set, so not uploaded to MobileBoost"
+              exit 0
+            fi
+            metadata=$(jq -cn --arg branch "$CIRCLE_BRANCH" --arg commit "$CIRCLE_SHA1" --arg run "$CIRCLE_BUILD_URL" \
+              '{source: "firebase", branch: $branch, commit: $commit, workflowRun: $run, build: "beta"}') \
+              || { echo "⚠️ No metadata, so not uploaded to MobileBoost"; exit 0; }
+            # The key goes in through a file descriptor, so it's not in the process list.
+            curl --silent --show-error --fail-with-body --max-time 540 \
+              -H @<(printf 'Authorization: Bearer %s' "$MOBILEBOOST_API_KEY") \
+              -F "build=@${IPA_PATH:-Client.ipa}" \
+              --form-string "organisation_key=$MOBILEBOOST_ORG_ID" \
+              --form-string "platform=ios" \
+              --form-string "metadata=$metadata" \
+              https://api.mobileboost.io/uploadBuild/ \
+              || echo "⚠️ The upload to MobileBoost failed; the deployment goes on"
       - run: |
           printenv BROWSERSTACK_URL
       - run: |
