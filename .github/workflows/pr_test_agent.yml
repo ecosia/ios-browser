@@ -168,6 +168,8 @@ jobs:
             "headers": {"Authorization": "Bearer ${MOBILEBOOST_API_KEY}"}}}}
           EOF
 
+      # The transcript is not uploaded: anyone can download the artifacts of a public repository, and
+      # GitHub doesn't mask secrets in them.
       - name: Brief and run the PR Test Agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -212,11 +214,3 @@ jobs:
             --max-turns 200 \
             --output-format stream-json --verbose > "$RUNNER_TEMP/claude.jsonl"
           jq -r 'select(.type == "result") | "Result: \(.subtype), \(.num_turns) turns, $\(.total_cost_usd), \(.duration_ms / 60000 | floor) min\n\n\(.result)"' "$RUNNER_TEMP/claude.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Keep Claude's transcript
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: claude-transcript
-          path: ${{ runner.temp }}/claude.jsonl
-          if-no-files-found: ignore
