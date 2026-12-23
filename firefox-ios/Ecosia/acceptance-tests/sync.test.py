@@ -111,12 +111,12 @@ class SpecFiles(unittest.TestCase):
             sync.load(self.dir, flows={"search.from-address-bar"})
         self.assertIn("needs at least one of the tags", str(raised.exception))
 
-    def test_chc_cant_be_beta_only(self):
-        self.write("search/search.from-address-bar.md",
-                   SPEC.replace("tags: search, upgrade, smoke", "tags: search, chc, beta-only"))
+    def test_a_new_file_needs_an_id(self):
+        # push can't create tests, so without this a new spec would merge without one.
+        self.write("search/search.from-address-bar.md", SPEC.replace("id: abc", "id:"))
         with self.assertRaises(sync.SpecError) as raised:
             sync.load(self.dir, flows={"search.from-address-bar"})
-        self.assertIn("can't be beta-only", str(raised.exception))
+        self.assertIn("'id' is missing", str(raised.exception))
 
     def test_locale_and_older_version_round_trip(self):
         text = SPEC.replace("platforms: ios\n", "platforms: ios\nlocale: de\nstart-on-older-version: yes\n")
@@ -125,6 +125,33 @@ class SpecFiles(unittest.TestCase):
         self.assertEqual(sync.render(test), text)
         self.assertEqual(sync.launch_params(test)[1]["value"], "de_DE")
         self.assertTrue(sync.older_version(test))
+
+
+class SharedText(unittest.TestCase):
+    def setUp(self):
+        shared = Path(tempfile.mkdtemp())
+        (shared / "cookies.txt").write_text("- Reject cookies.\n", encoding="utf-8")
+        patcher = mock.patch.object(sync, "SHARED_DIR", shared)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_expand_and_collapse(self):
+        self.assertEqual(sync.expand("a\n{{cookies}}\nb"), "a\n- Reject cookies.\nb")
+        self.assertEqual(sync.collapse("a\n- Reject cookies.\nb"), "a\n{{cookies}}\nb")
+
+    def test_push_compares_the_expanded_spec(self):
+        path = Path(tempfile.mkdtemp()) / "search.from-address-bar.md"
+        path.write_text(SPEC.replace("1. Goal: search.", "{{cookies}}"), encoding="utf-8")
+        same = remote(spec="Source: the plan.\n\n## Steps\n- Reject cookies.")
+        self.assertEqual(sync.changes(sync.parse(path), same, "F1"), {})
+
+    def test_an_unknown_name_is_a_problem(self):
+        folder = Path(tempfile.mkdtemp())
+        (folder / "search").mkdir()
+        (folder / "search/search.from-address-bar.md").write_text(SPEC + "{{typo}}\n", encoding="utf-8")
+        with self.assertRaises(sync.SpecError) as raised:
+            sync.load(folder, flows={"search.from-address-bar"})
+        self.assertIn("no shared text named typo", str(raised.exception))
 
 
 class Changes(unittest.TestCase):
@@ -196,19 +223,6 @@ class Push(unittest.TestCase):
         self.assertEqual(calls[0][2]["testId"], "abc")
         self.assertTrue(calls[0][2]["autoGenerate"])
 
-    def test_new_file_is_not_created(self):
-        # MobileBoost's REST API can't create Platform tests; push names them instead.
-        text = SPEC.replace("id: abc", "id:").replace("search.from-address-bar", "search.new")
-        calls = self.run_push({"s/search.new.md": text}, [], {"iOS": "R", "iOS / Search": "F1"})
-        self.assertEqual(calls, [])
-
-    def test_file_without_id_adopts_the_test_with_its_title(self):
-        text = SPEC.replace("id: abc", "id:")
-        calls = self.run_push({"s/search.from-address-bar.md": text}, [remote()],
-                              {"iOS / Search": "F1"})
-        self.assertEqual(calls, [])
-        self.assertIn("id: abc", (self.dir / "s/search.from-address-bar.md").read_text())
-
     def test_missing_folder_is_created_for_a_moved_test(self):
         text = SPEC.replace("iOS / Search", "iOS / Find")
         calls = self.run_push({"s/search.from-address-bar.md": text}, [remote()], {"iOS": "R"})
@@ -230,7 +244,7 @@ class Pull(unittest.TestCase):
 
     def pull(self, *tests):
         tests = [{"launchParams": [], "startOnOlderVersion": False, **t} for t in tests]
-        api = FakeApi(tests, {"iOS": "F0", "iOS / Search": "F1"})
+        api = FakeApi(tests, {"iOS": "F0", "iOS / Search": "F1", "iOS / ..": "UP", "iOS / a/b": "NESTED"})
         with mock.patch.object(sync, "api_from_env", lambda: api), redirect_stdout(io.StringIO()):
             sync.cmd_pull(SimpleNamespace(root="iOS"))
         return {p.name: sync.parse(p)["id"] for p in self.dir.glob("*/*.md")}
@@ -250,6 +264,16 @@ class Pull(unittest.TestCase):
                 self.pull(*tests)
             self.assertEqual({p.name for p in self.dir.glob("*/*.md")}, {"search.from-address-bar.md", "search.other.md"})
 
+    def test_a_path_outside_an_area_folder_changes_nothing(self):
+        before = {p: p.read_text() for p in self.dir.rglob("*") if p.is_file()}
+        outside = str(self.dir.parent / "escaped")
+        for bad in ({"id": "x", "title": "../../escaped"}, {"id": "x", "title": outside}, {"id": "x", "title": "a/../b"},
+                    {"title": "../../escaped"}, {"id": "x", "folderId": "UP"}, {"id": "x", "folderId": "NESTED"}):
+            with self.assertRaises(SystemExit):
+                self.pull(remote(title="search.renamed"), remote(**bad))
+            self.assertEqual({p: p.read_text() for p in self.dir.rglob("*") if p.is_file()}, before)
+        self.assertFalse(Path(outside + ".md").exists())
+
     def test_all_platforms_are_written_as_no_restriction(self):
         self.pull(remote(platforms=["android", "ios"]))
         self.assertEqual(sync.parse(self.dir / "search" / "search.from-address-bar.md")["platforms"], [])
@@ -260,7 +284,6 @@ class Select(unittest.TestCase):
         return [{"id": "a", "title": "a", "tags": ["smoke"]},
                 {"id": "b", "title": "b", "tags": ["smoke", "beta-only"]},
                 {"id": "c", "title": "c", "tags": ["smoke", "manual"]},
-                {"id": "", "title": "d", "tags": ["smoke"]},
                 {"id": "e", "title": "e", "tags": ["chc"]}]
 
     def test_beta_build_runs_beta_only_tests(self):

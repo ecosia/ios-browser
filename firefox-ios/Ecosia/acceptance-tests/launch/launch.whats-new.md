@@ -13,10 +13,9 @@ App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the ba
 
 ## Start state
 The run starts on the previous build of the app (a build of main), freshly installed. The steps set up data on it, then say "Update the app": the build under test is installed over it with the data kept, and the steps after that check the result.
-0.1. Goal: Get past the first-run onboarding.
-   Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"); skip any further tour screens.
+{{onboarding}}
    Expected: The welcome screen shows on first launch. Afterwards the Ecosia homepage shows with its search field and nothing covering it.
-0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
+{{dismiss-dialogs}}
 
 ## Steps
 1. Install main, launch it, then update the app (the build under test is installed over it, data kept) and launch.
@@ -29,5 +28,5 @@ The same What's New behaviour as a production update (shown once, or not at all)
 - Websites and Ecosia's results pages are web content: read them from the web view. Results and suggestions come from the live backend, so never expect exact texts.
 
 ## Guardrails
-- Cookie notices: "Reject non-essential", never "Accept all".
+{{cookies}}
 - Never tap ads, never sign in and never create an account.

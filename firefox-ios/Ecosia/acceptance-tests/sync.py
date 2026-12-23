@@ -7,7 +7,7 @@ in <area>/<title>.md.
 
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py check   # validate the files, offline
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py diff    # compare with MobileBoost
-    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push    # create and update tests
+    python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push    # update the tests
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py pull    # write MobileBoost's tests to files
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py select --tags smoke --build beta  # test ids to run
     python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py latest-build source=firebase branch=main  # newest iOS build
@@ -30,13 +30,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TESTS_DIR = HERE
+SHARED_DIR = HERE / "shared"   # text several specs use, as {{file name}}
 PLAN_DIR = HERE.parent.parent / "EcosiaUpgrade" / "test-plan"
 PLAN_PATH = "firefox-ios/EcosiaUpgrade/test-plan"
 API = os.environ.get("MOBILEBOOST_API_URL", "https://api.mobileboost.io")
 ROOT_FOLDER = "iOS"
 
 FIELDS = ("id", "title", "folder", "tags", "priority", "platforms", "locale", "start-on-older-version")
-REQUIRED = ("title", "folder")
+REQUIRED = ("id", "title", "folder")
 PRIORITIES = {"P0", "P1", "P2", "P3"}
 PLATFORMS = {"ios", "android"}
 MAX_SPEC = 20000
@@ -82,10 +83,30 @@ def render(test):
         value = test.get(key) or ""
         if isinstance(value, list):
             value = ", ".join(value)
-        if value or key in ("id",) + REQUIRED:
+        if value or key in REQUIRED:
             lines.append(f"{key}: {value}".rstrip())
     lines.append("---")
     return "\n".join(lines) + "\n" + test["spec"].strip() + "\n"
+
+
+def shared_texts():
+    return {p.stem: p.read_text(encoding="utf-8").rstrip("\n") for p in SHARED_DIR.glob("*.txt")}
+
+
+def expand(spec):
+    """The spec as MobileBoost gets it: each {{name}} replaced by shared/<name>.txt."""
+    texts = shared_texts()
+    unknown = sorted(set(re.findall(r"\{\{(.*?)\}\}", spec)) - set(texts))
+    if unknown:
+        raise SpecError(f"no shared text named {', '.join(unknown)}")
+    return re.sub(r"\{\{(.*?)\}\}", lambda match: texts[match.group(1)], spec)
+
+
+def collapse(spec):
+    """The inverse of expand, for a spec that comes from MobileBoost."""
+    for name, text in sorted(shared_texts().items()):
+        spec = spec.replace(text, "{{" + name + "}}")
+    return spec
 
 
 def plan_texts():
@@ -148,7 +169,8 @@ def load(tests_dir=None, flows=None):
         where = t["path"].relative_to(tests_dir)
         for key in REQUIRED:
             if not t.get(key):
-                problems.append(f"{where}: '{key}' is missing")
+                hint = "; create the test on MobileBoost first (README \"New tests\")" if key == "id" else ""
+                problems.append(f"{where}: '{key}' is missing{hint}")
         if t.get("title") and t["path"].stem != t["title"]:
             problems.append(f"{where}: file name must be the title, '{t['title']}.md'")
         if t["priority"] and t["priority"] not in PRIORITIES:
@@ -158,14 +180,15 @@ def load(tests_dir=None, flows=None):
             problems.append(f"{where}: unknown platforms {sorted(bad)}")
         if not t["spec"]:
             problems.append(f"{where}: the spec is empty")
-        if len(t["spec"]) > MAX_SPEC:
-            problems.append(f"{where}: the spec is over {MAX_SPEC} characters")
+        try:
+            if len(expand(t["spec"])) > MAX_SPEC:
+                problems.append(f"{where}: the spec is over {MAX_SPEC} characters")
+        except SpecError as error:
+            problems.append(f"{where}: {error}")
         if not set(t["tags"]) & set(CATEGORIES):
             problems.append(f"{where}: needs at least one of the tags {', '.join(CATEGORIES)}")
         if "upgrade" in t["tags"] and flows is not None and t.get("title") not in flows:
             problems.append(f"{where}: tagged upgrade, but '{t.get('title')}' is not a flow in the test plan")
-        if "chc" in t["tags"] and BETA_ONLY in t["tags"]:
-            problems.append(f"{where}: chc runs on the production build, so it can't be {BETA_ONLY}")
         if t["locale"] and not re.fullmatch(r"[a-z]{2}", t["locale"]):
             problems.append(f"{where}: locale must be a language code such as de")
         if t["start-on-older-version"] not in ("", "yes"):
@@ -253,10 +276,11 @@ def _limit(platforms):
 def changes(local, remote, folder_id):
     """The PATCH fields that would make the remote test match the file."""
     patch = {}
+    spec = expand(local["spec"])
     if local["title"] != remote["title"]:
         patch["title"] = local["title"]
-    if local["spec"] != remote["spec"]:
-        patch["description"] = local["spec"]
+    if spec != remote["spec"]:
+        patch["description"] = spec
     if sorted(local["tags"]) != sorted(remote["tags"]):
         patch["tags"] = local["tags"]
     if (local["priority"] or None) != (remote["priority"] or None):
@@ -281,24 +305,15 @@ def spec_diff(old, new):
 # ---------------------------------------------------------------- commands
 
 def compare(api, tests):
-    """Print what differs; return (creates, updates, remote-only tests)."""
+    """Print what differs; return (updates, remote-only tests)."""
     remote = {t["id"]: t for t in api.tests()}
     folders = api.folders()
     names = {v: k for k, v in folders.items()}
-    by_title = {r["title"]: r["id"] for r in remote.values()}
-    creates, updates = [], []
+    updates = []
     for t in tests:
         name = t["path"].relative_to(TESTS_DIR)
-        if not t["id"] and t["title"] in by_title:
-            # Created by an earlier push whose id was never committed: adopt it, don't duplicate.
-            t["id"], t["adopted"] = by_title[t["title"]], True
-            print(f"= {name}: no id in the file; matches {t['id']} by title")
-        if not t["id"]:
-            print(f"+ {name}: new test")
-            creates.append(t)
-            continue
         if t["id"] not in remote:
-            raise SystemExit(f"{name}: id {t['id']} is not on MobileBoost; clear it to create the test anew")
+            raise SystemExit(f"{name}: id {t['id']} is not on MobileBoost; create the test again (README \"New tests\")")
         r = remote[t["id"]]
         patch = changes(t, r, folders.get(t["folder"], f"<new folder {t['folder']}>"))
         for key, value in patch.items():
@@ -308,14 +323,14 @@ def compare(api, tests):
                 print(f"~ {name}: folder {names.get(r['folderId'])!r} -> {t['folder']!r}")
             else:
                 print(f"~ {name}: {key} {r.get(key, r.get('platforms'))!r} -> {value!r}")
-        if patch or t.get("adopted"):
+        if patch:
             updates.append((t, patch))
     known = {t["id"] for t in tests}
     managed = {i for p, i in folders.items() if p.split(" / ")[0] == ROOT_FOLDER}
     orphans = [r for r in remote.values() if r["folderId"] in managed and r["id"] not in known]
     for r in orphans:
         print(f"? {r['title']} ({r['id']}): on MobileBoost only; `pull` writes it to a file")
-    return creates, updates, orphans
+    return updates, orphans
 
 
 def cmd_check(_args):
@@ -324,36 +339,25 @@ def cmd_check(_args):
 
 
 def cmd_diff(args):
-    creates, updates, orphans = compare(api_from_env(), load())
-    total = len(creates) + len(updates) + len(orphans)
-    print(f"{len(creates)} to create, {len(updates)} to update, {len(orphans)} only on MobileBoost")
+    updates, orphans = compare(api_from_env(), load())
+    total = len(updates) + len(orphans)
+    print(f"{len(updates)} to update, {len(orphans)} only on MobileBoost")
     return 1 if total and args.exit_code else 0
 
 
 def cmd_push(args):
     api = api_from_env()
     tests = load()
-    creates, updates, _ = compare(api, tests)
+    updates, _ = compare(api, tests)
     folders = api.folders()
     for t, patch in updates:
         if "folderId" in patch and patch["folderId"] not in folders.values():
             patch["folderId"] = api.create_folder(t["folder"], folders)
-        if t.get("adopted"):
-            t["path"].write_text(render(t), encoding="utf-8")
-            print(f"wrote id {t['id']} to {t['path'].name}")
-        if not patch:
-            continue
         body = dict(patch, testId=t["id"])
         if "description" in patch:
             body["autoGenerate"] = not args.no_generate
         api.call("PATCH", "/tests", body)
         print(f"updated {t['title']}")
-    for t in creates:
-        # MobileBoost's POST /tests is the legacy no-code endpoint: it wants "commands" and refuses
-        # a Platform test (HTTP 422, 2026-12-18). Create new tests with the MobileBoost MCP tool
-        # platform_create_test (the same fields), then write their ids into the files.
-        print(f"not created {t['title']}: create it with MobileBoost's platform_create_test, "
-              f"then put its id in {t['path'].relative_to(TESTS_DIR)}")
 
 
 def cmd_pull(args):
@@ -372,12 +376,14 @@ def cmd_pull(args):
         area = folder.split(" / ")[-1].lower().replace(" ", "-")
         # The file is named after the title, so a test renamed on MobileBoost moves to a new file.
         path = (local[r["id"]].parent if r["id"] in local else TESTS_DIR / area) / f"{r['title']}.md"
+        if path.name != f"{r['title']}.md" or path.resolve().parent.parent != TESTS_DIR.resolve():
+            raise SystemExit(f"{r['title']!r} in {folder!r} would be written outside an area folder; rename it on MobileBoost")
         languages = [p["value"] for p in r["launchParams"] if p["name"] == "AppleLanguages"]
         test = {"id": r["id"], "title": r["title"], "folder": folder, "tags": r["tags"],
                 "priority": r["priority"], "platforms": _limit(r["platforms"]),
                 "locale": languages[0].strip("()") if languages else "",
                 "start-on-older-version": "yes" if r["startOnOlderVersion"] else "",
-                "spec": r["spec"]}
+                "spec": collapse(r["spec"])}
         if path in pulled:
             raise SystemExit(f"two tests are titled {r['title']}: {pulled[path]['id']} and {r['id']}")
         pulled[path] = test
@@ -405,8 +411,6 @@ def select(tests, tags, build, generated=None):
             continue
         if build == "production" and BETA_ONLY in t["tags"]:
             skipped.append(f"{t['title']} ({BETA_ONLY})")
-        elif not t["id"]:
-            skipped.append(f"{t['title']} (not on MobileBoost yet)")
         elif generated is not None and t["id"] not in generated:
             skipped.append(f"{t['title']} (no generated code yet)")
         else:
@@ -488,7 +492,7 @@ def main(argv=None):
     diff = sub.add_parser("diff", help="show how MobileBoost differs from the files")
     diff.add_argument("--exit-code", action="store_true", help="exit 1 when anything differs")
     diff.set_defaults(run=cmd_diff)
-    push = sub.add_parser("push", help="create and update tests to match the files")
+    push = sub.add_parser("push", help="update the tests to match the files")
     push.add_argument("--no-generate", action="store_true",
                       help="don't regenerate the automation when a spec changes")
     push.set_defaults(run=cmd_push)

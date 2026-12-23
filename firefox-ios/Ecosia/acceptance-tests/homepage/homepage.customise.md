@@ -12,10 +12,9 @@ App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the ba
 
 ## Start state
 Fresh install, signed out.
-0.1. Goal: Get past the first-run onboarding.
-   Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"); skip any further tour screens.
+{{onboarding}}
    Expected: The welcome screen shows on first launch. Afterwards the Ecosia homepage shows with its search field and nothing covering it.
-0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
+{{dismiss-dialogs}}
 0.3. Goal: Give the homepage a shortcut that can disappear and come back.
    Hint: A visited site doesn't become a shortcut on its own. Open wikipedia.org, add it as a shortcut from the context menu, then go back to the homepage.
    Expected: The homepage shows a Wikipedia shortcut.
@@ -34,5 +33,5 @@ The same rows as main; sections disappear when off and come back when on; the ho
 - Websites and Ecosia's results pages are web content: read them from the web view. Results and suggestions come from the live backend, so never expect exact texts.
 
 ## Guardrails
-- Cookie notices: "Reject non-essential", never "Accept all".
+{{cookies}}
 - Never tap ads, never sign in and never create an account.

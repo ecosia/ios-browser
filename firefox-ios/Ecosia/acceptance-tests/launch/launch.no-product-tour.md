@@ -31,5 +31,5 @@ The homepage shows right after the welcome screen. No product tour screen, no sp
 - Websites and Ecosia's results pages are web content: read them from the web view. Results and suggestions come from the live backend, so never expect exact texts.
 
 ## Guardrails
-- Cookie notices: "Reject non-essential", never "Accept all".
+{{cookies}}
 - Never tap ads, never sign in and never create an account.

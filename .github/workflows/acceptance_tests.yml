@@ -1,11 +1,6 @@
 name: Acceptance Tests
 
-# Keeps MobileBoost's Platform tests in step with the specs in firefox-ios/Ecosia/acceptance-tests.
-# Pull requests validate the spec files offline. A merge into main pushes them to MobileBoost,
-# which creates new tests and updates changed ones (a changed spec regenerates its test code).
-# Only main pushes, so two branches never overwrite each other's specs on MobileBoost.
-# The push also copies the test credentials the specs name to MobileBoost's variables; run it by hand
-# after changing one of them in GitHub.
+# Checks the specs on pull requests; on main, pushes them to MobileBoost (firefox-ios/Ecosia/acceptance-tests/README.md).
 
 on:
   pull_request:
@@ -72,12 +67,3 @@ jobs:
         env:
           MOBILEBOOST_API_KEY: ${{ secrets.MOBILEBOOST_API_KEY }}
         run: python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push
-
-      # A test push creates gets its id written to the file on this runner only. The next push
-      # finds the test by its title, so nothing is duplicated, but the id belongs in the repo.
-      - name: Report ids to commit
-        run: |
-          if ! git diff --quiet -- firefox-ios/Ecosia/acceptance-tests; then
-            echo "::warning::push created tests; commit their ids (from this diff) to firefox-ios/Ecosia/acceptance-tests"
-            git diff -- firefox-ios/Ecosia/acceptance-tests
-          fi

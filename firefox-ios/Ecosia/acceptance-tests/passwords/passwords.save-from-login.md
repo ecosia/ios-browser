@@ -12,10 +12,9 @@ App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the ba
 
 ## Start state
 Fresh install, signed out.
-0.1. Goal: Get past the first-run onboarding.
-   Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"); skip any further tour screens.
+{{onboarding}}
    Expected: The welcome screen shows on first launch. Afterwards the Ecosia homepage shows with its search field and nothing covering it.
-0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
+{{dismiss-dialogs}}
 
 ## Steps
 1. Open a public test login form (for example `https://the-internet.herokuapp.com/login`), fill it with the form's published demo values, submit.
@@ -29,5 +28,5 @@ The app offers to save; the login appears in Passwords.
 - Websites and Ecosia's results pages are web content: read them from the web view. Results and suggestions come from the live backend, so never expect exact texts.
 
 ## Guardrails
-- Cookie notices: "Reject non-essential", never "Accept all".
+{{cookies}}
 - Never tap ads and never create an account. The only sign-in allowed is the demo login on the test form, with the values the form publishes. Never sign in to Ecosia or anywhere else.

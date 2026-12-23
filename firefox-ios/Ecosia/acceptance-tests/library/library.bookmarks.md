@@ -12,10 +12,9 @@ App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the ba
 
 ## Start state
 Fresh install, signed out.
-0.1. Goal: Get past the first-run onboarding.
-   Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"); skip any further tour screens.
+{{onboarding}}
    Expected: The welcome screen shows on first launch. Afterwards the Ecosia homepage shows with its search field "Ask, search, browse…" and nothing covering it.
-0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close), except the ones the steps below ask for.
+{{dismiss-dialogs}}
 
 ## Steps
 1. Goal: Check that Bookmarks is empty.
@@ -41,5 +40,5 @@ Fresh install, signed out.
    Expected: Bookmarks shows the empty state from step 1. Close it with Done.
 
 ## Guardrails
-- Cookie notices: "Reject non-essential", never "Accept all".
+{{cookies}}
 - Never tap ads, never sign in and never create an account.

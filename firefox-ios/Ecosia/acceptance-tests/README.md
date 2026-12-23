@@ -16,7 +16,7 @@ A category is a tag, so one test can be in several. Every test has at least one.
 
 Two more tags change what a run selects:
 
-- **`beta-only`:** needs the staging backend, because it signs in with a test account and those exist on staging only. A production build leaves it out, so a `chc` test is never `beta-only`.
+- **`beta-only`:** needs the staging backend, because it signs in with a test account and those exist on staging only. A production build leaves it out.
 - **`manual`:** MobileBoost can't run it yet (network inspection, a local analytics collector, third-party payment pages, Apple Intelligence). The spec stays here; no run selects it.
 
 Every test also has its area as a tag (`search`, `tabs`, …), which a run can select too.
@@ -25,6 +25,7 @@ Every test also has its area as a tag (`search`, `tabs`, …), which a run can s
 acceptance-tests/
   README.md
   sync.py               check, diff, push, pull, env
+  shared/               text several specs use
   sync.test.py          python3 -I firefox-ios/Ecosia/acceptance-tests/sync.test.py
   <area>/<title>.md     one spec per test, in the upgrade plan's areas
 ```
@@ -43,7 +44,7 @@ platforms: ios
 Source: … (the spec MobileBoost writes the test from, in Markdown)
 ```
 
-- **`id`:** the MobileBoost test id. Leave it empty for a new test: `push` creates it and writes the id back to the file. A file without an id that matches an existing test by title takes that test's id instead of creating a second one.
+- **`id`:** the MobileBoost test id, always set (see New tests).
 - **`title`:** the test's name on MobileBoost, and also the file's name. A test tagged `upgrade` is named after its flow in the upgrade test plan (`areas/`, or `targets/` for `target.*`), and `check` fails if no flow has that name. The plan is only on the Firefox upgrade branch: elsewhere, `UPGRADE_TEST_PLAN_REF=ecosia/upgrade/firefox sync.py check` reads it from that ref, and without either `check` skips this rule.
 - **`folder`:** `iOS / <Area>`. `push` creates any folder that's missing.
 - **`tags`:** what runs select on: a category, the area, and `beta-only` or `manual` where they apply (see Categories).
@@ -51,7 +52,15 @@ Source: … (the spec MobileBoost writes the test from, in Markdown)
 - **`platforms`:** restricts the test to these platforms. Leave it empty to run on every platform.
 - **`locale`:** optional, for example `de`: the app runs in that language and region (launch arguments `-AppleLanguages (de)` and `-AppleLocale de_DE`). The upgrade plan's German flows set it. The device itself stays English, so system screens are English.
 - **`start-on-older-version`:** `yes` for a flow that updates the app (`update from main` in the plan): every run installs the previous upload of the app first and installs the build under test over it at the step that says "Update the app". Upload a build of `main` right before such a run, so "previous" is main.
-- **Body:** the spec. Changing it makes MobileBoost write the test code again, unless you push with `--no-generate`. Changing the title, tags or folder doesn't.
+- **Body:** the spec. `{{name}}` stands for the text in `shared/<name>.txt`: `push` fills it in and `pull` turns it back, so a change to the onboarding is one edit. It changes every spec that uses it, and MobileBoost writes all their test code again. Changing a spec makes MobileBoost write the test code again, unless you push with `--no-generate`. Changing the title, tags or folder doesn't.
+
+## New tests
+
+`sync.py` can't create a test: MobileBoost's `POST /tests` is its older no-code endpoint and refuses a Platform test. So:
+
+1. Create the test with MobileBoost's MCP tool `platform_create_test`: the title, a placeholder description and `autoGenerate: false`.
+2. Put its id into the new spec file. `check` fails without one, so a spec can't merge without its test.
+3. Merge. `push` sends the spec and the other fields, and MobileBoost writes the test code.
 
 ## Commands
 
@@ -71,7 +80,7 @@ Shows where MobileBoost differs from the files. Add `--exit-code` to make it fai
 MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py push
 ```
 
-Updates tests to match the files. It can't create one: MobileBoost's `POST /tests` is its older no-code endpoint and refuses a Platform test, so `push` lists the new files. Create those with MobileBoost's MCP tool `platform_create_test` (title, description, folder, tags, priority, platforms, launch parameters) and write the id into the file. It never deletes a test: `diff` lists any test that exists only on MobileBoost, so you can bring it into the repo with `pull` or delete it by hand.
+Updates the tests to match the files. It never creates a test (see New tests) and never deletes a test: `diff` lists any test that exists only on MobileBoost, so you can bring it into the repo with `pull` or delete it by hand.
 
 ```bash
 MOBILEBOOST_API_KEY=mb_live_… python3 -I firefox-ios/Ecosia/acceptance-tests/sync.py pull
@@ -102,9 +111,9 @@ Prints the id of the newest iOS build whose upload metadata has all of these val
 [`.github/workflows/acceptance_tests.yml`](../../../.github/workflows/acceptance_tests.yml):
 
 - **Pull requests** that touch this folder or the test plan's areas run `check` and `sync.test.py`.
-- **A merge into `main`** that touches this folder first copies the test credentials to MobileBoost with `env`: `ECOSIA_TEST_EMAIL` (repository variable) and `ECOSIA_TEST_PASSWORD` (secret). Then it runs `push` with the `MOBILEBOOST_API_KEY` repository secret. After changing a credential in GitHub, run the workflow by hand on `main` (Actions → Acceptance Tests → Run workflow) to copy it again. Only `main` pushes, so other branches never overwrite its specs on MobileBoost. Tests the push creates get their ids on the runner only, and the job warns with the ids to commit.
+- **A merge into `main`** that touches this folder first copies the test credentials to MobileBoost with `env`: `ECOSIA_TEST_EMAIL` (repository variable) and `ECOSIA_TEST_PASSWORD` (secret). Then it runs `push` with the `MOBILEBOOST_API_KEY` repository secret. After changing a credential in GitHub, run the workflow by hand on `main` (Actions → Acceptance Tests → Run workflow) to copy it again. Only `main` pushes, so other branches never overwrite its specs on MobileBoost.
 
-[`.github/workflows/acceptance_test_run.yml`](../../../.github/workflows/acceptance_test_run.yml) runs the tests on MobileBoost. Start it by hand (Actions → Acceptance Test Run → Run workflow), for example:
+[`.github/workflows/acceptance_test_run.yml`](../../../.github/workflows/acceptance_test_run.yml) runs the tests on MobileBoost. It builds with [`build_for_mobileboost`](../../../.github/actions/build_for_mobileboost/action.yml), like the PR Test Agent. Start it by hand (Actions → Acceptance Test Run → Run workflow), for example:
 
 ```bash
 gh workflow run acceptance_test_run.yml -f tags=upgrade -f ref=upgrade/firefox -f build=beta
@@ -115,7 +124,7 @@ gh workflow run acceptance_test_run.yml -f tags=upgrade -f ref=upgrade/firefox -
 - **Update-path tests** (`start-on-older-version`) start from a build with a lower version. MobileBoost doesn't document which one it picks, so upload a `main` build whose version is the highest below the upgrade's, for example `main` as 12.8.1 and `upgrade/firefox` as 13.0.0.
 - **Builds:** the iOS Simulator, scheme `Ecosia`, arm64. `beta` is configuration `Testing` (bundle id `com.ecosia.ecosiaapp.firefox`, staging backend from the `STAGING_XCCONFIG` secret). `production` is configuration `Release` (bundle id `com.ecosia.ecosiaapp`, production backend), and needs the `PRODUCTION_XCCONFIG` secret: the base64 of `Production.xcconfig`.
 - **Results:** it waits for them, writes them to the job summary and fails when a test fails or is blocked. Tests without generated code are left out, because MobileBoost rejects the whole run otherwise; the summary lists them. A test named in `test-ids` is never left out.
-- It uses the `MOBILEBOOST_API_KEY` secret and the `MOBILEBOOST_ORG_ID` variable. GitHub offers a manual trigger only once the workflow file is on `main`, and runs the schedule only from `main`.
+- It uses the `MOBILEBOOST_API_KEY` secret and the `MOBILEBOOST_ORG_ID` variable, and the repository's actions allowlist must include `MobileBoostHQ/actions/*@*`. GitHub offers a manual trigger only once the workflow file is on `main`, and runs the schedule only from `main`.
 - **The scheduled run** builds nothing. It runs `chc` on the newest build whose metadata says `source: firebase` and `branch: main`, found with `sync.py latest-build`, and warns when that build is more than 7 days old. CircleCI uploads it on every merge into `main` (`.circleci/config.yml`), with `MOBILEBOOST_API_KEY` and `MOBILEBOOST_ORG_ID` from the `napps` context. A failed upload never stops the deployment.
 - **Device or simulator:** the build decides. The Firebase build is an `.ipa` and runs on real iPhones only; the builds this workflow makes run on simulators only. On a real iPhone, tests run one at a time, and launch parameters and network conditions don't work.
 - **No extensions on simulators:** MobileBoost removes app extensions from a simulator build on upload, so the widget and the share extension can't be tested there.

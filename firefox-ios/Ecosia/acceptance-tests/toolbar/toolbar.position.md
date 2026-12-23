@@ -12,8 +12,7 @@ App: Ecosia for iOS, iPhone, English, signed out. The run's build decides the ba
 
 ## Start state
 Fresh install.
-0.1. Goal: Get past the first-run onboarding.
-   Hint: Dismiss the notification permission prompt with "Don't Allow"; on the welcome screen tap "Maybe later" (never "Sign in"); skip any further tour screens.
+{{onboarding}}
    Expected: The Ecosia homepage shows with its search field "Ask, search, browse…" and nothing covering it.
 0.2. Goal: Dismiss every dialog or tooltip over the app, now and whenever one appears later, with its negative option ("Not now", "Maybe later", "No thanks", close).
 
