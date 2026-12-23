@@ -101,7 +101,7 @@ extension BrowserViewController {
 
         guard presentedViewController == nil else { return }
         guard viewIfLoaded?.window != nil else { return }
-        guard !EcosiaAuth.isWelcomeSignInInProgress else { return }
+        guard !Self.isWelcomeTransitionInProgress, !EcosiaAuth.isWelcomeSignInInProgress else { return }
 
         let controller = DefaultBrowserViewController(windowUUID: windowUUID, delegate: self)
         present(controller, animated: true, completion: nil)
