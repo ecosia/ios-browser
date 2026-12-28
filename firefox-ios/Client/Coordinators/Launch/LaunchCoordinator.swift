@@ -468,4 +468,10 @@ extension LaunchCoordinator: WelcomeDelegate {
         introManagerForEcosiaWelcome = nil
         self.parentCoordinator?.didRequestSignIn(from: self)
     }
+
+    func welcomeWaitForFeatureFlags(_ welcome: WelcomeViewController, completion: @escaping @MainActor () -> Void) {
+        AppEventQueue.wait(for: .featureManagementInitialized) {
+            Task { @MainActor in completion() }
+        }
+    }
 }

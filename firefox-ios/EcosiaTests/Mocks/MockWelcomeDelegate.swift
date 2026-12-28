@@ -5,7 +5,18 @@
 @testable import Ecosia
 
 final class MockWelcomeDelegate: WelcomeDelegate {
+    var fetchesFeatureFlagsImmediately = true
+    private(set) var featureFlagsFetched: (@MainActor () -> Void)?
+
     func welcomeDidRequestSignIn(_ welcome: Ecosia.WelcomeViewController) {}
 
     func welcomeDidFinish(_ welcome: WelcomeViewController) {}
+
+    func welcomeWaitForFeatureFlags(_ welcome: WelcomeViewController, completion: @escaping @MainActor () -> Void) {
+        if fetchesFeatureFlagsImmediately {
+            completion()
+        } else {
+            featureFlagsFetched = completion
+        }
+    }
 }

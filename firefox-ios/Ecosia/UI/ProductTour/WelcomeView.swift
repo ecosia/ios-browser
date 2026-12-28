@@ -69,13 +69,16 @@ public struct WelcomeView: View {
     private let reduceMotionEnabled = UIAccessibility.isReduceMotionEnabled
 
     let windowUUID: WindowUUID
+    let waitUntilReady: @MainActor () async -> Void
     let onFinish: () -> Void
     let onSignIn: () -> Void
 
     public init(windowUUID: WindowUUID,
+                waitUntilReady: @escaping @MainActor () async -> Void = {},
                 onFinish: @escaping () -> Void,
                 onSignIn: @escaping () -> Void) {
         self.windowUUID = windowUUID
+        self.waitUntilReady = waitUntilReady
         self.onFinish = onFinish
         self.onSignIn = onSignIn
     }
@@ -258,7 +261,11 @@ public struct WelcomeView: View {
             logoColor = theme.brandPrimaryColor
 
             if reduceMotionEnabled {
-                skipToFinalState()
+                animationTask = Task { @MainActor in
+                    await waitUntilReady()
+                    guard !Task.isCancelled else { return }
+                    skipToFinalState()
+                }
             } else {
                 // Animation will start when video is ready
             }
@@ -319,6 +326,7 @@ public struct WelcomeView: View {
 
             // Phase 3: Grow window to full screen, move both to final position, show body
             try? await Task.sleep(duration: UX.phase3Delay)
+            await waitUntilReady()
             guard !Task.isCancelled else { return }
 
             // Start video playback with a slight delay to overlap with phase 3
