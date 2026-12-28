@@ -14,6 +14,17 @@ final class OnboardingTests: SnapshotBaseTests {
     // to report the player as ready in the simulator-hosted test environment.
     private let welcomeAnimationSettleDuration: TimeInterval = 4.5
 
+    // Keeps the reference on today's screen whatever group the test host is assigned.
+    override func setUp() {
+        super.setUp()
+        WelcomeSignInSkipExperiment.debugVariantOverride = .control
+    }
+
+    override func tearDown() {
+        WelcomeSignInSkipExperiment.debugVariantOverride = nil
+        super.tearDown()
+    }
+
     func testWelcomeScreen() {
         warmUpVideoPlayback()
         SnapshotTestHelper.assertSnapshot(
