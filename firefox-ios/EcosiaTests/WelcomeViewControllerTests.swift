@@ -43,6 +43,22 @@ final class WelcomeViewControllerTests: XCTestCase {
         XCTAssertFalse(sut.featureFlagsReady)
     }
 
+    func testCancelledWait_returnsBeforeTheTimeout() async {
+        delegate.fetchesFeatureFlagsImmediately = false
+        let sut = makeSUT(timeout: 60)
+        let released = expectation(description: "released")
+        let task = Task {
+            await sut.waitForFeatureFlags()
+            released.fulfill()
+        }
+        await Task.yield()
+
+        task.cancel()
+
+        await fulfillment(of: [released], timeout: 1)
+        XCTAssertFalse(sut.featureFlagsReady)
+    }
+
     private func makeSUT(timeout: TimeInterval) -> WelcomeViewController {
         let sut = WelcomeViewController(delegate: delegate, windowUUID: .XCTestDefaultUUID, featureFlagsTimeout: timeout)
         sut.loadViewIfNeeded()

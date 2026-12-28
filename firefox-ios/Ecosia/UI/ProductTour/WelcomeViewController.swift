@@ -74,7 +74,7 @@ public final class WelcomeViewController: UIViewController {
 
     /// Lets a fresh install see its experiment group without holding the screen when flags are slow.
     func waitForFeatureFlags() async {
-        while !featureFlagsReady, Date() < featureFlagsDeadline {
+        while !featureFlagsReady, Date() < featureFlagsDeadline, !Task.isCancelled {
             try? await Task.sleep(duration: 0.1)
         }
     }
