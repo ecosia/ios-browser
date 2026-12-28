@@ -33,6 +33,7 @@ extension Unleash {
             case sentryReporting = "mob_ios_sentry_reporting"
             case ntpKeyboardUp = "mob_ios_ntp_keyboard_up"
             case defaultBrowserPromptTiming = "mob_ios_default_browser_prompt_timing"
+            case welcomeSignInSkip = "mob_ios_welcome_sign_in_skip"
         }
 
         public let name: String
