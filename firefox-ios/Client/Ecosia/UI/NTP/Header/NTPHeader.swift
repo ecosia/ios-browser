@@ -81,29 +81,6 @@ final class NTPHeader: UICollectionViewCell, ReusableCell {
     }
 }
 
-// MARK: - Fallback glass button style (iOS 15)
-
-/// Circle-specific glass button style for iOS 15 that avoids `AnyShape` (iOS 16+).
-private struct NTPCircleGlassButtonStyle: ButtonStyle {
-    let theme: NTPGlassTheme
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(
-                ZStack {
-                    Color.clear.background(.ultraThinMaterial)
-                    configuration.isPressed ? theme.tintPressed : theme.tint
-                }
-                // Ecosia: Force the dark-mode variant of ultraThinMaterial so the glass always
-                // reads against the NTP wallpaper regardless of the system colour scheme.
-                .environment(\.colorScheme, .dark)
-                .clipShape(Circle())
-            )
-            .clipShape(Circle())
-            .overlay(Circle().stroke(theme.border, lineWidth: 1))
-    }
-}
-
 /// Uses glass on a wallpaper and a solid button on a plain background.
 private struct CustomizeButtonBackground: ViewModifier {
     let appearance: NTPGlassAppearance

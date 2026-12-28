@@ -63,6 +63,33 @@ public struct NTPGlassButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - Fallback glass button style (iOS 15)
+
+/// Circle-specific glass button style for iOS 15 that avoids `AnyShape` (iOS 16+).
+public struct NTPCircleGlassButtonStyle: ButtonStyle {
+    private let theme: NTPGlassTheme
+
+    public init(theme: NTPGlassTheme) {
+        self.theme = theme
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                ZStack {
+                    Color.clear.background(.ultraThinMaterial)
+                    configuration.isPressed ? theme.tintPressed : theme.tint
+                }
+                // Ecosia: Force the dark-mode variant of ultraThinMaterial so the glass always
+                // reads against the NTP wallpaper regardless of the system colour scheme.
+                .environment(\.colorScheme, .dark)
+                .clipShape(Circle())
+            )
+            .clipShape(Circle())
+            .overlay(Circle().stroke(theme.border, lineWidth: 1))
+    }
+}
+
 /// Themed colours for the solid NTP header buttons, for views themed with `ecosiaThemed`.
 public struct NTPSolidButtonTheme: EcosiaThemeable {
     public private(set) var background = Color.clear

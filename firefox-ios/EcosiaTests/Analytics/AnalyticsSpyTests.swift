@@ -83,6 +83,7 @@ final class AnalyticsSpy: Analytics, @unchecked Sendable {
     override func introWelcome(action: Action.Welcome, property: Property.Welcome? = nil) {
         introWelcomeActionCalled = action
         introWelcomePropertyCalled = property
+        super.introWelcome(action: action, property: property)
     }
 
     var navigationActionCalled: Action?
@@ -703,13 +704,18 @@ final class AnalyticsSpyTests: XCTestCase, @unchecked Sendable {
                            variant: .init(name: "variant_b", enabled: true, payload: nil)),
             Unleash.Toggle(name: Unleash.Toggle.Name.defaultBrowserPromptTiming.rawValue,
                            enabled: true,
-                           variant: .init(name: "control", enabled: true, payload: nil))
+                           variant: .init(name: "control", enabled: true, payload: nil)),
+            Unleash.Toggle(name: Unleash.Toggle.Name.welcomeSignInSkip.rawValue,
+                           enabled: true,
+                           variant: .init(name: "variant_a", enabled: true, payload: nil))
         ])
         NTPKeyboardUpExperiment.debugVariantOverride = .control
         DefaultBrowserPromptTimingExperiment.debugVariantOverride = .variantA
+        WelcomeSignInSkipExperiment.debugVariantOverride = .control
         addTeardownBlock {
             NTPKeyboardUpExperiment.debugVariantOverride = nil
             DefaultBrowserPromptTimingExperiment.debugVariantOverride = nil
+            WelcomeSignInSkipExperiment.debugVariantOverride = nil
         }
 
         await MainActor.run { AppDelegate().ecosiaTrackBecomeActiveLifecycle() }
@@ -723,7 +729,8 @@ final class AnalyticsSpyTests: XCTestCase, @unchecked Sendable {
         }
         let abTests = resumeEvent?.entities.compactMap { $0.data["ab_tests"] as? [String: String] }
         XCTAssertEqual(abTests, [["mob_ios_ntp_keyboard_up": "variant_b"],
-                                 ["mob_ios_default_browser_prompt_timing": "control"]])
+                                 ["mob_ios_default_browser_prompt_timing": "control"],
+                                 ["mob_ios_welcome_sign_in_skip": "variant_a"]])
     }
 
     @MainActor
@@ -1249,6 +1256,45 @@ final class AnalyticsContextTests: XCTestCase, @unchecked Sendable {
         defer { Unleash.model = previousModel }
 
         analyticsSpy.defaultBrowser(.view)
+
+        let event = analyticsSpy.trackedEvents.first as? Structured
+        XCTAssertEqual(event?.entities.compactMap { $0.data["ab_tests"] }.count, 0)
+    }
+
+    // MARK: - Welcome sign-in skip
+
+    func testWelcomeEventsCarryTheSignInSkipGroup() {
+        let previousModel = Unleash.model
+        Unleash.model.toggles = [Unleash.Toggle(name: Unleash.Toggle.Name.welcomeSignInSkip.rawValue,
+                                                enabled: true,
+                                                variant: .init(name: "variant_b", enabled: true, payload: nil))]
+        defer { Unleash.model = previousModel }
+
+        analyticsSpy.introWelcome(action: .display)
+        analyticsSpy.introWelcome(action: .click, property: .close)
+        analyticsSpy.introWelcome(action: .display, property: .skipDialog)
+        analyticsSpy.introWelcome(action: .click, property: .skipDialogSignIn)
+        analyticsSpy.introWelcome(action: .click, property: .skipDialogContinue)
+
+        let events = analyticsSpy.trackedEvents.compactMap { $0 as? Structured }
+        XCTAssertEqual(events.map(\.action), ["display", "click", "display", "click", "click"])
+        XCTAssertEqual(events.map(\.property), [nil, "close", "skip_dialog", "skip_dialog_sign_in", "skip_dialog_continue"])
+        events.forEach { event in
+            XCTAssertEqual(event.category, "intro")
+            XCTAssertEqual(event.label, "welcome_screen")
+            XCTAssertEqual(event.entities.compactMap { $0.data["ab_tests"] as? [String: String] },
+                           [["mob_ios_welcome_sign_in_skip": "variant_b"]])
+        }
+    }
+
+    func testWelcomeEventWithDisabledSignInSkipToggleHasNoGroup() {
+        let previousModel = Unleash.model
+        Unleash.model.toggles = [Unleash.Toggle(name: Unleash.Toggle.Name.welcomeSignInSkip.rawValue,
+                                                enabled: false,
+                                                variant: .init(name: "variant_b", enabled: true, payload: nil))]
+        defer { Unleash.model = previousModel }
+
+        analyticsSpy.introWelcome(action: .click, property: .maybeLater)
 
         let event = analyticsSpy.trackedEvents.first as? Structured
         XCTAssertEqual(event?.entities.compactMap { $0.data["ab_tests"] }.count, 0)

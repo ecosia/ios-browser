@@ -10,17 +10,23 @@ import SwiftUI
 public protocol WelcomeDelegate: AnyObject {
     func welcomeDidFinish(_ welcome: WelcomeViewController)
     func welcomeDidRequestSignIn(_ welcome: WelcomeViewController)
+    /// Calls `completion` once feature flags are fetched, so the screen can show the right experiment group.
+    func welcomeWaitForFeatureFlags(_ welcome: WelcomeViewController, completion: @escaping @MainActor () -> Void)
 }
 
 public final class WelcomeViewController: UIViewController {
     private weak var delegate: WelcomeDelegate?
     let windowUUID: WindowUUID
+    private let featureFlagsTimeout: TimeInterval
+    private var featureFlagsDeadline = Date.distantFuture
+    private(set) var featureFlagsReady = false
 
     required init?(coder: NSCoder) { nil }
 
-    public init(delegate: WelcomeDelegate, windowUUID: WindowUUID) {
+    public init(delegate: WelcomeDelegate, windowUUID: WindowUUID, featureFlagsTimeout: TimeInterval = 3) {
         self.delegate = delegate
         self.windowUUID = windowUUID
+        self.featureFlagsTimeout = featureFlagsTimeout
         super.init(nibName: nil, bundle: nil)
         modalPresentationCapturesStatusBarAppearance = true
         definesPresentationContext = true
@@ -33,8 +39,14 @@ public final class WelcomeViewController: UIViewController {
     override public func viewDidLoad() {
         super.viewDidLoad()
 
+        featureFlagsDeadline = Date().addingTimeInterval(featureFlagsTimeout)
+        delegate?.welcomeWaitForFeatureFlags(self) { [weak self] in
+            self?.featureFlagsReady = true
+        }
+
         let swiftUIView = WelcomeView(
             windowUUID: windowUUID,
+            waitUntilReady: { [weak self] in await self?.waitForFeatureFlags() },
             onFinish: { [weak self] in
                 guard let self = self else { return }
                 self.delegate?.welcomeDidFinish(self)
@@ -58,5 +70,12 @@ public final class WelcomeViewController: UIViewController {
             hostingController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             hostingController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
+    }
+
+    /// Lets a fresh install see its experiment group without holding the screen when flags are slow.
+    func waitForFeatureFlags() async {
+        while !featureFlagsReady, Date() < featureFlagsDeadline, !Task.isCancelled {
+            try? await Task.sleep(duration: 0.1)
+        }
     }
 }

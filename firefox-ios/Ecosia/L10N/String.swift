@@ -91,6 +91,10 @@ extension String {
         case signUp = "Sign up"
         case signIn = "Sign in"
         case maybeLater = "Maybe later"
+        // TODO: Placeholder copy for the welcome skip dialog, to be confirmed before translation
+        case welcomeSkipDialogTitle = "Are you sure?"
+        case welcomeSkipDialogMessage = "Sign in to see your climate impact grow with every search."
+        case continueWithoutAccount = "Continue without an account"
         case signInErrorMessage = "Something went wrong. Please sign in again."
         case signOutErrorMessage = "Something went wrong. Please sign out again."
         case showOnHomepage = "Show on homepage"

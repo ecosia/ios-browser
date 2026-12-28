@@ -119,6 +119,7 @@ extension AppSettingsTableViewController {
                 settings: self,
                 name: "Default Browser Prompt Timing"
             ),
+            UnleashExperimentOverrideSetting<WelcomeSignInSkipExperiment>(settings: self, name: "Welcome Sign-in Skip"),
             UnleashIdentifierSetting(settings: self),
             UnleashRefreshSetting(settings: self)
         ]

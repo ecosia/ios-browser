@@ -8,6 +8,10 @@ import Foundation
 public struct EcosiaAccessibilityIdentifiers {
     public static let bannerLogo = "ecosia_logo"
 
+    public struct Welcome {
+        public static let closeButton = "welcome_close_button"
+    }
+
     public struct Account {
         public static let navButton = "account_nav_button"
         public static let seedCountView = "seed_count_view"
