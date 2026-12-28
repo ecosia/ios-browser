@@ -26,6 +26,10 @@ public struct WelcomeView: View {
         static let buttonHeight: CGFloat = 48
         static let buttonCornerRadius: CGFloat = 24
         static let exitOffset: CGFloat = 50
+        static let closeButtonSize: CGFloat = 40
+        static let closeButtonIconSize: CGFloat = 16
+        static let closeButtonTopOffset: CGFloat = 4
+        static let closeButtonTrailingPadding: CGFloat = 20
 
         // Gradient dimensions
         static let topGradientBottomOffset: CGFloat = 19
@@ -65,6 +69,7 @@ public struct WelcomeView: View {
     @State private var isVideoReady = false
     @State private var animationTask: Task<Void, Never>?
     @State private var hasAppeared = false
+    @State private var skipStyle: WelcomeSkipStyle = .maybeLater
 
     private let reduceMotionEnabled = UIAccessibility.isReduceMotionEnabled
 
@@ -232,10 +237,12 @@ public struct WelcomeView: View {
                             .cornerRadius(UX.buttonCornerRadius)
                         }
 
-                        // Maybe later button (outlined style)
-                        maybeLaterStyleButton(title: .localized(.maybeLater)) {
-                            Analytics.shared.introWelcome(action: .click, property: .maybeLater)
-                            startExitAnimation()
+                        if skipStyle != .closeButton {
+                            // Maybe later button (outlined style)
+                            maybeLaterStyleButton(title: .localized(.maybeLater)) {
+                                Analytics.shared.introWelcome(action: .click, property: .maybeLater)
+                                startExitAnimation()
+                            }
                         }
                     }
                     .padding(.top, UX.bottomGradientTopOffset)
@@ -246,6 +253,19 @@ public struct WelcomeView: View {
                 .frame(maxWidth: contentMaxWidth)
                 .opacity(bodyOpacity)
                 .offset(y: bodyOffset)
+            }
+
+            if animationPhase == .phase3Complete && skipStyle == .closeButton {
+                VStack {
+                    HStack {
+                        Spacer()
+                        closeButton
+                    }
+                    Spacer()
+                }
+                .padding(.top, safeAreaTop + UX.closeButtonTopOffset)
+                .padding(.trailing, UX.closeButtonTrailingPadding)
+                .opacity(bodyOpacity)
             }
         }
         // Needed so initial state matches launch screen
@@ -264,6 +284,7 @@ public struct WelcomeView: View {
                 animationTask = Task { @MainActor in
                     await waitUntilReady()
                     guard !Task.isCancelled else { return }
+                    skipStyle = WelcomeSignInSkipExperiment.skipStyle
                     skipToFinalState()
                 }
             } else {
@@ -328,6 +349,7 @@ public struct WelcomeView: View {
             try? await Task.sleep(duration: UX.phase3Delay)
             await waitUntilReady()
             guard !Task.isCancelled else { return }
+            skipStyle = WelcomeSignInSkipExperiment.skipStyle
 
             // Start video playback with a slight delay to overlap with phase 3
             Task {
@@ -387,6 +409,29 @@ public struct WelcomeView: View {
 
     private var simplestWayString: String {
         .localized(.theSimplestWay)
+    }
+
+    private var closeButton: some View {
+        let button = Button {
+            startExitAnimation()
+        } label: {
+            Image.ecosia("close")
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: UX.closeButtonIconSize, height: UX.closeButtonIconSize)
+                .foregroundColor(theme.contentTextColor)
+                .frame(width: UX.closeButtonSize, height: UX.closeButtonSize)
+        }
+        .accessibilityLabel(String.localized(.close))
+        .accessibilityIdentifier(EcosiaAccessibilityIdentifiers.Welcome.closeButton)
+
+        return Group {
+            if #available(iOS 16, *) {
+                button.buttonStyle(NTPGlassButtonStyle(Circle(), theme: theme.glass))
+            } else {
+                button.buttonStyle(NTPCircleGlassButtonStyle(theme: theme.glass))
+            }
+        }
     }
 
     private func maybeLaterStyleButton(title: String, action: @escaping () -> Void) -> some View {
@@ -493,8 +538,9 @@ extension WelcomeView {
 
     // Bottom gradient extends from above the buttons down to the bottom of the screen
     private var bottomGradientHeight: CGFloat {
-        // Covers the sign in and maybe later buttons plus padding plus safe area
-        let buttonsHeight = UX.buttonHeight * 2 + UX.contentPadding
+        // Covers the buttons plus padding plus safe area
+        let buttonCount: CGFloat = skipStyle == .closeButton ? 1 : 2
+        let buttonsHeight = UX.buttonHeight * buttonCount + UX.contentPadding
         return buttonsHeight + UX.bottomGradientTopOffset + UX.contentPadding + safeAreaBottom
     }
 }
@@ -508,6 +554,7 @@ public struct WelcomeViewTheme: EcosiaThemeable {
     var brandPrimaryColor = Color.green
     var outlinedButtonTextColor = Color.white
     var outlinedButtonBorderColor = Color.white
+    var glass = NTPGlassTheme()
 
     public mutating func applyTheme(theme: Theme) {
         contentTextColor = Color(theme.colors.ecosia.textStaticLight)
@@ -516,6 +563,7 @@ public struct WelcomeViewTheme: EcosiaThemeable {
         brandPrimaryColor = Color(theme.colors.ecosia.brandPrimary)
         outlinedButtonTextColor = Color(theme.colors.ecosia.textStaticLight)
         outlinedButtonBorderColor = Color(theme.colors.ecosia.textStaticLight)
+        glass.applyTheme(theme: theme)
     }
 }
 // swiftlint:enable closure_body_length
