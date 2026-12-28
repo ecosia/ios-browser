@@ -241,6 +241,7 @@ public struct WelcomeView: View {
                             maybeLaterStyleButton(title: .localized(.maybeLater)) {
                                 Analytics.shared.introWelcome(action: .click, property: .maybeLater)
                                 if skipStyle == .maybeLaterWithConfirmation {
+                                    Analytics.shared.introWelcome(action: .display, property: .skipDialog)
                                     withAnimation(.easeInOut(duration: UX.exitDuration)) {
                                         isSkipDialogShown = true
                                     }
@@ -429,12 +430,14 @@ public struct WelcomeView: View {
             WelcomeSkipDialog(
                 theme: theme,
                 onSignIn: {
+                    Analytics.shared.introWelcome(action: .click, property: .skipDialogSignIn)
                     withAnimation(.easeInOut(duration: UX.exitDuration)) {
                         isSkipDialogShown = false
                     }
                     startSignIn()
                 },
                 onContinue: {
+                    Analytics.shared.introWelcome(action: .click, property: .skipDialogContinue)
                     withAnimation(.easeInOut(duration: UX.exitDuration)) {
                         isSkipDialogShown = false
                     }
@@ -453,6 +456,7 @@ public struct WelcomeView: View {
 
     private var closeButton: some View {
         let button = Button {
+            Analytics.shared.introWelcome(action: .click, property: .close)
             startExitAnimation()
         } label: {
             Image.ecosia("close")

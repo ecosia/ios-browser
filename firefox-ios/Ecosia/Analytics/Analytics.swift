@@ -13,7 +13,7 @@ open class Analytics {
     static let impactBalanceSchema = "iglu:org.ecosia/impact_balance/jsonschema/1-0-0"
     private static let abTestRoot = "ab_tests"
     /// Experiments whose Unleash assignment, control included, goes on launch and resume events.
-    private static var abTestToggles: [Unleash.Toggle.Name] { [.ntpKeyboardUp, .defaultBrowserPromptTiming] }
+    private static var abTestToggles: [Unleash.Toggle.Name] { [.ntpKeyboardUp, .defaultBrowserPromptTiming, .welcomeSignInSkip] }
     private static let namespace = "ios_sp"
     private static let privateNamespace = "ios_sp_anonymous"
     static let installSchema = "iglu:org.ecosia/ios_install_event/jsonschema/1-0-0"
@@ -311,6 +311,9 @@ open class Analytics {
                                action: action.rawValue)
             .label(Label.Onboarding.welcome.rawValue)
             .property(property?.rawValue)
+        if let context = Self.getExperimentContext(from: .welcomeSignInSkip) {
+            event.entities.append(context)
+        }
         track(event)
     }
 

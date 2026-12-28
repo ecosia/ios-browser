@@ -325,7 +325,11 @@ extension Analytics {
         public enum Welcome: String {
             case
             signIn = "sign_in",
-            maybeLater = "maybe_later"
+            maybeLater = "maybe_later",
+            close,
+            skipDialog = "skip_dialog",
+            skipDialogSignIn = "skip_dialog_sign_in",
+            skipDialogContinue = "skip_dialog_continue"
         }
     }
 }
