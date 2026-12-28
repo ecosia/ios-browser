@@ -70,6 +70,7 @@ public struct WelcomeView: View {
     @State private var animationTask: Task<Void, Never>?
     @State private var hasAppeared = false
     @State private var skipStyle: WelcomeSkipStyle = .maybeLater
+    @State private var isSkipDialogShown = false
 
     private let reduceMotionEnabled = UIAccessibility.isReduceMotionEnabled
 
@@ -218,9 +219,7 @@ public struct WelcomeView: View {
                         // Sign in button (primary style with icon)
                         Button(action: {
                             Analytics.shared.introWelcome(action: .click, property: .signIn)
-                            startExitAnimation(skipFinish: true) {
-                                onSignIn()
-                            }
+                            startSignIn()
                         }) {
                             HStack(spacing: 8) {
                                 Image.ecosia("sign-in")
@@ -241,7 +240,13 @@ public struct WelcomeView: View {
                             // Maybe later button (outlined style)
                             maybeLaterStyleButton(title: .localized(.maybeLater)) {
                                 Analytics.shared.introWelcome(action: .click, property: .maybeLater)
-                                startExitAnimation()
+                                if skipStyle == .maybeLaterWithConfirmation {
+                                    withAnimation(.easeInOut(duration: UX.exitDuration)) {
+                                        isSkipDialogShown = true
+                                    }
+                                } else {
+                                    startExitAnimation()
+                                }
                             }
                         }
                     }
@@ -255,18 +260,9 @@ public struct WelcomeView: View {
                 .offset(y: bodyOffset)
             }
 
-            if animationPhase == .phase3Complete && skipStyle == .closeButton {
-                VStack {
-                    HStack {
-                        Spacer()
-                        closeButton
-                    }
-                    Spacer()
-                }
-                .padding(.top, safeAreaTop + UX.closeButtonTopOffset)
-                .padding(.trailing, UX.closeButtonTrailingPadding)
-                .opacity(bodyOpacity)
-            }
+            closeButtonLayer
+
+            skipDialogLayer
         }
         // Needed so initial state matches launch screen
         .ignoresSafeArea()
@@ -409,6 +405,50 @@ public struct WelcomeView: View {
 
     private var simplestWayString: String {
         .localized(.theSimplestWay)
+    }
+
+    @ViewBuilder
+    private var closeButtonLayer: some View {
+        if animationPhase == .phase3Complete && skipStyle == .closeButton {
+            VStack {
+                HStack {
+                    Spacer()
+                    closeButton
+                }
+                Spacer()
+            }
+            .padding(.top, safeAreaTop + UX.closeButtonTopOffset)
+            .padding(.trailing, UX.closeButtonTrailingPadding)
+            .opacity(bodyOpacity)
+        }
+    }
+
+    @ViewBuilder
+    private var skipDialogLayer: some View {
+        if isSkipDialogShown {
+            WelcomeSkipDialog(
+                theme: theme,
+                onSignIn: {
+                    withAnimation(.easeInOut(duration: UX.exitDuration)) {
+                        isSkipDialogShown = false
+                    }
+                    startSignIn()
+                },
+                onContinue: {
+                    withAnimation(.easeInOut(duration: UX.exitDuration)) {
+                        isSkipDialogShown = false
+                    }
+                    startExitAnimation()
+                }
+            )
+            .transition(.opacity)
+        }
+    }
+
+    private func startSignIn() {
+        startExitAnimation(skipFinish: true) {
+            onSignIn()
+        }
     }
 
     private var closeButton: some View {
