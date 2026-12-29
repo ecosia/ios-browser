@@ -225,6 +225,8 @@ public final class DefaultCrashManager: CrashManager, @unchecked Sendable {
         guard enabled else { return }
 
         guard shouldSendEventFor(level) else {
+            // Ecosia: Only Firefox's own Nimbus experiments use this category. We keep them off, so their logs are just noise.
+            guard category != .experiments else { return }
             addBreadcrumb(message: message,
                           category: category,
                           level: level)
