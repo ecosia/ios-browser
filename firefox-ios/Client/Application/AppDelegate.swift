@@ -434,6 +434,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, FeatureFlaggable {
 
     func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
         logger.log("Received memory warning", level: .info, category: .lifecycle)
+        // Ecosia: Shows in crash reports whether the app itself was using the memory.
+        ecosiaLogMemoryUsage()
     }
 
     private func updateTopSitesWidget() {
