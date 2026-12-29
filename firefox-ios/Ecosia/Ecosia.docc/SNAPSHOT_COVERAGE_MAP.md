@@ -23,4 +23,6 @@ localization, and asset catalogs; changes to those inputs also run snapshot test
 | Wallpaper picker (top level) | `Client/Ecosia/UI/Wallpapers/**` | `NTPWallpaperPickerSnapshotTests.testWallpaperPicker_topLevel` | en, light + dark |
 | Wallpaper picker (Ecosia Projects folder) | `Client/Ecosia/UI/Wallpapers/**` | `NTPWallpaperPickerSnapshotTests.testWallpaperPicker_ecosiaProjects` | en, light + dark |
 | Wallpaper picker (downloading photo) | `Client/Ecosia/UI/Wallpapers/**` | `NTPWallpaperPickerSnapshotTests.testWallpaperPicker_folderWithADownloadingPhoto` | en, light + dark |
+| App icon selection | `Client/Frontend/Settings/AppIconSelection/**` | `AppIconSelectionSnapshotTests.testAppIconSelectionView` | en, light + dark |
+| App icons (one per icon, selected) | `Client/Frontend/Settings/AppIconSelection/**` | `AppIconSelectionSnapshotTests.testAppIcon_selected` | en, light + dark |
 <!-- snapshot-coverage-map:end -->
