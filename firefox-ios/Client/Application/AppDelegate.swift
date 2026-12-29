@@ -121,6 +121,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, FeatureFlaggable {
         // Ecosia: Hydrate Unleash from disk before DI bootstrap so flags are readable when
         // SearchEnginesManager picks its engine provider (network refresh still runs later).
         Unleash.loadCachedModelIfNeeded()
+        // Ecosia: Lets the first `logger.setup` start Sentry, which misses early logs and kills if it waits for the fetch.
+        BrowserKitInformation.shared.sentryReportingEnabled = SentryReportingExperiment.isEnabled
 
         // Then setup dependency container as it's needed for everything else
         DependencyHelper().bootstrapDependencies()
@@ -432,6 +434,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, FeatureFlaggable {
 
     func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
         logger.log("Received memory warning", level: .info, category: .lifecycle)
+        // Ecosia: Shows in crash reports whether the app itself was using the memory.
+        ecosiaLogMemoryUsage()
     }
 
     private func updateTopSitesWidget() {
