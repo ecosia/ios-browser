@@ -52,6 +52,12 @@
           "themes": ["all"]
         },
         {
+          "name": "AppIconSelectionSnapshotTests",
+          "devices": ["iPhone 16 Pro"],
+          "locales": ["en"],
+          "themes": ["all"]
+        },
+        {
           "name": "NTPOmniboxUploadDrawerSnapshotTests",
           "runSeparately": true,
           "devices": ["iPhone 16 Pro"],

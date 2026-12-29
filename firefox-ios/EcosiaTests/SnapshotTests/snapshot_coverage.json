@@ -116,6 +116,26 @@
       ],
       "snapshotTest": "NTPWallpaperPickerSnapshotTests.testWallpaperPicker_folderWithADownloadingPhoto",
       "localesThemes": "en, light + dark"
+    },
+    {
+      "area": "App icon selection",
+      "sources": [
+        "firefox-ios/Client/Frontend/Settings/AppIconSelection/**",
+        "firefox-ios/Client/Ecosia/Frontend/Settings/AppIconSelection/**",
+        "firefox-ios/Ecosia/UI/EcosiaAppIcons.xcassets/**"
+      ],
+      "snapshotTest": "AppIconSelectionSnapshotTests.testAppIconSelectionView",
+      "localesThemes": "en, light + dark"
+    },
+    {
+      "area": "App icons (one per icon, selected)",
+      "sources": [
+        "firefox-ios/Client/Frontend/Settings/AppIconSelection/**",
+        "firefox-ios/Client/Ecosia/Frontend/Settings/AppIconSelection/**",
+        "firefox-ios/Ecosia/UI/EcosiaAppIcons.xcassets/**"
+      ],
+      "snapshotTest": "AppIconSelectionSnapshotTests.testAppIcon_selected",
+      "localesThemes": "en, light + dark"
     }
   ]
 }
